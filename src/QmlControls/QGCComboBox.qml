@@ -84,7 +84,6 @@ T.ComboBox {
             text: _text
             font: control.font
             antialiasing: true
-            font.hintingPreference: Font.PreferDefaultHinting
             color: control.currentIndex === index ? qgcPal.buttonHighlightText : qgcPal.buttonText
             verticalAlignment: Text.AlignVCenter
         }
