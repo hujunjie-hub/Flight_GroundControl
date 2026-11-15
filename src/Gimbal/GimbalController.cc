@@ -9,6 +9,7 @@
 #include "Vehicle.h"
 #include "VehicleLinkManager.h"
 #include <cmath>
+#include <QtMath>
 #include "Gimbal.h"
 #include "QGCCameraManager.h"
 
@@ -23,6 +24,23 @@ GimbalController::GimbalController(Vehicle *vehicle)
 
     (void) connect(_vehicle, &Vehicle::initialConnectComplete, this, &GimbalController::_initialConnectCompleted, Qt::UniqueConnection);
     (void) connect(_vehicle, &Vehicle::mavlinkMessageReceived, this, &GimbalController::_mavlinkMessageReceived);
+    (void) connect(_vehicle->vehicleLinkManager(), &VehicleLinkManager::communicationLostChanged,
+                   this, [this](bool communicationLost) {
+        if (!communicationLost) {
+            return;
+        }
+        // Ownership is only valid while the manager status stream is live. Clear
+        // cached ownership and stop any periodic rate sender until a fresh status
+        // frame confirms who currently owns the gimbal after link recovery.
+        _rateSenderTimer.stop();
+        for (auto it = _potentialGimbals.cbegin(); it != _potentialGimbals.cend(); ++it) {
+            it.value()->setGimbalHaveControl(false);
+            it.value()->setGimbalOthersHaveControl(false);
+            it.value()->setPitchRate(0.0f);
+            it.value()->setYawRate(0.0f);
+            it.value()->invalidateStatus();
+        }
+    });
 
     _rateSenderTimer.setInterval(500);
     (void) connect(&_rateSenderTimer, &QTimer::timeout, this, &GimbalController::_rateSenderTimeout);
@@ -45,16 +63,50 @@ void GimbalController::setActiveGimbal(Gimbal *gimbal)
         return;
     }
 
-    if (gimbal != _activeGimbal) {
-        qCDebug(GimbalControllerLog) << "Set active gimbal:" << gimbal;
-        _activeGimbal = gimbal;
-        emit activeGimbalChanged();
+    if (gimbal == _activeGimbal) {
+        return;
     }
+
+    bool isKnownCompleteGimbal = false;
+    for (auto it = _potentialGimbals.cbegin(); it != _potentialGimbals.cend(); ++it) {
+        if (it.value() == gimbal && gimbal->_isComplete) {
+            isKnownCompleteGimbal = true;
+            break;
+        }
+    }
+    if (!isKnownCompleteGimbal) {
+        qCWarning(GimbalControllerLog) << "Set active gimbal: refusing an unknown or incomplete device";
+        return;
+    }
+
+    // Do not orphan a device while this GCS still has confirmed control of it.
+    // The operator must release ownership before selecting another device.
+    const bool communicationLost = !_vehicle || !_vehicle->vehicleLinkManager() ||
+        _vehicle->vehicleLinkManager()->communicationLost();
+    if (_activeGimbal && _activeGimbal->ownershipStatusValid() &&
+        _activeGimbal->managerStatusFresh() && _activeGimbal->gimbalHaveControl() &&
+        !communicationLost) {
+        qCWarning(GimbalControllerLog) << "Set active gimbal: release control before switching devices";
+        return;
+    }
+
+    if (_activeGimbal) {
+        // Once the old manager status is stale, it is no longer safe to send
+        // commands to that device. Stop local periodic traffic and discard its
+        // cached rates before changing the active-device pointer.
+        _rateSenderTimer.stop();
+        _activeGimbal->setPitchRate(0.0f);
+        _activeGimbal->setYawRate(0.0f);
+    }
+
+    qCDebug(GimbalControllerLog) << "Set active gimbal:" << gimbal;
+    _activeGimbal = gimbal;
+    emit activeGimbalChanged();
 }
 
 void GimbalController::_mavlinkMessageReceived(const mavlink_message_t &message)
 {
-    if (!_initialConnectComplete) {
+    if (!_initialConnectComplete || _vehicle->vehicleLinkManager()->communicationLost()) {
         return;
     }
 
@@ -87,8 +139,12 @@ void GimbalController::_handleHeartbeat(const mavlink_message_t &message)
     // Note that we are working over potential gimbal managers here, instead of potential gimbals.
     // This is because we address the gimbal manager by compid, but a gimbal device might have an
     // id different than the message compid it comes from. For more information see https://mavlink.io/en/services/gimbal_v2.html
-    if (!gimbalManager.receivedGimbalManagerInformation && (gimbalManager.requestGimbalManagerInformationRetries > 0)) {
-        _requestGimbalInformation(message.compid);
+    if (!gimbalManager.receivedGimbalManagerInformation &&
+        gimbalManager.requestGimbalManagerInformationRetries > 0 &&
+        _requestGimbalInformation(message.compid)) {
+        // A retry is consumed only when this component actually owns the
+        // serialized request slot. Other managers must not burn retries while
+        // a different component's request is in flight.
         --gimbalManager.requestGimbalManagerInformationRetries;
     }
 }
@@ -171,13 +227,26 @@ void GimbalController::_handleGimbalManagerStatus(const mavlink_message_t &messa
     }
 
     gimbal->_receivedGimbalManagerStatus = true;
+    gimbal->markManagerStatusReceived();
 
-    const bool haveControl =
+    const bool primaryOwnerPairEmpty =
+        status.primary_control_sysid == 0 && status.primary_control_compid == 0;
+    const bool primaryOwnerPairComplete =
+        status.primary_control_sysid != 0 && status.primary_control_compid != 0;
+    const bool secondaryOwnerPairEmpty =
+        status.secondary_control_sysid == 0 && status.secondary_control_compid == 0;
+    const bool secondaryOwnerPairComplete =
+        status.secondary_control_sysid != 0 && status.secondary_control_compid != 0;
+    const bool ownershipStatusValid =
+        (primaryOwnerPairEmpty || primaryOwnerPairComplete) &&
+        (secondaryOwnerPairEmpty || secondaryOwnerPairComplete);
+    gimbal->setOwnershipStatusValid(ownershipStatusValid);
+
+    const bool haveControl = ownershipStatusValid &&
         (status.primary_control_sysid == MAVLinkProtocol::instance()->getSystemId()) &&
         (status.primary_control_compid == MAVLinkProtocol::getComponentId());
 
-    const bool othersHaveControl = !haveControl &&
-        (status.primary_control_sysid != 0 && status.primary_control_compid != 0);
+    const bool othersHaveControl = ownershipStatusValid && !haveControl && primaryOwnerPairComplete;
 
     if (gimbal->gimbalHaveControl() != haveControl) {
         gimbal->setGimbalHaveControl(haveControl);
@@ -263,20 +332,21 @@ void GimbalController::_handleGimbalDeviceAttitudeStatus(const mavlink_message_t
     }
 
     gimbal->_receivedGimbalDeviceAttitudeStatus = true;
+    gimbal->markAttitudeStatusReceived();
 
     _checkComplete(*gimbal, pairId);
 }
 
-void GimbalController::_requestGimbalInformation(uint8_t compid)
+bool GimbalController::_requestGimbalInformation(uint8_t compid)
 {
     qCDebug(GimbalControllerLog) << "_requestGimbalInformation(" << compid << ")";
 
     if (!_vehicle) {
-        return;
+        return false;
     }
     if (_pendingInformationRequestCompId != -1) {
         qCDebug(GimbalControllerLog) << "_requestGimbalInformation: request already in flight for compid" << _pendingInformationRequestCompId;
-        return;
+        return false;
     }
 
     // Must go through requestMessage rather than sending MAV_CMD_REQUEST_MESSAGE directly so
@@ -287,6 +357,7 @@ void GimbalController::_requestGimbalInformation(uint8_t compid)
                              this,
                              compid,
                              MAVLINK_MSG_ID_GIMBAL_MANAGER_INFORMATION);
+    return true;
 }
 
 void GimbalController::_requestMessageResultHandler(void* resultHandlerData, MAV_RESULT result, VehicleTypes::RequestMessageResultHandlerFailureCode_t failureCode, const mavlink_message_t& message)
@@ -310,14 +381,17 @@ void GimbalController::_checkComplete(Gimbal &gimbal, GimbalPairId pairId)
         return;
     }
 
-    if (!gimbal._receivedGimbalManagerInformation && gimbal._requestInformationRetries > 0) {
-        _requestGimbalInformation(pairId.managerCompid);
+    if (!gimbal._receivedGimbalManagerInformation &&
+        gimbal._requestInformationRetries > 0 &&
+        _requestGimbalInformation(pairId.managerCompid)) {
         --gimbal._requestInformationRetries;
     }
-    // Limit to 1 second between set message interface requests
-    static qint64 lastRequestStatusMessage = 0;
-    qint64 now = QDateTime::currentMSecsSinceEpoch();
-    if (!gimbal._receivedGimbalManagerStatus && (gimbal._requestStatusRetries > 0) && (now - lastRequestStatusMessage > 1000)) {
+    // Throttle status requests per manager/device pair. A global static timer
+    // lets one manager delay discovery of every other manager in the vehicle.
+    qint64 &lastRequestStatusMessage = _lastManagerStatusRequestMs[pairId];
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    if (!gimbal._receivedGimbalManagerStatus && (gimbal._requestStatusRetries > 0) &&
+        (now - lastRequestStatusMessage > 1000)) {
         lastRequestStatusMessage = now;
         _vehicle->sendMavCommand(pairId.managerCompid,
                                  MAV_CMD_SET_MESSAGE_INTERVAL,
@@ -374,13 +448,27 @@ bool GimbalController::_tryGetGimbalControl()
         return false;
     }
 
-    if (_activeGimbal->gimbalOthersHaveControl()) {
-        qCDebug(GimbalControllerLog) << "Others in control, showing popup for user to confirm control..";
-        emit showAcquireGimbalControlPopup();
+    if (!_vehicle || !_vehicle->vehicleLinkManager() ||
+        _vehicle->vehicleLinkManager()->communicationLost()) {
+        qCDebug(GimbalControllerLog) << "_tryGetGimbalControl: communication is lost, refusing command";
         return false;
-    } else if (!_activeGimbal->gimbalHaveControl()) {
-        qCDebug(GimbalControllerLog) << "Nobody in control, acquiring control ourselves..";
-        acquireGimbalControl();
+    }
+    if (!_activeGimbal->managerStatusFresh() || !_activeGimbal->attitudeStatusFresh()) {
+        qCDebug(GimbalControllerLog) << "_tryGetGimbalControl: manager or attitude status is stale, refusing command";
+        return false;
+    }
+
+    if (!_activeGimbal->ownershipStatusValid()) {
+        qCDebug(GimbalControllerLog) << "_tryGetGimbalControl: manager owner pair is invalid";
+        return false;
+    }
+    if (_activeGimbal->gimbalOthersHaveControl()) {
+        qCDebug(GimbalControllerLog) << "_tryGetGimbalControl: another controller owns the primary slot";
+        return false;
+    }
+    if (!_activeGimbal->gimbalHaveControl()) {
+        qCDebug(GimbalControllerLog) << "_tryGetGimbalControl: explicit control acquisition is required";
+        return false;
     }
 
     return true;
@@ -404,6 +492,9 @@ void GimbalController::gimbalPitchStart(int direction)
         qCCritical(GimbalControllerLog) << "gimbalPitchStart: active gimbal is nullptr, returning";
         return;
     }
+    if (!_activeGimbal->supportsPitchAxis()) {
+        return;
+    }
 
     const float speed = SettingsManager::instance()->gimbalControllerSettings()->joystickButtonsSpeed()->rawValue().toInt();
     activeGimbal()->setPitchRate(direction * speed);
@@ -415,6 +506,9 @@ void GimbalController::gimbalYawStart(int direction)
 {
     if (!_activeGimbal) {
         qCCritical(GimbalControllerLog) << "gimbalYawStart: active gimbal is nullptr, returning";
+        return;
+    }
+    if (!_activeGimbal->supportsYawAxis()) {
         return;
     }
 
@@ -505,21 +599,27 @@ void GimbalController::sendPitchBodyYaw(float pitch, float yaw, bool showError)
     }
 
     _rateSenderTimer.stop();
-    _activeGimbal->setAbsolutePitch(0.0f);
+    _activeGimbal->setPitchRate(0.0f);
     _activeGimbal->setYawRate(0.0f);
+    _activeGimbal->setAbsolutePitch(0.0f);
 
     // qCDebug(GimbalControllerLog) << "sendPitch: " << pitch << " BodyYaw: " << yaw;
 
     const unsigned flags = GIMBAL_MANAGER_FLAGS_ROLL_LOCK
                          | GIMBAL_MANAGER_FLAGS_PITCH_LOCK
                          | GIMBAL_MANAGER_FLAGS_YAW_IN_VEHICLE_FRAME;
+    const float pitchTarget = _activeGimbal->supportsPitchAxis() ? pitch : NAN;
+    const float yawTarget = _activeGimbal->supportsYawAxis() ? yaw : NAN;
+    if (std::isnan(pitchTarget) && std::isnan(yawTarget)) {
+        return;
+    }
 
     _vehicle->sendMavCommand(
         _activeGimbal->managerCompid()->rawValue().toUInt(),
         MAV_CMD_DO_GIMBAL_MANAGER_PITCHYAW,
         showError,
-        pitch,
-        yaw,
+        pitchTarget,
+        yawTarget,
         NAN,
         NAN,
         flags,
@@ -534,8 +634,9 @@ void GimbalController::sendPitchAbsoluteYaw(float pitch, float yaw, bool showErr
     }
 
     _rateSenderTimer.stop();
-    _activeGimbal->setAbsolutePitch(0.0f);
+    _activeGimbal->setPitchRate(0.0f);
     _activeGimbal->setYawRate(0.0f);
+    _activeGimbal->setAbsolutePitch(0.0f);
 
     if (yaw > 180.0f) {
         yaw -= 360.0f;
@@ -551,13 +652,18 @@ void GimbalController::sendPitchAbsoluteYaw(float pitch, float yaw, bool showErr
                          | GIMBAL_MANAGER_FLAGS_PITCH_LOCK
                          | GIMBAL_MANAGER_FLAGS_YAW_LOCK
                          | GIMBAL_MANAGER_FLAGS_YAW_IN_EARTH_FRAME;
+    const float pitchTarget = _activeGimbal->supportsPitchAxis() ? pitch : NAN;
+    const float yawTarget = _activeGimbal->supportsYawAxis() ? yaw : NAN;
+    if (std::isnan(pitchTarget) && std::isnan(yawTarget)) {
+        return;
+    }
 
     _vehicle->sendMavCommand(
         _activeGimbal->managerCompid()->rawValue().toUInt(),
         MAV_CMD_DO_GIMBAL_MANAGER_PITCHYAW,
         showError,
-        pitch,
-        yaw,
+        pitchTarget,
+        yawTarget,
         NAN,
         NAN,
         flags,
@@ -584,16 +690,33 @@ void GimbalController::setGimbalRetract(bool set)
 void GimbalController::sendRate()
 {
     if (!_tryGetGimbalControl()) {
+        // Do not leave a periodic sender alive after ownership or telemetry
+        // freshness is lost. Also discard local rate targets so a later
+        // reacquisition cannot unexpectedly resume an old joystick command.
+        _rateSenderTimer.stop();
+        if (_activeGimbal) {
+            _activeGimbal->setPitchRate(0.0f);
+            _activeGimbal->setYawRate(0.0f);
+        }
         return;
     }
 
     // We send raw mavlink instead of using MAV_CMD_DO_GIMBAL_MANAGER_PITCHYAW because
     // when both pitch and yaw stop simultaneously, Vehicle's duplicate command detection
     // drops the second sendMavCommand call, leaving one axis spinning indefinitely.
-    _sendGimbalAttitudeRates(_activeGimbal->pitchRate(), _activeGimbal->yawRate());
+    const float pitchRate = _activeGimbal->supportsPitchAxis() ? _activeGimbal->pitchRate() : 0.0f;
+    const float yawRate = _activeGimbal->supportsYawAxis() ? _activeGimbal->yawRate() : 0.0f;
+    _sendGimbalAttitudeRates(pitchRate, yawRate);
 
-    // Stop timeout if both unset.
-    if ((_activeGimbal->pitchRate() == 0.f) && (_activeGimbal->yawRate() == 0.f)) {
+    if (!_activeGimbal->supportsPitchAxis()) {
+        _activeGimbal->setPitchRate(0.0f);
+    }
+    if (!_activeGimbal->supportsYawAxis()) {
+        _activeGimbal->setYawRate(0.0f);
+    }
+
+    // Stop timeout if both supported axes are unset.
+    if (pitchRate == 0.f && yawRate == 0.f) {
         _rateSenderTimer.stop();
     } else {
         _rateSenderTimer.start();
@@ -603,12 +726,30 @@ void GimbalController::sendRate()
 void GimbalController::sendGimbalRate(float pitch_rate_deg_s, float yaw_rate_deg_s)
 {
     if (!_tryGetGimbalControl()) {
+        _rateSenderTimer.stop();
+        if (_activeGimbal) {
+            _activeGimbal->setPitchRate(0.0f);
+            _activeGimbal->setYawRate(0.0f);
+        }
         return;
     }
 
-    _sendGimbalAttitudeRates(pitch_rate_deg_s, yaw_rate_deg_s);
+    if (!std::isfinite(pitch_rate_deg_s) || !std::isfinite(yaw_rate_deg_s)) {
+        qCWarning(GimbalControllerLog) << "sendGimbalRate: refusing non-finite angular rate";
+        // We still own a fresh device here, so explicitly stop any previously
+        // active motion before clearing the local targets and timer.
+        _sendGimbalAttitudeRates(0.0f, 0.0f);
+        _rateSenderTimer.stop();
+        _activeGimbal->setPitchRate(0.0f);
+        _activeGimbal->setYawRate(0.0f);
+        return;
+    }
 
-    if (pitch_rate_deg_s == 0.f && yaw_rate_deg_s == 0.f) {
+    const float pitchRate = _activeGimbal->supportsPitchAxis() ? pitch_rate_deg_s : 0.0f;
+    const float yawRate = _activeGimbal->supportsYawAxis() ? yaw_rate_deg_s : 0.0f;
+    _sendGimbalAttitudeRates(pitchRate, yawRate);
+
+    if (pitchRate == 0.f && yawRate == 0.f) {
         _rateSenderTimer.stop();
     } else {
         _rateSenderTimer.start();
@@ -618,6 +759,15 @@ void GimbalController::sendGimbalRate(float pitch_rate_deg_s, float yaw_rate_deg
 void GimbalController::_sendGimbalAttitudeRates(float pitch_rate_deg_s,
                                                 float yaw_rate_deg_s)
 {
+    if (!_activeGimbal) {
+        return;
+    }
+    if (!_activeGimbal->supportsPitchAxis()) {
+        pitch_rate_deg_s = 0.0f;
+    }
+    if (!_activeGimbal->supportsYawAxis()) {
+        yaw_rate_deg_s = 0.0f;
+    }
 
     auto sharedLink = _vehicle->vehicleLinkManager()->primaryLink().lock();
     if (!sharedLink) {
@@ -631,7 +781,7 @@ void GimbalController::_sendGimbalAttitudeRates(float pitch_rate_deg_s,
         GIMBAL_MANAGER_FLAGS_YAW_IN_VEHICLE_FRAME;   // use vehicle/body frame
 
     // Preserve current yaw-lock state instead of changing it:
-    if (_activeGimbal->yawLock()) {
+    if (_activeGimbal->supportsYawAxis() && _activeGimbal->yawLock()) {
         flags |= GIMBAL_MANAGER_FLAGS_YAW_LOCK;
     }
 
@@ -679,14 +829,31 @@ void GimbalController::setGimbalYawLock(bool set)
 
 void GimbalController::sendPitchYawFlags(uint32_t flags)
 {
+    if (!_activeGimbal || !_vehicle || !_vehicle->vehicleLinkManager() ||
+        _vehicle->vehicleLinkManager()->communicationLost() ||
+        !_activeGimbal->managerStatusFresh() || !_activeGimbal->attitudeStatusFresh() ||
+        !_activeGimbal->ownershipStatusValid() || !_activeGimbal->gimbalHaveControl() ||
+        _activeGimbal->gimbalOthersHaveControl()) {
+        qCDebug(GimbalControllerLog) << "sendPitchYawFlags: link, telemetry, or ownership is not ready, refusing command";
+        return;
+    }
+    _rateSenderTimer.stop();
+    _activeGimbal->setPitchRate(0.0f);
+    _activeGimbal->setYawRate(0.0f);
     const bool yaw_in_vehicle_frame = _yawInVehicleFrame(flags);
+    const float pitchTarget = _activeGimbal->supportsPitchAxis()
+                                  ? _activeGimbal->absolutePitch()->rawValue().toFloat() : NAN;
+    const float yawTarget = _activeGimbal->supportsYawAxis()
+                                ? (yaw_in_vehicle_frame ? _activeGimbal->bodyYaw()->rawValue().toFloat()
+                                                        : _activeGimbal->absoluteYaw()->rawValue().toFloat())
+                                : NAN;
 
     _vehicle->sendMavCommand(
         _activeGimbal->managerCompid()->rawValue().toUInt(),
         MAV_CMD_DO_GIMBAL_MANAGER_PITCHYAW,
         true,
-        _activeGimbal->absolutePitch()->rawValue().toFloat(),
-        yaw_in_vehicle_frame ? _activeGimbal->bodyYaw()->rawValue().toFloat() : _activeGimbal->absoluteYaw()->rawValue().toFloat(),
+        pitchTarget,
+        yawTarget,
         NAN,
         NAN,
         flags,
@@ -698,6 +865,13 @@ void GimbalController::acquireGimbalControl()
 {
     if (!_activeGimbal) {
         qCCritical(GimbalControllerLog) << "acquireGimbalControl: active gimbal is nullptr, returning";
+        return;
+    }
+    if (!_vehicle || !_vehicle->vehicleLinkManager() ||
+        _vehicle->vehicleLinkManager()->communicationLost() || !_activeGimbal->managerStatusFresh() ||
+        !_activeGimbal->ownershipStatusValid() || _activeGimbal->gimbalHaveControl() ||
+        _activeGimbal->gimbalOthersHaveControl()) {
+        qCDebug(GimbalControllerLog) << "acquireGimbalControl: link, manager status, or ownership is not ready, refusing request";
         return;
     }
 
@@ -720,6 +894,26 @@ void GimbalController::releaseGimbalControl()
         qCCritical(GimbalControllerLog) << "releaseGimbalControl: active gimbal is nullptr, returning";
         return;
     }
+    if (!_vehicle || !_vehicle->vehicleLinkManager() ||
+        _vehicle->vehicleLinkManager()->communicationLost() ||
+        !_activeGimbal->managerStatusFresh() || !_activeGimbal->ownershipStatusValid() ||
+        !_activeGimbal->gimbalHaveControl() || _activeGimbal->gimbalOthersHaveControl()) {
+        qCDebug(GimbalControllerLog) << "releaseGimbalControl: link or confirmed ownership is not ready, refusing request";
+        return;
+    }
+
+    // Stop any joystick/rate command while we still have confirmed ownership.
+    // Sending the zero-rate frame before releasing the owner pair avoids leaving
+    // the gimbal executing the last rate until its own command timeout expires.
+    const bool rateControlActive = _rateSenderTimer.isActive() ||
+        !qFuzzyIsNull(_activeGimbal->pitchRate()) ||
+        !qFuzzyIsNull(_activeGimbal->yawRate());
+    _rateSenderTimer.stop();
+    if (rateControlActive) {
+        _sendGimbalAttitudeRates(0.0f, 0.0f);
+    }
+    _activeGimbal->setPitchRate(0.0f);
+    _activeGimbal->setYawRate(0.0f);
 
     _vehicle->sendMavCommand(
         _activeGimbal->managerCompid()->rawValue().toUInt(),

@@ -9,7 +9,7 @@ import QGroundControl.Controls
 Rectangle {
     id:             vehicleConfigView
     objectName:     "vehicleConfig_root"
-    color:          _flightLayout ? "#141c1a" : qgcPal.window
+    color:          _flightLayout ? "#031A20" : qgcPal.window
     z:      QGroundControl.zOrderTopMost
 
     // This need to block click event leakage to underlying map.
@@ -24,6 +24,15 @@ Rectangle {
     readonly property real      _horizontalMargin:  _defaultTextWidth / 2
     readonly property real      _verticalMargin:    _defaultTextHeight / 2
     readonly property real      _buttonWidth:       _defaultTextWidth * 18
+    readonly property real      _flightSidebarWidth: Math.max(160, Math.min(240, _defaultTextWidth * 16))
+    readonly property real      _flightSidebarTopInset: Math.max(18, _defaultTextHeight * 1.8)
+    readonly property real      _flightSidebarHorizontalInset: Math.max(8, _defaultTextWidth * 0.8)
+    readonly property real      _flightSidebarBottomInset: Math.max(7, _defaultTextHeight * 0.7)
+    readonly property real      _flightSidebarSpacing: Math.max(8, _defaultTextHeight * 0.8)
+    readonly property real      _flightSidebarButtonSpacing: Math.max(7, _defaultTextHeight * 0.7)
+    readonly property real      _flightSidebarSectionPadding: Math.max(8, _defaultTextHeight * 0.8)
+    readonly property real      _flightSidebarSectionLeftPadding: Math.max(28, _defaultTextWidth * 2.8)
+    readonly property real      _flightSidebarDividerInset: Math.max(4, _defaultTextWidth * 0.4)
     readonly property string    _armedVehicleText:  qsTr("This operation cannot be performed while the vehicle is armed.")
 
     property var    _activeVehicle:                 QGroundControl.multiVehicleManager.activeVehicle
@@ -32,6 +41,7 @@ Rectangle {
     property bool   _fullParameterVehicleAvailable: _activeVehicle && QGroundControl.multiVehicleManager.parameterReadyVehicleAvailable && !_activeVehicle.parameterManager.missingParameters
     readonly property bool _flightLayout: _activeVehicle && _activeVehicle.supports.flightConfigurationLayout
     readonly property bool _flightNavigation: _flightLayout && _fullParameterVehicleAvailable
+    readonly property bool _parameterCenterFullPage: _flightLayout && _selectedSpecial === "parameters"
     readonly property bool _flightRebootAvailable: _flightLayout && !_activeVehicle.armed &&
                                                    !_activeVehicle.flying && !_activeVehicle.vehicleLinkManager.communicationLost
     property var    _corePlugin:                    QGroundControl.corePlugin
@@ -425,22 +435,24 @@ Rectangle {
         anchors.left: parent.left
         anchors.top: parent.top
         anchors.bottom: parent.bottom
-        width: leftPanel.x + leftPanel.width + 4
-        color: "#253330"
-        visible: _flightLayout
+        width: leftPanel.x + leftPanel.width + _flightSidebarDividerInset
+        color: _flightLayout ? "#061F27" : "#253330"
+        visible: _flightLayout && !_parameterCenterFullPage
     }
 
     ColumnLayout {
         id:                 leftPanel
-        width:              _flightLayout ? Math.max(102, _defaultTextWidth * 12) :
+        objectName:         "vehicleConfig_flightSidebar"
+        visible:            !_parameterCenterFullPage
+        width:              _flightLayout ? _flightSidebarWidth :
                                 Math.max(buttonColumn.implicitWidth + _horizontalMargin, _defaultTextWidth * 22)
-        anchors.topMargin:  _flightLayout ? 8 : _verticalMargin
+        anchors.topMargin:  _flightLayout ? _flightSidebarTopInset : _verticalMargin
         anchors.top:        parent.top
         anchors.bottom:     parent.bottom
-        anchors.leftMargin: _flightLayout ? 4 : _horizontalMargin
+        anchors.leftMargin: _flightLayout ? _flightSidebarHorizontalInset : _horizontalMargin
         anchors.left:       parent.left
-        anchors.bottomMargin: _flightLayout ? 7 : 0
-        spacing:            _verticalMargin / 2
+        anchors.bottomMargin: _flightLayout ? _flightSidebarBottomInset : 0
+        spacing:            _flightLayout ? _flightSidebarSpacing : _verticalMargin / 2
 
         QGCTextField {
             id:                 searchField
@@ -465,10 +477,11 @@ Rectangle {
             ColumnLayout {
                 id:         buttonColumn
                 width:      parent.width
-                spacing:    _flightLayout ? 5 : 0
+                spacing:    _flightLayout ? _flightSidebarButtonSpacing : 0
 
                 // Summary button
                 ConfigButton {
+                    flightStyle: _flightLayout
                     id:                 summaryButton
                     objectName:         "vehicleConfig_summary"
                     icon.source:        "/qmlimages/VehicleSummaryIcon.png"
@@ -513,6 +526,7 @@ Rectangle {
                         visible: vehicleConfigView._componentVisible(comp)
 
                         ConfigButton {
+                            flightStyle: _flightLayout
                             Layout.fillWidth:   true
                             objectName:         "vehicleConfig_comp_" + compColumn.compName.replace(/ /g, "")
                             icon.source:        compColumn.comp ? compColumn.comp.iconResource : ""
@@ -551,8 +565,8 @@ Rectangle {
                                 id:             sectionBtn
                                 objectName:     "vehicleConfig_section_" + modelData.replace(/ /g, "")
                                 Layout.fillWidth: true
-                                padding:        ScreenTools.defaultFontPixelWidth * 0.75
-                                leftPadding:    ScreenTools.defaultFontPixelWidth * 3
+                                padding:        _flightLayout ? _flightSidebarSectionPadding : ScreenTools.defaultFontPixelWidth * 0.75
+                                leftPadding:    _flightLayout ? _flightSidebarSectionLeftPadding : ScreenTools.defaultFontPixelWidth * 3
                                 hoverEnabled:   !ScreenTools.isMobile
 
                                 property int sectionIndex: index
@@ -579,13 +593,24 @@ Rectangle {
                                     if (typeof panelLoader.item.sectionVisible !== "function") return true
                                     return panelLoader.item.sectionVisible(modelData)
                                 }
-                                property color textColor: sectionChecked || pressed ? qgcPal.buttonHighlightText : qgcPal.buttonText
+                                property color textColor: _flightLayout
+                                                          ? (sectionChecked || pressed ? "#F0FFFF" : "#BBD4DA")
+                                                          : (sectionChecked || pressed ? qgcPal.buttonHighlightText : qgcPal.buttonText)
                                 visible: sectionMatchesSearch && sectionContentVisible
 
                                 background: Rectangle {
-                                    color:   qgcPal.buttonHighlight
-                                    opacity: sectionBtn.sectionChecked || sectionBtn.pressed ? 1 : sectionBtn.enabled && sectionBtn.hovered ? 0.2 : 0
-                                    radius:  ScreenTools.defaultFontPixelWidth / 2
+                                    color: _flightLayout
+                                           ? (sectionBtn.sectionChecked || sectionBtn.pressed ? "#07545E"
+                                              : sectionBtn.hovered ? "#0B343D" : "#08262E")
+                                           : qgcPal.buttonHighlight
+                                    opacity: _flightLayout ? 1
+                                             : sectionBtn.sectionChecked || sectionBtn.pressed ? 1
+                                             : sectionBtn.enabled && sectionBtn.hovered ? 0.2 : 0
+                                    radius: _flightLayout ? 5 : ScreenTools.defaultFontPixelWidth / 2
+                                    border.width: _flightLayout ? 1 : 0
+                                    border.color: _flightLayout
+                                                  ? (sectionBtn.sectionChecked ? "#18DAD4" : "#124E58")
+                                                  : "transparent"
                                 }
 
                                 contentItem: RowLayout {
@@ -618,6 +643,7 @@ Rectangle {
 
                 // Optical Flow (special)
                 ConfigButton {
+                    flightStyle: _flightLayout
                     id:                 opticalFlowButton
                     visible:            _activeVehicle ? _activeVehicle.flowImageIndex > 0 : false
                     text:               qsTr("Optical Flow")
@@ -633,6 +659,7 @@ Rectangle {
                 }
 
                 ConfigButton {
+                    flightStyle: _flightLayout
                     id:                 parametersButton
                     objectName:         "vehicleConfig_parametersButton"
                     // Without a vehicle there is no parameter set to show; advertising the page
@@ -646,6 +673,7 @@ Rectangle {
                 }
 
                 ConfigButton {
+                    flightStyle: _flightLayout
                     id:                 firmwareButton
                     objectName:         "vehicleConfig_firmwareButton"
                     icon.source:        "/qmlimages/FirmwareUpgradeIcon.png"
@@ -662,6 +690,7 @@ Rectangle {
                 }
 
                 ConfigButton {
+                    flightStyle: _flightLayout
                     id:                 flightFirmwareButton
                     objectName:         "vehicleConfig_flightFirmwareButton"
                     icon.source:        "/qmlimages/FirmwareUpgradeIcon.png"
@@ -697,22 +726,23 @@ Rectangle {
         id:                     divider
         anchors.topMargin:      _verticalMargin
         anchors.bottomMargin:   _verticalMargin
-        anchors.leftMargin:     _flightLayout ? 4 : _horizontalMargin
+        anchors.leftMargin:     _flightLayout ? _flightSidebarDividerInset : _horizontalMargin
         anchors.left:           leftPanel.right
         anchors.top:            parent.top
         anchors.bottom:         parent.bottom
         width:                  1
-        color:                  _flightLayout ? "#253330" : qgcPal.windowShade
+        visible:                !_parameterCenterFullPage
+        color:                  _flightLayout ? "#0B6873" : qgcPal.windowShade
     }
 
     Loader {
         id:                     panelLoader
         objectName:             "vehicleConfig_panelLoader"
-        anchors.topMargin:      _verticalMargin
-        anchors.bottomMargin:   _verticalMargin
-        anchors.leftMargin:     _horizontalMargin
-        anchors.rightMargin:    _horizontalMargin
-        anchors.left:           divider.right
+        anchors.topMargin:      _parameterCenterFullPage ? 0 : _verticalMargin
+        anchors.bottomMargin:   _parameterCenterFullPage ? 0 : _verticalMargin
+        anchors.leftMargin:     _parameterCenterFullPage ? 0 : _horizontalMargin
+        anchors.rightMargin:    _parameterCenterFullPage ? 0 : _horizontalMargin
+        anchors.left:           _parameterCenterFullPage ? parent.left : divider.right
         anchors.right:          parent.right
         anchors.top:            parent.top
         anchors.bottom:         parent.bottom

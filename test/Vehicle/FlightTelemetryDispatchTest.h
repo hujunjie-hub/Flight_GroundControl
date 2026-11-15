@@ -10,6 +10,7 @@ private slots:
     void initTestCase();
     void _validFrameTraversesMavlinkParserAndVehicleDispatch();
     void _allFcuFamiliesTraverseVehicleDispatch();
+    void _controlStatusUpdatedSignalFiresOnlyForAcceptedFrames();
     void _invalidFramesAndSourcesDoNotUpdateTelemetry();
     void _telemetryIsIsolatedAcrossVehicles();
     void _telemetryStartsFreshAfterReconnect();
@@ -20,6 +21,7 @@ private slots:
     void _newBootIdResetsWatermark();
     void _delayedOldBootFrameIsRejected();
     void _unknownBootIdDoesNotResetWatermark();
+    void _multipleBootEpochsKeepRecentRetiredIdsRejected();
     void _familyIsFreshAfterAcceptedFrame();
     void _familyBecomesStaleWithoutFrames();
     void _familyRecoversToFreshAfterNewFrame();

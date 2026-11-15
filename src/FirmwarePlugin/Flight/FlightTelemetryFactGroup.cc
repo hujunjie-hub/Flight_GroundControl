@@ -6,6 +6,7 @@
 #include <limits>
 
 #include "Vehicle.h"
+#include "VehicleLinkManager.h"
 
 FlightTelemetryFactGroup::~FlightTelemetryFactGroup()
 {
@@ -18,6 +19,21 @@ FlightTelemetryFactGroup::FlightTelemetryFactGroup(QObject *parent)
     : FactGroup(0, parent)
 {
     _receiveClock.start();
+
+    if (auto *vehicle = qobject_cast<Vehicle *>(parent)) {
+        if (vehicle->vehicleLinkManager()) {
+            (void) connect(vehicle->vehicleLinkManager(),
+                           &VehicleLinkManager::communicationLostChanged,
+                           this, [this](bool communicationLost) {
+                if (communicationLost) {
+                    // A storage sample from before a link outage is no longer current.
+                    // Keep its timestamp for diagnostics, but require a new frame before
+                    // exposing storage values again after the link recovers.
+                    _storageAvailable.setRawValue(false);
+                }
+            });
+        }
+    }
 
     // Single shot: one timer serves every family, armed only for the nearest deadline.
     _staleTimer.setSingleShot(true);
@@ -199,10 +215,15 @@ QVariantList FlightTelemetryFactGroup::recentEvents() const
 
 QVariantList FlightTelemetryFactGroup::prearmChecks() const
 {
+    const qint64 nowMs = _receiveClock.elapsed();
     QVariantList checks;
     checks.reserve(_prearmChecksById.size());
     for (auto it = _prearmChecksById.cbegin(); it != _prearmChecksById.cend(); ++it) {
-        checks.append(it.value());
+        QVariantMap check = it.value();
+        const qint64 receivedAtMs = check.take(QStringLiteral("receiveElapsedMs")).toLongLong();
+        check.insert(QStringLiteral("receiveAgeMs"),
+                     receivedAtMs < 0 ? -1 : qMax<qint64>(0, nowMs - receivedAtMs));
+        checks.append(check);
     }
     return checks;
 }
@@ -401,8 +422,8 @@ bool FlightTelemetryFactGroup::_activateBoot(quint64 bootId)
         return true;
     }
     // boot_id is a random session identifier, not an ordered counter. Keep a
-    // bounded retired set so a delayed OPERATION_STATUS from an earlier boot
-    // cannot roll the display cache back to a previous session.
+    // bounded retired set so delayed telemetry from an earlier boot cannot roll
+    // any family cache back to a previous session.
     if (_retiredBootIds.contains(bootId)) {
         return false;
     }
@@ -634,6 +655,7 @@ void FlightTelemetryFactGroup::handleMessage(Vehicle *vehicle, const mavlink_mes
         _solverStatus.setRawValue(value.solver_status);
         _controlAvailable.setRawValue(true);
         _setTelemetryAvailable(true);
+        emit controlStatusUpdated();
         break;
     }
     case MAVLINK_MSG_ID_FCU_ACTUATOR_STATUS: {
@@ -941,6 +963,7 @@ void FlightTelemetryFactGroup::handleMessage(Vehicle *vehicle, const mavlink_mes
         check.insert(QStringLiteral("checkEpoch"), value.check_epoch);
         check.insert(QStringLiteral("evidenceTimeUs"), QVariant::fromValue<qulonglong>(value.evidence_time_us));
         check.insert(QStringLiteral("timeBootUs"), QVariant::fromValue<qulonglong>(value.time_boot_us));
+        check.insert(QStringLiteral("receiveElapsedMs"), _receiveClock.elapsed());
         _prearmChecksById.insert(value.check_id, check);
         emit prearmChecksChanged();
 

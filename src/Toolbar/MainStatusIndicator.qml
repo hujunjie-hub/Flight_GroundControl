@@ -15,6 +15,7 @@ RowLayout {
     property bool   _allowForceArm:      false
     property bool   _healthAndArmingChecksSupported: _activeVehicle ? _activeVehicle.healthAndArmingCheckReport.supported : false
     property bool   _vehicleFlies:      _activeVehicle ? _activeVehicle.airShip || _activeVehicle.fixedWing || _activeVehicle.vtol || _activeVehicle.multiRotor : false
+    property color  disconnectedStatusColor: qgcPal.brandingPurple
     property var    _vehicleInAir:      _activeVehicle ? _activeVehicle.flying || _activeVehicle.landing : false
     property bool   _vtolInFWDFlight:   _activeVehicle ? _activeVehicle.vtolInFwdFlight : false
 
@@ -123,7 +124,7 @@ RowLayout {
                     }
                 }
             } else {
-                _mainStatusBGColor = qgcPal.brandingPurple
+                _mainStatusBGColor = control.disconnectedStatusColor
                 return mainStatusLabel._disconnectedText
             }
         }
@@ -293,6 +294,19 @@ RowLayout {
                 heading:            qsTr("Sensor Status")
                 visible:            parametersReady && !_healthAndArmingChecksSupported
 
+                QGCLabel {
+                    objectName: "mainStatusSensorStaleNotice"
+                    Layout.fillWidth: true
+                    visible: _activeVehicle && (_communicationLost || !_activeVehicle.sysStatusSensorInfo.statusFresh)
+                    text: _communicationLost
+                          ? qsTr("Communication lost. Sensor status is no longer current.")
+                          : _activeVehicle && _activeVehicle.sysStatusSensorInfo.sensorNames.length > 0
+                            ? qsTr("Sensor status is stale. Waiting for a new SYS_STATUS message.")
+                            : qsTr("Waiting for sensor status from the flight controller.")
+                    color: qgcPal.colorOrange
+                    wrapMode: Text.WordWrap
+                }
+
                 GridLayout {
                     rowSpacing:     _spacing
                     columnSpacing:  _spacing
@@ -306,7 +320,13 @@ RowLayout {
 
                     Repeater {
                         model: _activeVehicle.sysStatusSensorInfo.sensorStatus
-                        QGCLabel { text: modelData }
+                        QGCLabel {
+                            objectName: "mainStatusSensorStatusValue_" + index
+                            text: modelData
+                            color: !_activeVehicle.sysStatusSensorInfo.statusFresh ? qgcPal.colorOrange
+                                   : modelData === qsTr("Error") ? qgcPal.colorRed
+                                   : modelData === qsTr("Normal") ? qgcPal.colorGreen : qgcPal.text
+                        }
                     }
                 }
             }

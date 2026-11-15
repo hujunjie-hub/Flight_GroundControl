@@ -1,7 +1,10 @@
 {
-  "version": 1,
+  "version": 2,
   "source": "middleware/protocol/mavlink/parameters/ground_parameters.json",
-  "sha256": "aaf8389ebeb4489c89b0db0d8196be62473de1f415463d07451aacbc747a84dc",
+  "sha256": "63547de6956d277f6557300c93e0ff6673542e619515ca5f26983f38fc1e3e8e",
+  "modelProfiles": [
+    "QUAD_X4"
+  ],
   "parameters": [
     {
       "name": "VEH_MASS",
@@ -11,10 +14,26 @@
       "longDescription": "控制器推力分配和制导模型使用的整机质量；与实际起飞重量不一致会造成高度偏差。",
       "units": "kg",
       "min": 0.1,
-      "max": 50.0,
+      "max": 50,
       "default": 1.5,
       "decimalPlaces": 4,
-      "rebootRequired": false
+      "domain": "VEHICLE_MODEL",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "vehicle_model.yaml",
+      "sourcePath": "mass_kg",
+      "sourceKind": "scalar"
     },
     {
       "name": "CTL_ACT_DLY",
@@ -23,11 +42,27 @@
       "shortDescription": "执行预览延迟",
       "longDescription": "把执行器响应延迟前馈到参考中的时间，允许 0 到 0.04 s。",
       "units": "s",
-      "min": 0.0,
+      "min": 0,
       "max": 0.04,
-      "default": 0.0,
+      "default": 0,
       "decimalPlaces": 4,
-      "rebootRequired": false
+      "domain": "CONTROL",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "controller_tuning.yaml",
+      "sourcePath": "outer_loop.actuation_preview_delay_s",
+      "sourceKind": "scalar"
     },
     {
       "name": "CTL_FB_KD_X",
@@ -36,11 +71,27 @@
       "shortDescription": "位置环回退 D（北）",
       "longDescription": "MPC 不可用时位置环回退控制的阻尼增益，允许 0。",
       "units": "1/s",
-      "min": 0.0,
-      "max": 50.0,
-      "default": 2.0,
+      "min": 0,
+      "max": 50,
+      "default": 2,
       "decimalPlaces": 4,
-      "rebootRequired": false
+      "domain": "CONTROL",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "controller_tuning.yaml",
+      "sourcePath": "outer_loop.fallback_kd_per_s[0]",
+      "sourceKind": "vector"
     },
     {
       "name": "CTL_FB_KD_Y",
@@ -49,11 +100,27 @@
       "shortDescription": "位置环回退 D（东）",
       "longDescription": "MPC 不可用时位置环回退控制的阻尼增益，允许 0。",
       "units": "1/s",
-      "min": 0.0,
-      "max": 50.0,
-      "default": 2.0,
+      "min": 0,
+      "max": 50,
+      "default": 2,
       "decimalPlaces": 4,
-      "rebootRequired": false
+      "domain": "CONTROL",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "controller_tuning.yaml",
+      "sourcePath": "outer_loop.fallback_kd_per_s[1]",
+      "sourceKind": "vector"
     },
     {
       "name": "CTL_FB_KD_Z",
@@ -62,11 +129,27 @@
       "shortDescription": "位置环回退 D（地）",
       "longDescription": "MPC 不可用时位置环回退控制的阻尼增益，允许 0。",
       "units": "1/s",
-      "min": 0.0,
-      "max": 50.0,
-      "default": 2.0,
+      "min": 0,
+      "max": 50,
+      "default": 2,
       "decimalPlaces": 4,
-      "rebootRequired": false
+      "domain": "CONTROL",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "controller_tuning.yaml",
+      "sourcePath": "outer_loop.fallback_kd_per_s[2]",
+      "sourceKind": "vector"
     },
     {
       "name": "CTL_FB_KP_X",
@@ -75,11 +158,27 @@
       "shortDescription": "位置环回退 P（北）",
       "longDescription": "MPC 不可用时位置环回退控制的比例增益，允许 0。",
       "units": "1/s²",
-      "min": 0.0,
-      "max": 50.0,
-      "default": 2.0,
+      "min": 0,
+      "max": 50,
+      "default": 2,
       "decimalPlaces": 4,
-      "rebootRequired": false
+      "domain": "CONTROL",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "controller_tuning.yaml",
+      "sourcePath": "outer_loop.fallback_kp_per_s2[0]",
+      "sourceKind": "vector"
     },
     {
       "name": "CTL_FB_KP_Y",
@@ -88,11 +187,27 @@
       "shortDescription": "位置环回退 P（东）",
       "longDescription": "MPC 不可用时位置环回退控制的比例增益，允许 0。",
       "units": "1/s²",
-      "min": 0.0,
-      "max": 50.0,
-      "default": 2.0,
+      "min": 0,
+      "max": 50,
+      "default": 2,
       "decimalPlaces": 4,
-      "rebootRequired": false
+      "domain": "CONTROL",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "controller_tuning.yaml",
+      "sourcePath": "outer_loop.fallback_kp_per_s2[1]",
+      "sourceKind": "vector"
     },
     {
       "name": "CTL_FB_KP_Z",
@@ -101,11 +216,27 @@
       "shortDescription": "位置环回退 P（地）",
       "longDescription": "MPC 不可用时位置环回退控制的比例增益，允许 0。",
       "units": "1/s²",
-      "min": 0.0,
-      "max": 50.0,
-      "default": 2.0,
+      "min": 0,
+      "max": 50,
+      "default": 2,
       "decimalPlaces": 4,
-      "rebootRequired": false
+      "domain": "CONTROL",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "controller_tuning.yaml",
+      "sourcePath": "outer_loop.fallback_kp_per_s2[2]",
+      "sourceKind": "vector"
     },
     {
       "name": "CTL_HOVER_THR",
@@ -118,7 +249,23 @@
       "max": 0.95,
       "default": 0.5,
       "decimalPlaces": 4,
-      "rebootRequired": false
+      "domain": "CONTROL",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "controller_tuning.yaml",
+      "sourcePath": "inner_loop.manual_hover_throttle_norm",
+      "sourceKind": "scalar"
     },
     {
       "name": "CTL_MPC_Q0",
@@ -128,10 +275,26 @@
       "longDescription": "MPC 运行代价的对角权重，必须大于 0。",
       "units": "-",
       "min": 0.001,
-      "max": 1000.0,
-      "default": 8.0,
+      "max": 1000,
+      "default": 8,
       "decimalPlaces": 4,
-      "rebootRequired": false
+      "domain": "CONTROL",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "controller_tuning.yaml",
+      "sourcePath": "outer_loop.mpc_q_diag[0]",
+      "sourceKind": "vector"
     },
     {
       "name": "CTL_MPC_Q1",
@@ -141,10 +304,26 @@
       "longDescription": "MPC 运行代价的对角权重，必须大于 0。",
       "units": "-",
       "min": 0.001,
-      "max": 1000.0,
-      "default": 8.0,
+      "max": 1000,
+      "default": 8,
       "decimalPlaces": 4,
-      "rebootRequired": false
+      "domain": "CONTROL",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "controller_tuning.yaml",
+      "sourcePath": "outer_loop.mpc_q_diag[1]",
+      "sourceKind": "vector"
     },
     {
       "name": "CTL_MPC_Q2",
@@ -154,10 +333,26 @@
       "longDescription": "MPC 运行代价的对角权重，必须大于 0。",
       "units": "-",
       "min": 0.001,
-      "max": 1000.0,
-      "default": 12.0,
+      "max": 1000,
+      "default": 12,
       "decimalPlaces": 4,
-      "rebootRequired": false
+      "domain": "CONTROL",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "controller_tuning.yaml",
+      "sourcePath": "outer_loop.mpc_q_diag[2]",
+      "sourceKind": "vector"
     },
     {
       "name": "CTL_MPC_Q3",
@@ -167,10 +362,26 @@
       "longDescription": "MPC 运行代价的对角权重，必须大于 0。",
       "units": "-",
       "min": 0.001,
-      "max": 1000.0,
-      "default": 3.0,
+      "max": 1000,
+      "default": 3,
       "decimalPlaces": 4,
-      "rebootRequired": false
+      "domain": "CONTROL",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "controller_tuning.yaml",
+      "sourcePath": "outer_loop.mpc_q_diag[3]",
+      "sourceKind": "vector"
     },
     {
       "name": "CTL_MPC_Q4",
@@ -180,10 +391,26 @@
       "longDescription": "MPC 运行代价的对角权重，必须大于 0。",
       "units": "-",
       "min": 0.001,
-      "max": 1000.0,
-      "default": 3.0,
+      "max": 1000,
+      "default": 3,
       "decimalPlaces": 4,
-      "rebootRequired": false
+      "domain": "CONTROL",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "controller_tuning.yaml",
+      "sourcePath": "outer_loop.mpc_q_diag[4]",
+      "sourceKind": "vector"
     },
     {
       "name": "CTL_MPC_Q5",
@@ -193,10 +420,26 @@
       "longDescription": "MPC 运行代价的对角权重，必须大于 0。",
       "units": "-",
       "min": 0.001,
-      "max": 1000.0,
-      "default": 4.0,
+      "max": 1000,
+      "default": 4,
       "decimalPlaces": 4,
-      "rebootRequired": false
+      "domain": "CONTROL",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "controller_tuning.yaml",
+      "sourcePath": "outer_loop.mpc_q_diag[5]",
+      "sourceKind": "vector"
     },
     {
       "name": "CTL_MPC_QF0",
@@ -206,10 +449,26 @@
       "longDescription": "MPC 终端代价的对角权重，必须大于 0。",
       "units": "-",
       "min": 0.001,
-      "max": 1000.0,
-      "default": 8.0,
+      "max": 1000,
+      "default": 8,
       "decimalPlaces": 4,
-      "rebootRequired": false
+      "domain": "CONTROL",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "controller_tuning.yaml",
+      "sourcePath": "outer_loop.mpc_qf_diag[0]",
+      "sourceKind": "vector"
     },
     {
       "name": "CTL_MPC_QF1",
@@ -219,10 +478,26 @@
       "longDescription": "MPC 终端代价的对角权重，必须大于 0。",
       "units": "-",
       "min": 0.001,
-      "max": 1000.0,
-      "default": 8.0,
+      "max": 1000,
+      "default": 8,
       "decimalPlaces": 4,
-      "rebootRequired": false
+      "domain": "CONTROL",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "controller_tuning.yaml",
+      "sourcePath": "outer_loop.mpc_qf_diag[1]",
+      "sourceKind": "vector"
     },
     {
       "name": "CTL_MPC_QF2",
@@ -232,10 +507,26 @@
       "longDescription": "MPC 终端代价的对角权重，必须大于 0。",
       "units": "-",
       "min": 0.001,
-      "max": 1000.0,
-      "default": 12.0,
+      "max": 1000,
+      "default": 12,
       "decimalPlaces": 4,
-      "rebootRequired": false
+      "domain": "CONTROL",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "controller_tuning.yaml",
+      "sourcePath": "outer_loop.mpc_qf_diag[2]",
+      "sourceKind": "vector"
     },
     {
       "name": "CTL_MPC_QF3",
@@ -245,10 +536,26 @@
       "longDescription": "MPC 终端代价的对角权重，必须大于 0。",
       "units": "-",
       "min": 0.001,
-      "max": 1000.0,
-      "default": 3.0,
+      "max": 1000,
+      "default": 3,
       "decimalPlaces": 4,
-      "rebootRequired": false
+      "domain": "CONTROL",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "controller_tuning.yaml",
+      "sourcePath": "outer_loop.mpc_qf_diag[3]",
+      "sourceKind": "vector"
     },
     {
       "name": "CTL_MPC_QF4",
@@ -258,10 +565,26 @@
       "longDescription": "MPC 终端代价的对角权重，必须大于 0。",
       "units": "-",
       "min": 0.001,
-      "max": 1000.0,
-      "default": 3.0,
+      "max": 1000,
+      "default": 3,
       "decimalPlaces": 4,
-      "rebootRequired": false
+      "domain": "CONTROL",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "controller_tuning.yaml",
+      "sourcePath": "outer_loop.mpc_qf_diag[4]",
+      "sourceKind": "vector"
     },
     {
       "name": "CTL_MPC_QF5",
@@ -271,10 +594,26 @@
       "longDescription": "MPC 终端代价的对角权重，必须大于 0。",
       "units": "-",
       "min": 0.001,
-      "max": 1000.0,
-      "default": 4.0,
+      "max": 1000,
+      "default": 4,
       "decimalPlaces": 4,
-      "rebootRequired": false
+      "domain": "CONTROL",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "controller_tuning.yaml",
+      "sourcePath": "outer_loop.mpc_qf_diag[5]",
+      "sourceKind": "vector"
     },
     {
       "name": "CTL_MPC_R0",
@@ -283,11 +622,27 @@
       "shortDescription": "MPC 控制权重 R0",
       "longDescription": "MPC 控制量代价的对角权重，允许 0。",
       "units": "-",
-      "min": 0.0,
-      "max": 1000.0,
+      "min": 0,
+      "max": 1000,
       "default": 0.8,
       "decimalPlaces": 4,
-      "rebootRequired": false
+      "domain": "CONTROL",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "controller_tuning.yaml",
+      "sourcePath": "outer_loop.mpc_r_diag[0]",
+      "sourceKind": "vector"
     },
     {
       "name": "CTL_MPC_R1",
@@ -296,11 +651,27 @@
       "shortDescription": "MPC 控制权重 R1",
       "longDescription": "MPC 控制量代价的对角权重，允许 0。",
       "units": "-",
-      "min": 0.0,
-      "max": 1000.0,
+      "min": 0,
+      "max": 1000,
       "default": 0.8,
       "decimalPlaces": 4,
-      "rebootRequired": false
+      "domain": "CONTROL",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "controller_tuning.yaml",
+      "sourcePath": "outer_loop.mpc_r_diag[1]",
+      "sourceKind": "vector"
     },
     {
       "name": "CTL_MPC_R2",
@@ -309,11 +680,27 @@
       "shortDescription": "MPC 控制权重 R2",
       "longDescription": "MPC 控制量代价的对角权重，允许 0。",
       "units": "-",
-      "min": 0.0,
-      "max": 1000.0,
-      "default": 1.0,
+      "min": 0,
+      "max": 1000,
+      "default": 1,
       "decimalPlaces": 4,
-      "rebootRequired": false
+      "domain": "CONTROL",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "controller_tuning.yaml",
+      "sourcePath": "outer_loop.mpc_r_diag[2]",
+      "sourceKind": "vector"
     },
     {
       "name": "CTL_MPC_S0",
@@ -323,10 +710,26 @@
       "longDescription": "MPC 控制增量代价的对角权重，必须大于 0。",
       "units": "-",
       "min": 0.001,
-      "max": 100.0,
+      "max": 100,
       "default": 0.2,
       "decimalPlaces": 4,
-      "rebootRequired": false
+      "domain": "CONTROL",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "controller_tuning.yaml",
+      "sourcePath": "outer_loop.mpc_s_diag[0]",
+      "sourceKind": "vector"
     },
     {
       "name": "CTL_MPC_S1",
@@ -336,10 +739,26 @@
       "longDescription": "MPC 控制增量代价的对角权重，必须大于 0。",
       "units": "-",
       "min": 0.001,
-      "max": 100.0,
+      "max": 100,
       "default": 0.2,
       "decimalPlaces": 4,
-      "rebootRequired": false
+      "domain": "CONTROL",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "controller_tuning.yaml",
+      "sourcePath": "outer_loop.mpc_s_diag[1]",
+      "sourceKind": "vector"
     },
     {
       "name": "CTL_MPC_S2",
@@ -349,10 +768,26 @@
       "longDescription": "MPC 控制增量代价的对角权重，必须大于 0。",
       "units": "-",
       "min": 0.001,
-      "max": 100.0,
+      "max": 100,
       "default": 0.25,
       "decimalPlaces": 4,
-      "rebootRequired": false
+      "domain": "CONTROL",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "controller_tuning.yaml",
+      "sourcePath": "outer_loop.mpc_s_diag[2]",
+      "sourceKind": "vector"
     },
     {
       "name": "CTL_SEED_POS",
@@ -362,10 +797,26 @@
       "longDescription": "MPC 热启动允许的位置误差上限，必须大于 0。",
       "units": "m",
       "min": 0.01,
-      "max": 100.0,
+      "max": 100,
       "default": 0.5,
       "decimalPlaces": 4,
-      "rebootRequired": false
+      "domain": "CONTROL",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "controller_tuning.yaml",
+      "sourcePath": "outer_loop.mpc_seed_position_error_limit_m",
+      "sourceKind": "scalar"
     },
     {
       "name": "CTL_SEED_VEL",
@@ -375,10 +826,26 @@
       "longDescription": "MPC 热启动允许的速度误差上限，必须大于 0。",
       "units": "m/s",
       "min": 0.01,
-      "max": 100.0,
-      "default": 1.0,
+      "max": 100,
+      "default": 1,
       "decimalPlaces": 4,
-      "rebootRequired": false
+      "domain": "CONTROL",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "controller_tuning.yaml",
+      "sourcePath": "outer_loop.mpc_seed_velocity_error_limit_mps",
+      "sourceKind": "scalar"
     },
     {
       "name": "CTL_RATE_DCUT",
@@ -387,11 +854,27 @@
       "shortDescription": "角速度环 D 项截止频率",
       "longDescription": "角速度误差微分的低通截止频率，必须大于 0 且小于 450 Hz。",
       "units": "Hz",
-      "min": 1.0,
-      "max": 449.0,
-      "default": 40.0,
+      "min": 1,
+      "max": 449,
+      "default": 40,
       "decimalPlaces": 4,
-      "rebootRequired": false
+      "domain": "CONTROL",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "controller_tuning.yaml",
+      "sourcePath": "inner_loop.rate_d_cutoff_hz",
+      "sourceKind": "scalar"
     },
     {
       "name": "CTL_RATE_ILIM_X",
@@ -401,10 +884,26 @@
       "longDescription": "积分项力矩限幅，必须大于 0。",
       "units": "N·m",
       "min": 0.001,
-      "max": 10.0,
+      "max": 10,
       "default": 0.2,
       "decimalPlaces": 4,
-      "rebootRequired": false
+      "domain": "CONTROL",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "controller_tuning.yaml",
+      "sourcePath": "inner_loop.rate_integral_limit_nm[0]",
+      "sourceKind": "vector"
     },
     {
       "name": "CTL_RATE_ILIM_Y",
@@ -414,10 +913,26 @@
       "longDescription": "积分项力矩限幅，必须大于 0。",
       "units": "N·m",
       "min": 0.001,
-      "max": 10.0,
+      "max": 10,
       "default": 0.2,
       "decimalPlaces": 4,
-      "rebootRequired": false
+      "domain": "CONTROL",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "controller_tuning.yaml",
+      "sourcePath": "inner_loop.rate_integral_limit_nm[1]",
+      "sourceKind": "vector"
     },
     {
       "name": "CTL_RATE_ILIM_Z",
@@ -427,10 +942,26 @@
       "longDescription": "积分项力矩限幅，必须大于 0。",
       "units": "N·m",
       "min": 0.001,
-      "max": 10.0,
+      "max": 10,
       "default": 0.2,
       "decimalPlaces": 4,
-      "rebootRequired": false
+      "domain": "CONTROL",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "controller_tuning.yaml",
+      "sourcePath": "inner_loop.rate_integral_limit_nm[2]",
+      "sourceKind": "vector"
     },
     {
       "name": "CTL_RATE_KAW_X",
@@ -440,10 +971,26 @@
       "longDescription": "积分抗饱和反馈增益，必须大于 0。",
       "units": "1/s",
       "min": 0.01,
-      "max": 100.0,
-      "default": 5.0,
+      "max": 100,
+      "default": 5,
       "decimalPlaces": 4,
-      "rebootRequired": false
+      "domain": "CONTROL",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "controller_tuning.yaml",
+      "sourcePath": "inner_loop.rate_kaw_per_s[0]",
+      "sourceKind": "vector"
     },
     {
       "name": "CTL_RATE_KAW_Y",
@@ -453,10 +1000,26 @@
       "longDescription": "积分抗饱和反馈增益，必须大于 0。",
       "units": "1/s",
       "min": 0.01,
-      "max": 100.0,
-      "default": 5.0,
+      "max": 100,
+      "default": 5,
       "decimalPlaces": 4,
-      "rebootRequired": false
+      "domain": "CONTROL",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "controller_tuning.yaml",
+      "sourcePath": "inner_loop.rate_kaw_per_s[1]",
+      "sourceKind": "vector"
     },
     {
       "name": "CTL_RATE_KAW_Z",
@@ -466,10 +1029,26 @@
       "longDescription": "积分抗饱和反馈增益，必须大于 0。",
       "units": "1/s",
       "min": 0.01,
-      "max": 100.0,
-      "default": 5.0,
+      "max": 100,
+      "default": 5,
       "decimalPlaces": 4,
-      "rebootRequired": false
+      "domain": "CONTROL",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "controller_tuning.yaml",
+      "sourcePath": "inner_loop.rate_kaw_per_s[2]",
+      "sourceKind": "vector"
     },
     {
       "name": "CTL_RATE_KD_X",
@@ -478,11 +1057,27 @@
       "shortDescription": "角速度环 D（滚转）",
       "longDescription": "角速度误差微分增益，允许 0；D 项再经过 CTL_RATE_DCUT 低通。",
       "units": "N·m/(rad/s²)",
-      "min": 0.0,
-      "max": 20.0,
+      "min": 0,
+      "max": 20,
       "default": 0.002,
       "decimalPlaces": 4,
-      "rebootRequired": false
+      "domain": "CONTROL",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "controller_tuning.yaml",
+      "sourcePath": "inner_loop.rate_kd_nm_per_radps2[0]",
+      "sourceKind": "vector"
     },
     {
       "name": "CTL_RATE_KD_Y",
@@ -491,11 +1086,27 @@
       "shortDescription": "角速度环 D（俯仰）",
       "longDescription": "角速度误差微分增益，允许 0；D 项再经过 CTL_RATE_DCUT 低通。",
       "units": "N·m/(rad/s²)",
-      "min": 0.0,
-      "max": 20.0,
+      "min": 0,
+      "max": 20,
       "default": 0.002,
       "decimalPlaces": 4,
-      "rebootRequired": false
+      "domain": "CONTROL",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "controller_tuning.yaml",
+      "sourcePath": "inner_loop.rate_kd_nm_per_radps2[1]",
+      "sourceKind": "vector"
     },
     {
       "name": "CTL_RATE_KD_Z",
@@ -504,11 +1115,27 @@
       "shortDescription": "角速度环 D（偏航）",
       "longDescription": "角速度误差微分增益，允许 0；D 项再经过 CTL_RATE_DCUT 低通。",
       "units": "N·m/(rad/s²)",
-      "min": 0.0,
-      "max": 20.0,
+      "min": 0,
+      "max": 20,
       "default": 0.002,
       "decimalPlaces": 4,
-      "rebootRequired": false
+      "domain": "CONTROL",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "controller_tuning.yaml",
+      "sourcePath": "inner_loop.rate_kd_nm_per_radps2[2]",
+      "sourceKind": "vector"
     },
     {
       "name": "CTL_RATE_KI_X",
@@ -517,11 +1144,27 @@
       "shortDescription": "角速度环 I（滚转）",
       "longDescription": "角速度误差积分增益，允许 0。",
       "units": "N·m/rad",
-      "min": 0.0,
-      "max": 20.0,
+      "min": 0,
+      "max": 20,
       "default": 0.05,
       "decimalPlaces": 4,
-      "rebootRequired": false
+      "domain": "CONTROL",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "controller_tuning.yaml",
+      "sourcePath": "inner_loop.rate_ki_nm_per_rad[0]",
+      "sourceKind": "vector"
     },
     {
       "name": "CTL_RATE_KI_Y",
@@ -530,11 +1173,27 @@
       "shortDescription": "角速度环 I（俯仰）",
       "longDescription": "角速度误差积分增益，允许 0。",
       "units": "N·m/rad",
-      "min": 0.0,
-      "max": 20.0,
+      "min": 0,
+      "max": 20,
       "default": 0.05,
       "decimalPlaces": 4,
-      "rebootRequired": false
+      "domain": "CONTROL",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "controller_tuning.yaml",
+      "sourcePath": "inner_loop.rate_ki_nm_per_rad[1]",
+      "sourceKind": "vector"
     },
     {
       "name": "CTL_RATE_KI_Z",
@@ -543,11 +1202,27 @@
       "shortDescription": "角速度环 I（偏航）",
       "longDescription": "角速度误差积分增益，允许 0。",
       "units": "N·m/rad",
-      "min": 0.0,
-      "max": 20.0,
+      "min": 0,
+      "max": 20,
       "default": 0.05,
       "decimalPlaces": 4,
-      "rebootRequired": false
+      "domain": "CONTROL",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "controller_tuning.yaml",
+      "sourcePath": "inner_loop.rate_ki_nm_per_rad[2]",
+      "sourceKind": "vector"
     },
     {
       "name": "CTL_RATE_KP_X",
@@ -556,11 +1231,27 @@
       "shortDescription": "角速度环 P（滚转）",
       "longDescription": "角速度误差比例增益，允许 0。",
       "units": "N·m/(rad/s)",
-      "min": 0.0,
-      "max": 20.0,
+      "min": 0,
+      "max": 20,
       "default": 0.12,
       "decimalPlaces": 4,
-      "rebootRequired": false
+      "domain": "CONTROL",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "controller_tuning.yaml",
+      "sourcePath": "inner_loop.rate_kp_nm_per_radps[0]",
+      "sourceKind": "vector"
     },
     {
       "name": "CTL_RATE_KP_Y",
@@ -569,11 +1260,27 @@
       "shortDescription": "角速度环 P（俯仰）",
       "longDescription": "角速度误差比例增益，允许 0。",
       "units": "N·m/(rad/s)",
-      "min": 0.0,
-      "max": 20.0,
+      "min": 0,
+      "max": 20,
       "default": 0.12,
       "decimalPlaces": 4,
-      "rebootRequired": false
+      "domain": "CONTROL",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "controller_tuning.yaml",
+      "sourcePath": "inner_loop.rate_kp_nm_per_radps[1]",
+      "sourceKind": "vector"
     },
     {
       "name": "CTL_RATE_KP_Z",
@@ -582,11 +1289,27 @@
       "shortDescription": "角速度环 P（偏航）",
       "longDescription": "角速度误差比例增益，允许 0。",
       "units": "N·m/(rad/s)",
-      "min": 0.0,
-      "max": 20.0,
+      "min": 0,
+      "max": 20,
       "default": 0.12,
       "decimalPlaces": 4,
-      "rebootRequired": false
+      "domain": "CONTROL",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "controller_tuning.yaml",
+      "sourcePath": "inner_loop.rate_kp_nm_per_radps[2]",
+      "sourceKind": "vector"
     },
     {
       "name": "CTL_SO3_X",
@@ -596,10 +1319,26 @@
       "longDescription": "SO(3) 姿态误差到期望角速度的增益，必须大于 0。",
       "units": "1/s",
       "min": 0.1,
-      "max": 50.0,
-      "default": 6.0,
+      "max": 50,
+      "default": 6,
       "decimalPlaces": 4,
-      "rebootRequired": false
+      "domain": "CONTROL",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "controller_tuning.yaml",
+      "sourcePath": "inner_loop.so3_gain_per_s[0]",
+      "sourceKind": "vector"
     },
     {
       "name": "CTL_SO3_Y",
@@ -609,10 +1348,26 @@
       "longDescription": "SO(3) 姿态误差到期望角速度的增益，必须大于 0。",
       "units": "1/s",
       "min": 0.1,
-      "max": 50.0,
-      "default": 6.0,
+      "max": 50,
+      "default": 6,
       "decimalPlaces": 4,
-      "rebootRequired": false
+      "domain": "CONTROL",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "controller_tuning.yaml",
+      "sourcePath": "inner_loop.so3_gain_per_s[1]",
+      "sourceKind": "vector"
     },
     {
       "name": "CTL_SO3_Z",
@@ -622,10 +1377,26 @@
       "longDescription": "SO(3) 姿态误差到期望角速度的增益，必须大于 0。",
       "units": "1/s",
       "min": 0.1,
-      "max": 50.0,
-      "default": 6.0,
+      "max": 50,
+      "default": 6,
       "decimalPlaces": 4,
-      "rebootRequired": false
+      "domain": "CONTROL",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "controller_tuning.yaml",
+      "sourcePath": "inner_loop.so3_gain_per_s[2]",
+      "sourceKind": "vector"
     },
     {
       "name": "SIM_TLM_HZ",
@@ -634,11 +1405,27 @@
       "shortDescription": "SIL 遥测频率",
       "longDescription": "仿真导航遥测的发布频率，仅 Host SIL 有效，范围 1–10 Hz。",
       "units": "Hz",
-      "min": 1.0,
-      "max": 10.0,
-      "default": 5.0,
+      "min": 1,
+      "max": 10,
+      "default": 5,
       "decimalPlaces": 1,
-      "rebootRequired": false
+      "domain": "SIMULATION",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "SIL runtime",
+      "sourcePath": "simulation.telemetry_hz",
+      "sourceKind": "scalar"
     }
   ]
 }

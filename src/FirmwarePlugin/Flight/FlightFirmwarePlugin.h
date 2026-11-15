@@ -4,6 +4,8 @@
 #include "QGCMAVLink.h"
 #include "FlightTelemetryFactGroup.h"
 
+class QJsonObject;
+
 /// Flight (FMT QUAD_X4) firmware plugin.
 ///
 /// The vehicle reports MAV_AUTOPILOT_GENERIC, but its custom_mode follows the
@@ -30,6 +32,7 @@ public:
     bool supportsMissionSpeedSection() const override { return false; }
     double missionAltitudeSliderMaximum() const override { return 10.0; }
     bool flightConfigurationLayout() const override { return true; }
+    QVariantList vehicleModelProfiles(const Vehicle *vehicle) const override;
     bool missionRelativeAltitudeOnly() const override { return true; }
     bool supportsMissionClear(const Vehicle *vehicle) const override;
     bool supportsGuidedAction(const Vehicle *vehicle, GuidedAction action) const override;
@@ -72,4 +75,9 @@ protected:
     QString _internalParameterMetaDataFile(const Vehicle *vehicle) const override;
     MAV_AUTOPILOT _autopilotType() const override { return MAV_AUTOPILOT_GENERIC; }
     ParameterMetaData *_createParameterMetaData() override;
+
+private:
+    friend class FlightFirmwarePluginTest;
+    static QVariantList _validatedVehicleModelProfiles(const QJsonObject &catalog,
+                                                        const QJsonObject &parameterMetadata);
 };

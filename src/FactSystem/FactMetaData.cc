@@ -117,6 +117,17 @@ const FactMetaData &FactMetaData::operator=(const FactMetaData &other)
     _rawTranslator = other._rawTranslator;
     _cookedTranslator = other._cookedTranslator;
     _vehicleRebootRequired = other._vehicleRebootRequired;
+    _vehicleRebootRequiredKnown = other._vehicleRebootRequiredKnown;
+    _vehicleFamily = other._vehicleFamily;
+    _modelVariants = other._modelVariants;
+    _controlLaw = other._controlLaw;
+    _tuningPolicy = other._tuningPolicy;
+    _updatePolicy = other._updatePolicy;
+    _dependencies = other._dependencies;
+    _validationRules = other._validationRules;
+    _sourceFile = other._sourceFile;
+    _sourcePath = other._sourcePath;
+    _sourceKind = other._sourceKind;
     _qgcRebootRequired = other._qgcRebootRequired;
     _rawIncrement = other._rawIncrement;
     _hasControl = other._hasControl;
@@ -1426,11 +1437,12 @@ FactMetaData *FactMetaData::createFromJsonObject(const QJsonObject &json, const 
     }
     metaData->setQGCRebootRequired(qgcRebootRequired);
 
-    bool rebootRequired = false;
-    if (json.contains(_rebootRequiredJsonKey)) {
-        rebootRequired = json[_rebootRequiredJsonKey].toBool();
+    const QJsonValue rebootRequiredValue = json.value(_rebootRequiredJsonKey);
+    if (rebootRequiredValue.isBool()) {
+        metaData->setVehicleRebootRequired(rebootRequiredValue.toBool());
+    } else {
+        metaData->setVehicleRebootRequiredKnown(false);
     }
-    metaData->setVehicleRebootRequired(rebootRequired);
 
     bool readOnly = false;
     if (json.contains(_readOnlyJsonKey)) {

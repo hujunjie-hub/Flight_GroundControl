@@ -5,10 +5,141 @@
 #include "MissionItem.h"
 #include "Vehicle.h"
 
+#include <QtCore/QFile>
+#include <QtCore/QJsonArray>
+#include <QtCore/QJsonDocument>
+#include <QtCore/QJsonObject>
+#include <QtCore/QJsonParseError>
 #include <QtCore/QStringList>
+#include <QtCore/QVariant>
+#include <QtCore/QHash>
+#include <QtCore/QSet>
 #include <cmath>
 
 namespace {
+
+const QSet<QString> &supportedModelParameterDomains()
+{
+    static const QSet<QString> domains {
+        QStringLiteral("VEHICLE_MODEL"),
+        QStringLiteral("FMS"),
+        QStringLiteral("CONTROL"),
+        QStringLiteral("INS"),
+        QStringLiteral("PLANT"),
+        QStringLiteral("ACTUATOR"),
+        QStringLiteral("SIMULATION")
+    };
+    return domains;
+}
+
+bool readUniqueStringSet(const QJsonValue &value, QSet<QString> &strings, bool allowEmpty = false)
+{
+    if (!value.isArray()) {
+        return false;
+    }
+
+    const QJsonArray array = value.toArray();
+    if (array.isEmpty() && !allowEmpty) {
+        return false;
+    }
+
+    for (const QJsonValue &entry : array) {
+        if (!entry.isString()) {
+            return false;
+        }
+        const QString raw = entry.toString();
+        const QString normalized = raw.trimmed();
+        if (normalized.isEmpty() || normalized != raw || strings.contains(normalized)) {
+            return false;
+        }
+        strings.insert(normalized);
+    }
+    return true;
+}
+
+bool validValidationRules(const QJsonValue &value)
+{
+    if (!value.isArray()) {
+        return false;
+    }
+    for (const QJsonValue &entry : value.toArray()) {
+        if (!entry.isObject() ||
+            entry.toObject().value(QStringLiteral("type")).toString().trimmed().isEmpty()) {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool isSupportedVehicleFamily(const QString &value)
+{
+    static const QSet<QString> families {
+        QStringLiteral("MULTIROTOR"),
+        QStringLiteral("FIXED_WING"),
+        QStringLiteral("VTOL"),
+        QStringLiteral("ROVER"),
+        QStringLiteral("GROUND")
+    };
+    return families.contains(value);
+}
+
+bool isControlLawId(const QString &value)
+{
+    if (value.isEmpty() || value != value.trimmed()) {
+        return false;
+    }
+    for (qsizetype i = 0; i < value.size(); ++i) {
+        const ushort code = value.at(i).unicode();
+        const bool upper = code >= 'A' && code <= 'Z';
+        const bool decimal = code >= '0' && code <= '9';
+        if (!upper && !decimal && code != '_') {
+            return false;
+        }
+        if (i == 0 && !upper) {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool isSupportedTuningPolicy(const QString &value)
+{
+    static const QSet<QString> policies {
+        QStringLiteral("READ_ONLY"),
+        QStringLiteral("GROUND_ADJUSTABLE"),
+        QStringLiteral("ONLINE_ADJUSTABLE"),
+        QStringLiteral("FLIGHT_RESTRICTED")
+    };
+    return policies.contains(value);
+}
+
+bool isSupportedUpdatePolicy(const QString &value)
+{
+    static const QSet<QString> policies {
+        QStringLiteral("IMMEDIATE"),
+        QStringLiteral("FIRMWARE_CONFIRMATION"),
+        QStringLiteral("REBOOT_REQUIRED"),
+        QStringLiteral("OFFLINE_ONLY")
+    };
+    return policies.contains(value);
+}
+
+bool isSha256(const QString &value)
+{
+    if (value.size() != 64) {
+        return false;
+    }
+    for (const QChar character : value) {
+        const ushort code = character.unicode();
+        const bool decimal = code >= '0' && code <= '9';
+        const bool lowerHex = code >= 'a' && code <= 'f';
+        const bool upperHex = code >= 'A' && code <= 'F';
+        if (!decimal && !lowerHex && !upperHex) {
+            return false;
+        }
+    }
+    return true;
+}
 
 bool isSilVehicle(const Vehicle *vehicle)
 {
@@ -44,6 +175,247 @@ FlightFirmwarePlugin::FlightFirmwarePlugin()
 
 FlightFirmwarePlugin::~FlightFirmwarePlugin()
 {
+}
+
+QVariantList FlightFirmwarePlugin::_validatedVehicleModelProfiles(
+    const QJsonObject &catalog, const QJsonObject &parameterMetadata)
+{
+    if (catalog.value(QStringLiteral("schema_version")).toInt(-1) != 2 ||
+        parameterMetadata.value(QStringLiteral("version")).toInt(-1) != 2) {
+        return {};
+    }
+
+    const QJsonObject source = catalog.value(QStringLiteral("source")).toObject();
+    const QJsonObject parameterCatalog = source.value(QStringLiteral("parameterCatalog")).toObject();
+    const QString catalogSha = parameterCatalog.value(QStringLiteral("sha256")).toString();
+    const QString metadataSha = parameterMetadata.value(QStringLiteral("sha256")).toString();
+    if (source.value(QStringLiteral("repository")).toString() != QStringLiteral("hujunjie-hub/Flight") ||
+        parameterCatalog.value(QStringLiteral("path")).toString() !=
+            QStringLiteral("middleware/protocol/mavlink/parameters/ground_parameters.json") ||
+        parameterMetadata.value(QStringLiteral("source")).toString() !=
+            QStringLiteral("middleware/protocol/mavlink/parameters/ground_parameters.json") ||
+        source.value(QStringLiteral("vehicleModel")).toString() != QStringLiteral("config/vehicle_model.yaml") ||
+        source.value(QStringLiteral("controllerTuning")).toString() != QStringLiteral("config/controller_tuning.yaml") ||
+        source.value(QStringLiteral("estimatorTuning")).toString() != QStringLiteral("config/estimator_tuning.yaml") ||
+        !isSha256(catalogSha) || !isSha256(metadataSha) || catalogSha != metadataSha) {
+        return {};
+    }
+
+    const QJsonArray profileEntries = catalog.value(QStringLiteral("profiles")).toArray();
+    if (profileEntries.isEmpty()) {
+        return {};
+    }
+
+    QSet<QString> catalogProfileIds;
+    for (const QJsonValue &value : profileEntries) {
+        if (!value.isObject()) {
+            return {};
+        }
+        const QString rawId = value.toObject().value(QStringLiteral("id")).toString();
+        const QString profileId = rawId.trimmed();
+        if (profileId.isEmpty() || profileId != rawId || catalogProfileIds.contains(profileId)) {
+            return {};
+        }
+        catalogProfileIds.insert(profileId);
+    }
+
+    QSet<QString> metadataProfileIds;
+    if (!readUniqueStringSet(parameterMetadata.value(QStringLiteral("modelProfiles")), metadataProfileIds) ||
+        metadataProfileIds != catalogProfileIds) {
+        return {};
+    }
+
+    const QJsonArray parameterEntries = parameterMetadata.value(QStringLiteral("parameters")).toArray();
+    if (parameterEntries.isEmpty()) {
+        return {};
+    }
+
+    QHash<QString, QString> parameterDomainsByName;
+    QHash<QString, QString> parameterFamiliesByName;
+    QHash<QString, QString> parameterControlLawsByName;
+    QHash<QString, QSet<QString>> parameterVariantsByName;
+    QHash<QString, QSet<QString>> parameterProfilesByName;
+    QHash<QString, QSet<QString>> parameterDependenciesByName;
+
+    for (const QJsonValue &value : parameterEntries) {
+        if (!value.isObject()) {
+            return {};
+        }
+        const QJsonObject parameter = value.toObject();
+        const QString rawName = parameter.value(QStringLiteral("name")).toString();
+        const QString name = rawName.trimmed();
+        const QString domain = parameter.value(QStringLiteral("domain")).toString();
+        const QString vehicleFamily = parameter.value(QStringLiteral("vehicleFamily")).toString();
+        const QString controlLaw = parameter.value(QStringLiteral("controlLaw")).toString();
+        const QString tuningPolicy = parameter.value(QStringLiteral("tuningPolicy")).toString();
+        const QString updatePolicy = parameter.value(QStringLiteral("updatePolicy")).toString();
+        const QString sourceFile = parameter.value(QStringLiteral("sourceFile")).toString();
+        const QString sourcePath = parameter.value(QStringLiteral("sourcePath")).toString();
+        const QString sourceKind = parameter.value(QStringLiteral("sourceKind")).toString();
+        const QJsonValue readOnly = parameter.value(QStringLiteral("readOnly"));
+        const QJsonValue writeOnly = parameter.value(QStringLiteral("writeOnly"));
+        QSet<QString> parameterVariants;
+        QSet<QString> parameterProfiles;
+        QSet<QString> parameterDependencies;
+
+        if (name.isEmpty() || name != rawName || parameterDomainsByName.contains(name) ||
+            parameter.value(QStringLiteral("type")).toString() != QStringLiteral("float") ||
+            !supportedModelParameterDomains().contains(domain) ||
+            !isSupportedVehicleFamily(vehicleFamily) ||
+            !isControlLawId(controlLaw) ||
+            !isSupportedTuningPolicy(tuningPolicy) ||
+            !isSupportedUpdatePolicy(updatePolicy) ||
+            sourceFile.isEmpty() || sourceFile != sourceFile.trimmed() ||
+            sourcePath.isEmpty() || sourcePath != sourcePath.trimmed() ||
+            (sourceKind != QStringLiteral("scalar") && sourceKind != QStringLiteral("vector") &&
+             sourceKind != QStringLiteral("matrix") && sourceKind != QStringLiteral("stored")) ||
+            !readOnly.isBool() ||
+            readOnly.toBool() != (tuningPolicy == QStringLiteral("READ_ONLY")) ||
+            (parameter.contains(QStringLiteral("writeOnly")) &&
+             (!writeOnly.isBool() || (writeOnly.toBool() && readOnly.toBool()))) ||
+            !readUniqueStringSet(parameter.value(QStringLiteral("modelVariants")), parameterVariants) ||
+            !readUniqueStringSet(parameter.value(QStringLiteral("modelProfiles")), parameterProfiles) ||
+            !readUniqueStringSet(parameter.value(QStringLiteral("dependencies")), parameterDependencies, true) ||
+            !validValidationRules(parameter.value(QStringLiteral("validationRules")))) {
+            return {};
+        }
+
+        const QJsonValue rebootRequired = parameter.value(QStringLiteral("rebootRequired"));
+        if ((rebootRequired.isBool() &&
+             rebootRequired.toBool() != (updatePolicy == QStringLiteral("REBOOT_REQUIRED"))) ||
+            (parameter.contains(QStringLiteral("rebootRequired")) && !rebootRequired.isBool()) ||
+            (!parameter.contains(QStringLiteral("rebootRequired")) &&
+             updatePolicy == QStringLiteral("REBOOT_REQUIRED"))) {
+            return {};
+        }
+
+        for (const QString &profileId : parameterProfiles) {
+            if (!catalogProfileIds.contains(profileId)) {
+                return {};
+            }
+        }
+
+        parameterDomainsByName.insert(name, domain);
+        parameterFamiliesByName.insert(name, vehicleFamily);
+        parameterControlLawsByName.insert(name, controlLaw);
+        parameterVariantsByName.insert(name, parameterVariants);
+        parameterProfilesByName.insert(name, parameterProfiles);
+        parameterDependenciesByName.insert(name, parameterDependencies);
+    }
+
+    QHash<QString, QSet<QString>> profileParameterNames;
+    for (const QJsonValue &value : profileEntries) {
+        const QJsonObject profile = value.toObject();
+        const QString profileId = profile.value(QStringLiteral("id")).toString();
+        const QString status = profile.value(QStringLiteral("status")).toString();
+        const QJsonValue hardwareEligible = profile.value(QStringLiteral("hardwareEligible"));
+        const QString writeScope = profile.value(QStringLiteral("parameterWriteScope")).toString();
+        const QString vehicleFamily = profile.value(QStringLiteral("vehicleFamily")).toString();
+        const QString controlLaw = profile.value(QStringLiteral("controlLaw")).toString();
+        QSet<QString> modelVariants;
+
+        if (status.isEmpty() || !hardwareEligible.isBool() || writeScope.isEmpty() ||
+            !isSupportedVehicleFamily(vehicleFamily) ||
+            controlLaw.isEmpty() || controlLaw != controlLaw.trimmed() ||
+            !readUniqueStringSet(profile.value(QStringLiteral("modelVariants")), modelVariants) ||
+            !modelVariants.contains(profileId)) {
+            return {};
+        }
+        if (status == QStringLiteral("SIM_ONLY")) {
+            if (hardwareEligible.toBool() || writeScope != QStringLiteral("SIL_ONLY")) {
+                return {};
+            }
+        } else if (status == QStringLiteral("HARDWARE_VALIDATED")) {
+            if (!hardwareEligible.toBool() || writeScope != QStringLiteral("HARDWARE_VALIDATED")) {
+                return {};
+            }
+        } else if (hardwareEligible.toBool() || writeScope != QStringLiteral("LOCKED")) {
+            return {};
+        }
+
+        QSet<QString> parameterNames;
+        QSet<QString> declaredDomains;
+        if (!readUniqueStringSet(profile.value(QStringLiteral("parameterNames")), parameterNames) ||
+            !readUniqueStringSet(profile.value(QStringLiteral("parameterDomains")), declaredDomains)) {
+            return {};
+        }
+
+        QSet<QString> actualDomains;
+        for (const QString &name : parameterNames) {
+            if (!parameterDomainsByName.contains(name) ||
+                !parameterProfilesByName.value(name).contains(profileId) ||
+                parameterFamiliesByName.value(name) != vehicleFamily ||
+                parameterControlLawsByName.value(name) != controlLaw ||
+                parameterVariantsByName.value(name) != modelVariants) {
+                return {};
+            }
+            actualDomains.insert(parameterDomainsByName.value(name));
+        }
+        if (actualDomains != declaredDomains) {
+            return {};
+        }
+        profileParameterNames.insert(profileId, parameterNames);
+    }
+
+    // Metadata and registry must agree in both directions. Dependencies may only
+    // reference parameters registered for the same profile.
+    for (auto it = parameterProfilesByName.cbegin(); it != parameterProfilesByName.cend(); ++it) {
+        for (const QString &profileId : it.value()) {
+            if (!profileParameterNames.value(profileId).contains(it.key())) {
+                return {};
+            }
+            for (const QString &dependency : parameterDependenciesByName.value(it.key())) {
+                if (dependency == it.key() || !parameterDomainsByName.contains(dependency) ||
+                    !parameterProfilesByName.value(dependency).contains(profileId)) {
+                    return {};
+                }
+            }
+        }
+    }
+
+    return profileEntries.toVariantList();
+}
+
+QVariantList FlightFirmwarePlugin::vehicleModelProfiles(const Vehicle *vehicle) const
+{
+    // Only explicitly identified Flight SIL may select from registered SIM_ONLY tuning profiles.
+    if (!isSilVehicle(vehicle)) {
+        return {};
+    }
+
+    static const QVariantList registeredProfiles = []() -> QVariantList {
+        QFile catalogFile(QStringLiteral(":/FirmwarePlugin/Flight/FlightVehicleModelCatalog.json"));
+        QFile parameterMetadataFile(QStringLiteral(":/FirmwarePlugin/Flight/FlightParameterFactMetaData.json"));
+        if (!catalogFile.open(QIODevice::ReadOnly) || !parameterMetadataFile.open(QIODevice::ReadOnly)) {
+            return {};
+        }
+
+        QJsonParseError catalogParseError;
+        QJsonParseError metadataParseError;
+        const QJsonDocument catalogDocument = QJsonDocument::fromJson(catalogFile.readAll(), &catalogParseError);
+        const QJsonDocument metadataDocument = QJsonDocument::fromJson(parameterMetadataFile.readAll(), &metadataParseError);
+        if (catalogParseError.error != QJsonParseError::NoError || !catalogDocument.isObject() ||
+            metadataParseError.error != QJsonParseError::NoError || !metadataDocument.isObject()) {
+            return {};
+        }
+
+        return _validatedVehicleModelProfiles(catalogDocument.object(), metadataDocument.object());
+    }();
+
+    QVariantList compatibleProfiles;
+    for (const QVariant &value : registeredProfiles) {
+        const QVariantMap profile = value.toMap();
+        if (profile.value(QStringLiteral("status")).toString() != QStringLiteral("SIM_ONLY") ||
+            profile.value(QStringLiteral("hardwareEligible")).toBool() ||
+            profile.value(QStringLiteral("parameterWriteScope")).toString() != QStringLiteral("SIL_ONLY")) {
+            continue;
+        }
+        compatibleProfiles.append(profile);
+    }
+
+    // The operator selects exactly one profile in the parameter-center UI. This selects a
+    // tuning/configuration context only; it does not change the active Vehicle hardware identity.
+    return compatibleProfiles;
 }
 
 FactGroup *FlightFirmwarePlugin::createFactGroup(Vehicle *vehicle) const

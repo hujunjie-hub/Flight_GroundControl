@@ -3,6 +3,7 @@
 #include <QtCore/QHash>
 #include <QtCore/QObject>
 #include <QtCore/QString>
+#include <QtCore/QStringList>
 #include <QtCore/QVariant>
 #include <QtQmlIntegration/QtQmlIntegration>
 
@@ -148,6 +149,17 @@ public:
     QString rawUnits() const { return _rawUnits; }
     QString cookedUnits() const { return _cookedUnits; }
     bool vehicleRebootRequired() const { return _vehicleRebootRequired; }
+    bool vehicleRebootRequiredKnown() const { return _vehicleRebootRequiredKnown; }
+    QString vehicleFamily() const { return _vehicleFamily; }
+    QStringList modelVariants() const { return _modelVariants; }
+    QString controlLaw() const { return _controlLaw; }
+    QString tuningPolicy() const { return _tuningPolicy; }
+    QString updatePolicy() const { return _updatePolicy; }
+    QVariantList dependencies() const { return _dependencies; }
+    QVariantList validationRules() const { return _validationRules; }
+    QString sourceFile() const { return _sourceFile; }
+    QString sourcePath() const { return _sourcePath; }
+    QString sourceKind() const { return _sourceKind; }
     bool qgcRebootRequired() const { return _qgcRebootRequired; }
     bool hasControl() const { return _hasControl; }
     bool readOnly() const { return _readOnly; }
@@ -194,7 +206,18 @@ public:
     void setLabel(const QString &label) { _label = label; }
     void setShortDescription(const QString &shortDescription) { _shortDescription = shortDescription; }
     void setRawUnits(const QString &rawUnits);
-    void setVehicleRebootRequired(bool rebootRequired) { _vehicleRebootRequired = rebootRequired; }
+    void setVehicleRebootRequired(bool rebootRequired) { _vehicleRebootRequired = rebootRequired; _vehicleRebootRequiredKnown = true; }
+    void setVehicleRebootRequiredKnown(bool known) { _vehicleRebootRequiredKnown = known; }
+    void setVehicleFamily(const QString &value) { _vehicleFamily = value; }
+    void setModelVariants(const QStringList &value) { _modelVariants = value; }
+    void setControlLaw(const QString &value) { _controlLaw = value; }
+    void setTuningPolicy(const QString &value) { _tuningPolicy = value; }
+    void setUpdatePolicy(const QString &value) { _updatePolicy = value; }
+    void setDependencies(const QVariantList &value) { _dependencies = value; }
+    void setValidationRules(const QVariantList &value) { _validationRules = value; }
+    void setSourceFile(const QString &value) { _sourceFile = value; }
+    void setSourcePath(const QString &value) { _sourcePath = value; }
+    void setSourceKind(const QString &value) { _sourceKind = value; }
     void setQGCRebootRequired(bool rebootRequired) { _qgcRebootRequired = rebootRequired; }
     void setRawIncrement(double increment) { _rawIncrement = increment; }
     void setHasControl(bool bValue) { _hasControl = bValue; }
@@ -362,6 +385,17 @@ private:
     Translator _rawTranslator = _defaultTranslator;
     Translator _cookedTranslator = _defaultTranslator;
     bool _vehicleRebootRequired = false;
+    bool _vehicleRebootRequiredKnown = false;
+    QString _vehicleFamily;
+    QStringList _modelVariants;
+    QString _controlLaw;
+    QString _tuningPolicy;
+    QString _updatePolicy;
+    QVariantList _dependencies;
+    QVariantList _validationRules;
+    QString _sourceFile;
+    QString _sourcePath;
+    QString _sourceKind;
     bool _qgcRebootRequired = false;
     double _rawIncrement = std::numeric_limits<double>::quiet_NaN();
     bool _hasControl = true;

@@ -1,10 +1,19 @@
 #include "FlightFirmwarePluginTest.h"
 
 #include "FirmwarePlugin/Flight/FlightFirmwarePlugin.h"
+#include "FirmwarePlugin/Flight/FlightParameterMetaData.h"
 #include "Vehicle.h"
 #include "FirmwarePlugin/Flight/FlightTelemetryFactGroup.h"
 
 #include <QtTest/QTest>
+#include <QtCore/QJsonArray>
+#include <QtCore/QJsonObject>
+
+class TestFlightParameterMetaData final : public FlightParameterMetaData
+{
+public:
+    using FlightParameterMetaData::parseParameterJson;
+};
 
 // These wire-layout values are generated from Flight's authoritative
 // spec/contracts/FCU.xml (Schema 6). A changed CRC or payload length is an
@@ -72,6 +81,423 @@ void FlightFirmwarePluginTest::_takeoffIsNotAFlightMode()
 
     QVERIFY(plugin.takeOffFlightMode().isEmpty());
     QVERIFY(plugin.flightMode(MAV_MODE_FLAG_CUSTOM_MODE_ENABLED, 9).endsWith(QStringLiteral("9")));
+}
+
+void FlightFirmwarePluginTest::_flightParameterMetadataRejectsInvalidEntries()
+{
+    TestFlightParameterMetaData metadata;
+
+    QJsonObject validEntry {
+        { QStringLiteral("name"), QStringLiteral("TEST_VALID_CONTROL") },
+        { QStringLiteral("type"), QStringLiteral("float") },
+        { QStringLiteral("group"), QStringLiteral("Control") },
+        { QStringLiteral("domain"), QStringLiteral("CONTROL") },
+        { QStringLiteral("shortDescription"), QStringLiteral("Valid test parameter") },
+        { QStringLiteral("units"), QStringLiteral("-") },
+        { QStringLiteral("min"), 0.0 },
+        { QStringLiteral("max"), 10.0 },
+        { QStringLiteral("default"), 5.0 },
+        { QStringLiteral("decimalPlaces"), 2 },
+        { QStringLiteral("rebootRequired"), true },
+        { QStringLiteral("vehicleFamily"), QStringLiteral("MULTIROTOR") },
+        { QStringLiteral("modelVariants"), QJsonArray{QStringLiteral("QUAD_X4")} },
+        { QStringLiteral("controlLaw"), QStringLiteral("MPC_OUTER_SO3_ATTITUDE_RATE_PID") },
+        { QStringLiteral("tuningPolicy"), QStringLiteral("GROUND_ADJUSTABLE") },
+        { QStringLiteral("updatePolicy"), QStringLiteral("REBOOT_REQUIRED") },
+        { QStringLiteral("dependencies"), QJsonArray{QStringLiteral("TEST_DEPENDENCY")} },
+        { QStringLiteral("validationRules"), QJsonArray{
+              QJsonObject{{QStringLiteral("type"), QStringLiteral("GREATER_THAN")},
+                          {QStringLiteral("value"), 0.5}},
+              QJsonObject{{QStringLiteral("type"), QStringLiteral("GREATER_THAN_OR_EQUAL")},
+                          {QStringLiteral("value"), 0.5}},
+              QJsonObject{{QStringLiteral("type"), QStringLiteral("LESS_THAN")},
+                          {QStringLiteral("value"), 9.5}},
+              QJsonObject{{QStringLiteral("type"), QStringLiteral("LESS_THAN_OR_EQUAL")},
+                          {QStringLiteral("value"), 10.0}},
+              QJsonObject{{QStringLiteral("type"), QStringLiteral("MULTIPLE_OF")},
+                          {QStringLiteral("value"), 0.5}},
+              QJsonObject{{QStringLiteral("type"), QStringLiteral("REQUIRES_PARAMETER_VALUE")},
+                          {QStringLiteral("parameter"), QStringLiteral("TEST_DEPENDENCY")},
+                          {QStringLiteral("value"), 1.0}}
+          } },
+        { QStringLiteral("modelProfiles"), QJsonArray{QStringLiteral("QUAD_X4")} },
+        { QStringLiteral("sourceFile"), QStringLiteral("controller_tuning.yaml") },
+        { QStringLiteral("sourcePath"), QStringLiteral("outer_loop.rate_kp_nm_per_radps[0]") },
+        { QStringLiteral("sourceKind"), QStringLiteral("vector") },
+        { QStringLiteral("readOnly"), false },
+        { QStringLiteral("writeOnly"), false }
+    };
+
+    QJsonObject dependencyEntry = validEntry;
+    dependencyEntry.insert(QStringLiteral("name"), QStringLiteral("TEST_DEPENDENCY"));
+    dependencyEntry.insert(QStringLiteral("dependencies"), QJsonArray{});
+    dependencyEntry.insert(QStringLiteral("validationRules"), QJsonArray{});
+
+    QJsonObject unknownRebootEntry = validEntry;
+    unknownRebootEntry.insert(QStringLiteral("name"), QStringLiteral("TEST_UNKNOWN_REBOOT"));
+    unknownRebootEntry.remove(QStringLiteral("rebootRequired"));
+    unknownRebootEntry.insert(QStringLiteral("updatePolicy"), QStringLiteral("FIRMWARE_CONFIRMATION"));
+
+    QJsonObject invalidTuningPolicyEntry = validEntry;
+    invalidTuningPolicyEntry.insert(QStringLiteral("name"), QStringLiteral("TEST_INVALID_TUNING_POLICY"));
+    invalidTuningPolicyEntry.insert(QStringLiteral("tuningPolicy"), QStringLiteral("UNRECOGNIZED"));
+
+    QJsonObject invalidUpdatePolicyEntry = validEntry;
+    invalidUpdatePolicyEntry.insert(QStringLiteral("name"), QStringLiteral("TEST_INVALID_UPDATE_POLICY"));
+    invalidUpdatePolicyEntry.insert(QStringLiteral("updatePolicy"), QStringLiteral("APPLY_WHENEVER"));
+
+    QJsonObject invalidApplicabilityEntry = validEntry;
+    invalidApplicabilityEntry.insert(QStringLiteral("name"), QStringLiteral("TEST_INVALID_APPLICABILITY"));
+    invalidApplicabilityEntry.insert(QStringLiteral("modelVariants"), QJsonArray{QStringLiteral(" ")});
+
+    QJsonObject invalidDependenciesEntry = validEntry;
+    invalidDependenciesEntry.insert(QStringLiteral("name"), QStringLiteral("TEST_INVALID_DEPENDENCIES"));
+    invalidDependenciesEntry.insert(QStringLiteral("dependencies"), QJsonArray{QStringLiteral(""), QStringLiteral("CTL_RATE_KP_X")});
+
+    QJsonObject unknownDependencyEntry = validEntry;
+    unknownDependencyEntry.insert(QStringLiteral("name"), QStringLiteral("TEST_UNKNOWN_DEPENDENCY"));
+    unknownDependencyEntry.insert(QStringLiteral("dependencies"), QJsonArray{QStringLiteral("MISSING_PARAMETER")});
+    unknownDependencyEntry.insert(QStringLiteral("validationRules"), QJsonArray{});
+
+    QJsonObject invalidValidationRulesEntry = validEntry;
+    invalidValidationRulesEntry.insert(QStringLiteral("name"), QStringLiteral("TEST_INVALID_VALIDATION_RULES"));
+    invalidValidationRulesEntry.insert(QStringLiteral("validationRules"), QJsonArray{QJsonObject{}});
+
+    QJsonObject invalidStepRuleEntry = validEntry;
+    invalidStepRuleEntry.insert(QStringLiteral("name"), QStringLiteral("TEST_INVALID_STEP_RULE"));
+    invalidStepRuleEntry.insert(QStringLiteral("validationRules"), QJsonArray{
+        QJsonObject{{QStringLiteral("type"), QStringLiteral("MULTIPLE_OF")},
+                    {QStringLiteral("value"), 0.0}}
+    });
+
+    QJsonObject unsupportedValidationRuleEntry = validEntry;
+    unsupportedValidationRuleEntry.insert(QStringLiteral("name"), QStringLiteral("TEST_UNSUPPORTED_VALIDATION_RULE"));
+    unsupportedValidationRuleEntry.insert(QStringLiteral("dependencies"), QJsonArray{});
+    unsupportedValidationRuleEntry.insert(QStringLiteral("validationRules"), QJsonArray{
+        QJsonObject{{QStringLiteral("type"), QStringLiteral("EXECUTE_SCRIPT")},
+                    {QStringLiteral("value"), 1.0}}
+    });
+
+    QJsonObject undeclaredRuleDependencyEntry = validEntry;
+    undeclaredRuleDependencyEntry.insert(QStringLiteral("name"), QStringLiteral("TEST_UNDECLARED_RULE_DEPENDENCY"));
+    undeclaredRuleDependencyEntry.insert(QStringLiteral("dependencies"), QJsonArray{});
+
+    QJsonObject invalidSourceEntry = validEntry;
+    invalidSourceEntry.insert(QStringLiteral("name"), QStringLiteral("TEST_INVALID_SOURCE"));
+    invalidSourceEntry.insert(QStringLiteral("sourcePath"), QStringLiteral(" "));
+
+    QJsonObject unknownDomainEntry = validEntry;
+    unknownDomainEntry.insert(QStringLiteral("name"), QStringLiteral("TEST_UNKNOWN_DOMAIN"));
+    unknownDomainEntry.insert(QStringLiteral("domain"), QStringLiteral("CONTROL_EXPERIMENTAL"));
+
+    QJsonObject invalidRangeEntry = validEntry;
+    invalidRangeEntry.insert(QStringLiteral("name"), QStringLiteral("TEST_INVALID_RANGE"));
+    invalidRangeEntry.insert(QStringLiteral("min"), 10.0);
+    invalidRangeEntry.insert(QStringLiteral("max"), 1.0);
+
+    QJsonObject unsupportedTypeEntry = validEntry;
+    unsupportedTypeEntry.insert(QStringLiteral("name"), QStringLiteral("TEST_UNSUPPORTED_TYPE"));
+    unsupportedTypeEntry.insert(QStringLiteral("type"), QStringLiteral("int32"));
+
+    QJsonObject invalidRebootRequiredEntry = validEntry;
+    invalidRebootRequiredEntry.insert(QStringLiteral("name"), QStringLiteral("TEST_INVALID_REBOOT_REQUIRED"));
+    invalidRebootRequiredEntry.insert(QStringLiteral("rebootRequired"), QStringLiteral("yes"));
+    invalidRebootRequiredEntry.insert(QStringLiteral("updatePolicy"), QStringLiteral("FIRMWARE_CONFIRMATION"));
+
+    QJsonObject invalidReadOnlyFlagEntry = validEntry;
+    invalidReadOnlyFlagEntry.insert(QStringLiteral("name"), QStringLiteral("TEST_INVALID_READ_ONLY_FLAG"));
+    invalidReadOnlyFlagEntry.insert(QStringLiteral("readOnly"), QStringLiteral("false"));
+
+    QJsonObject readOnlyEntry = validEntry;
+    readOnlyEntry.insert(QStringLiteral("name"), QStringLiteral("TEST_READ_ONLY"));
+    readOnlyEntry.insert(QStringLiteral("readOnly"), true);
+    readOnlyEntry.insert(QStringLiteral("tuningPolicy"), QStringLiteral("READ_ONLY"));
+
+    QJsonObject writeOnlyEntry = validEntry;
+    writeOnlyEntry.insert(QStringLiteral("name"), QStringLiteral("TEST_WRITE_ONLY"));
+    writeOnlyEntry.insert(QStringLiteral("writeOnly"), true);
+
+    QJsonObject duplicateEntryA = validEntry;
+    duplicateEntryA.insert(QStringLiteral("name"), QStringLiteral("TEST_DUPLICATE"));
+    QJsonObject duplicateEntryB = duplicateEntryA;
+    duplicateEntryB.insert(QStringLiteral("shortDescription"), QStringLiteral("Conflicting duplicate"));
+
+    QJsonArray parameters;
+    parameters.append(validEntry);
+    parameters.append(dependencyEntry);
+    parameters.append(unknownRebootEntry);
+    parameters.append(invalidTuningPolicyEntry);
+    parameters.append(invalidUpdatePolicyEntry);
+    parameters.append(invalidApplicabilityEntry);
+    parameters.append(invalidDependenciesEntry);
+    parameters.append(unknownDependencyEntry);
+    parameters.append(invalidValidationRulesEntry);
+    parameters.append(invalidStepRuleEntry);
+    parameters.append(unsupportedValidationRuleEntry);
+    parameters.append(undeclaredRuleDependencyEntry);
+    parameters.append(invalidSourceEntry);
+    parameters.append(unknownDomainEntry);
+    parameters.append(invalidRangeEntry);
+    parameters.append(unsupportedTypeEntry);
+    parameters.append(invalidRebootRequiredEntry);
+    parameters.append(invalidReadOnlyFlagEntry);
+    parameters.append(readOnlyEntry);
+    parameters.append(writeOnlyEntry);
+    parameters.append(duplicateEntryA);
+    parameters.append(duplicateEntryB);
+    metadata.parseParameterJson(QJsonObject{
+        { QStringLiteral("version"), 2 },
+        { QStringLiteral("modelProfiles"), QJsonArray{QStringLiteral("QUAD_X4")} },
+        { QStringLiteral("parameters"), parameters }
+    });
+
+    FactMetaData *valid = metadata.getMetaDataForFact(QStringLiteral("TEST_VALID_CONTROL"),
+                                                      FactMetaData::valueTypeFloat);
+    QVERIFY(valid);
+    QCOMPARE(valid->category(), QStringLiteral("CONTROL"));
+    QCOMPARE(valid->shortDescription(), QStringLiteral("Valid test parameter"));
+    QVERIFY(valid->vehicleRebootRequired());
+    QVERIFY(valid->vehicleRebootRequiredKnown());
+    QVERIFY(!valid->readOnly());
+    QVERIFY(!valid->writeOnly());
+    QCOMPARE(valid->vehicleFamily(), QStringLiteral("MULTIROTOR"));
+    QCOMPARE(valid->modelVariants(), QStringList{QStringLiteral("QUAD_X4")});
+    QCOMPARE(valid->controlLaw(), QStringLiteral("MPC_OUTER_SO3_ATTITUDE_RATE_PID"));
+    QCOMPARE(valid->tuningPolicy(), QStringLiteral("GROUND_ADJUSTABLE"));
+    QCOMPARE(valid->updatePolicy(), QStringLiteral("REBOOT_REQUIRED"));
+    QCOMPARE(valid->dependencies(), QVariantList{QStringLiteral("TEST_DEPENDENCY")});
+    QCOMPARE(valid->validationRules().size(), 6);
+    const QVariantMap thresholdRule = valid->validationRules().at(0).toMap();
+    QCOMPARE(thresholdRule.value(QStringLiteral("type")).toString(), QStringLiteral("GREATER_THAN"));
+    QCOMPARE(thresholdRule.value(QStringLiteral("value")).toDouble(), 0.5);
+    const QVariantMap dependencyRule = valid->validationRules().at(5).toMap();
+    QCOMPARE(dependencyRule.value(QStringLiteral("type")).toString(), QStringLiteral("REQUIRES_PARAMETER_VALUE"));
+    QCOMPARE(dependencyRule.value(QStringLiteral("parameter")).toString(), QStringLiteral("TEST_DEPENDENCY"));
+    QCOMPARE(valid->sourceFile(), QStringLiteral("controller_tuning.yaml"));
+    QCOMPARE(valid->sourcePath(), QStringLiteral("outer_loop.rate_kp_nm_per_radps[0]"));
+    QCOMPARE(valid->sourceKind(), QStringLiteral("vector"));
+
+    FactMetaData *unknownReboot = metadata.getMetaDataForFact(QStringLiteral("TEST_UNKNOWN_REBOOT"),
+                                                                   FactMetaData::valueTypeFloat);
+    QVERIFY(unknownReboot);
+    QVERIFY(!unknownReboot->vehicleRebootRequiredKnown());
+    QVERIFY(!unknownReboot->vehicleRebootRequired());
+
+    FactMetaData *readOnly = metadata.getMetaDataForFact(QStringLiteral("TEST_READ_ONLY"),
+                                                         FactMetaData::valueTypeFloat);
+    QVERIFY(readOnly);
+    QVERIFY(readOnly->readOnly());
+
+    FactMetaData *writeOnly = metadata.getMetaDataForFact(QStringLiteral("TEST_WRITE_ONLY"),
+                                                          FactMetaData::valueTypeFloat);
+    QVERIFY(writeOnly);
+    QVERIFY(writeOnly->writeOnly());
+
+    // Rejected entries must not be cached as partially valid metadata. The base
+    // class may still create an unclassified fallback for a live parameter.
+    const QStringList rejectedNames {
+        QStringLiteral("TEST_UNKNOWN_DOMAIN"),
+        QStringLiteral("TEST_INVALID_RANGE"),
+        QStringLiteral("TEST_UNSUPPORTED_TYPE"),
+        QStringLiteral("TEST_INVALID_REBOOT_REQUIRED"),
+        QStringLiteral("TEST_INVALID_READ_ONLY_FLAG"),
+        QStringLiteral("TEST_INVALID_TUNING_POLICY"),
+        QStringLiteral("TEST_INVALID_UPDATE_POLICY"),
+        QStringLiteral("TEST_INVALID_APPLICABILITY"),
+        QStringLiteral("TEST_INVALID_DEPENDENCIES"),
+        QStringLiteral("TEST_UNKNOWN_DEPENDENCY"),
+        QStringLiteral("TEST_INVALID_VALIDATION_RULES"),
+        QStringLiteral("TEST_INVALID_STEP_RULE"),
+        QStringLiteral("TEST_UNSUPPORTED_VALIDATION_RULE"),
+        QStringLiteral("TEST_UNDECLARED_RULE_DEPENDENCY"),
+        QStringLiteral("TEST_INVALID_SOURCE"),
+        QStringLiteral("TEST_DUPLICATE")
+    };
+    for (const QString &name : rejectedNames) {
+        FactMetaData *rejected = metadata.getMetaDataForFact(name, FactMetaData::valueTypeFloat);
+        QVERIFY(rejected);
+        QCOMPARE(rejected->category(), FactMetaData::defaultCategory());
+        QVERIFY(rejected->shortDescription().isEmpty());
+    }
+}
+
+void FlightFirmwarePluginTest::_flightModelCatalogRequiresMatchingParameterMetadata()
+{
+    const QString sourceSha(64, QLatin1Char('a'));
+    const QJsonObject vehicleMass {
+        { QStringLiteral("name"), QStringLiteral("VEH_MASS") },
+        { QStringLiteral("type"), QStringLiteral("float") },
+        { QStringLiteral("domain"), QStringLiteral("VEHICLE_MODEL") },
+        { QStringLiteral("modelProfiles"), QJsonArray{QStringLiteral("QUAD_X4")} },
+        { QStringLiteral("vehicleFamily"), QStringLiteral("MULTIROTOR") },
+        { QStringLiteral("modelVariants"), QJsonArray{QStringLiteral("QUAD_X4")} },
+        { QStringLiteral("controlLaw"), QStringLiteral("MPC_OUTER_SO3_ATTITUDE_RATE_PID") },
+        { QStringLiteral("tuningPolicy"), QStringLiteral("GROUND_ADJUSTABLE") },
+        { QStringLiteral("updatePolicy"), QStringLiteral("FIRMWARE_CONFIRMATION") },
+        { QStringLiteral("dependencies"), QJsonArray{} },
+        { QStringLiteral("validationRules"), QJsonArray{} },
+        { QStringLiteral("sourceFile"), QStringLiteral("vehicle_model.yaml") },
+        { QStringLiteral("sourcePath"), QStringLiteral("mass_kg") },
+        { QStringLiteral("sourceKind"), QStringLiteral("scalar") },
+        { QStringLiteral("readOnly"), false }
+    };
+    const QJsonObject rateGain {
+        { QStringLiteral("name"), QStringLiteral("CTL_RATE_KP_X") },
+        { QStringLiteral("type"), QStringLiteral("float") },
+        { QStringLiteral("domain"), QStringLiteral("CONTROL") },
+        { QStringLiteral("modelProfiles"), QJsonArray{QStringLiteral("QUAD_X4")} },
+        { QStringLiteral("vehicleFamily"), QStringLiteral("MULTIROTOR") },
+        { QStringLiteral("modelVariants"), QJsonArray{QStringLiteral("QUAD_X4")} },
+        { QStringLiteral("controlLaw"), QStringLiteral("MPC_OUTER_SO3_ATTITUDE_RATE_PID") },
+        { QStringLiteral("tuningPolicy"), QStringLiteral("GROUND_ADJUSTABLE") },
+        { QStringLiteral("updatePolicy"), QStringLiteral("FIRMWARE_CONFIRMATION") },
+        { QStringLiteral("dependencies"), QJsonArray{} },
+        { QStringLiteral("validationRules"), QJsonArray{} },
+        { QStringLiteral("sourceFile"), QStringLiteral("controller_tuning.yaml") },
+        { QStringLiteral("sourcePath"), QStringLiteral("outer_loop.rate_kp_nm_per_radps[0]") },
+        { QStringLiteral("sourceKind"), QStringLiteral("vector") },
+        { QStringLiteral("readOnly"), false }
+    };
+    const QJsonObject metadata {
+        { QStringLiteral("version"), 2 },
+        { QStringLiteral("source"), QStringLiteral("middleware/protocol/mavlink/parameters/ground_parameters.json") },
+        { QStringLiteral("sha256"), sourceSha },
+        { QStringLiteral("modelProfiles"), QJsonArray{QStringLiteral("QUAD_X4")} },
+        { QStringLiteral("parameters"), QJsonArray{vehicleMass, rateGain} }
+    };
+
+    const QJsonObject profile {
+        { QStringLiteral("id"), QStringLiteral("QUAD_X4") },
+        { QStringLiteral("status"), QStringLiteral("SIM_ONLY") },
+        { QStringLiteral("vehicleFamily"), QStringLiteral("MULTIROTOR") },
+        { QStringLiteral("modelVariants"), QJsonArray{QStringLiteral("QUAD_X4")} },
+        { QStringLiteral("controlLaw"), QStringLiteral("MPC_OUTER_SO3_ATTITUDE_RATE_PID") },
+        { QStringLiteral("hardwareEligible"), false },
+        { QStringLiteral("parameterWriteScope"), QStringLiteral("SIL_ONLY") },
+        { QStringLiteral("parameterDomains"), QJsonArray{
+              QStringLiteral("VEHICLE_MODEL"), QStringLiteral("CONTROL") } },
+        { QStringLiteral("parameterNames"), QJsonArray{
+              QStringLiteral("VEH_MASS"), QStringLiteral("CTL_RATE_KP_X") } }
+    };
+    const QJsonObject catalog {
+        { QStringLiteral("schema_version"), 2 },
+        { QStringLiteral("source"), QJsonObject{
+              { QStringLiteral("repository"), QStringLiteral("hujunjie-hub/Flight") },
+              { QStringLiteral("parameterCatalog"), QJsonObject{
+                    { QStringLiteral("path"), QStringLiteral("middleware/protocol/mavlink/parameters/ground_parameters.json") },
+                    { QStringLiteral("sha256"), sourceSha } } },
+              { QStringLiteral("vehicleModel"), QStringLiteral("config/vehicle_model.yaml") },
+              { QStringLiteral("controllerTuning"), QStringLiteral("config/controller_tuning.yaml") },
+              { QStringLiteral("estimatorTuning"), QStringLiteral("config/estimator_tuning.yaml") } } },
+        { QStringLiteral("profiles"), QJsonArray{profile} }
+    };
+
+    const QVariantList validProfiles =
+        FlightFirmwarePlugin::_validatedVehicleModelProfiles(catalog, metadata);
+    QCOMPARE(validProfiles.size(), 1);
+    QCOMPARE(validProfiles.first().toMap().value(QStringLiteral("id")).toString(),
+             QStringLiteral("QUAD_X4"));
+
+    QJsonObject wrongSourcePathCatalog = catalog;
+    QJsonObject wrongSource = wrongSourcePathCatalog.value(QStringLiteral("source")).toObject();
+    wrongSource.insert(QStringLiteral("vehicleModel"), QStringLiteral("config/other_vehicle_model.yaml"));
+    wrongSourcePathCatalog.insert(QStringLiteral("source"), wrongSource);
+    QVERIFY(FlightFirmwarePlugin::_validatedVehicleModelProfiles(wrongSourcePathCatalog, metadata).isEmpty());
+
+    // A registry generated from a different firmware parameter catalog must not expose a profile.
+    QJsonObject mismatchedHashCatalog = catalog;
+    QJsonObject source = mismatchedHashCatalog.value(QStringLiteral("source")).toObject();
+    QJsonObject parameterCatalog = source.value(QStringLiteral("parameterCatalog")).toObject();
+    parameterCatalog.insert(QStringLiteral("sha256"), QString(64, QLatin1Char('b')));
+    source.insert(QStringLiteral("parameterCatalog"), parameterCatalog);
+    mismatchedHashCatalog.insert(QStringLiteral("source"), source);
+    QVERIFY(FlightFirmwarePlugin::_validatedVehicleModelProfiles(mismatchedHashCatalog, metadata).isEmpty());
+
+    // Every registered name must exist in metadata and be assigned to this exact profile.
+    QJsonObject missingParameterProfile = profile;
+    missingParameterProfile.insert(QStringLiteral("parameterNames"), QJsonArray{
+        QStringLiteral("VEH_MASS"), QStringLiteral("CTL_RATE_KP_X"), QStringLiteral("NO_SUCH_PARAMETER") });
+    QJsonObject missingParameterCatalog = catalog;
+    missingParameterCatalog.insert(QStringLiteral("profiles"), QJsonArray{missingParameterProfile});
+    QVERIFY(FlightFirmwarePlugin::_validatedVehicleModelProfiles(missingParameterCatalog, metadata).isEmpty());
+
+    // The declared profile domains must equal the domains of its registered parameters.
+    QJsonArray mismatchedDomainParameters = metadata.value(QStringLiteral("parameters")).toArray();
+    QJsonObject mismatchedDomainGain = mismatchedDomainParameters.at(1).toObject();
+    mismatchedDomainGain.insert(QStringLiteral("domain"), QStringLiteral("FMS"));
+    mismatchedDomainParameters.replace(1, mismatchedDomainGain);
+    QJsonObject mismatchedDomainMetadata = metadata;
+    mismatchedDomainMetadata.insert(QStringLiteral("parameters"), mismatchedDomainParameters);
+    QVERIFY(FlightFirmwarePlugin::_validatedVehicleModelProfiles(catalog, mismatchedDomainMetadata).isEmpty());
+
+    // Per-parameter model scope cannot reference an unregistered profile.
+    QJsonArray mismatchedProfileParameters = metadata.value(QStringLiteral("parameters")).toArray();
+    QJsonObject mismatchedProfileMass = mismatchedProfileParameters.at(0).toObject();
+    mismatchedProfileMass.insert(QStringLiteral("modelProfiles"), QJsonArray{QStringLiteral("OTHER_PROFILE")});
+    mismatchedProfileParameters.replace(0, mismatchedProfileMass);
+    QJsonObject mismatchedProfileMetadata = metadata;
+    mismatchedProfileMetadata.insert(QStringLiteral("parameters"), mismatchedProfileParameters);
+    QVERIFY(FlightFirmwarePlugin::_validatedVehicleModelProfiles(catalog, mismatchedProfileMetadata).isEmpty());
+
+    // Parameter applicability must exactly match the selected model profile.
+    QJsonArray mismatchedFamilyParameters = metadata.value(QStringLiteral("parameters")).toArray();
+    QJsonObject mismatchedFamilyMass = mismatchedFamilyParameters.at(0).toObject();
+    mismatchedFamilyMass.insert(QStringLiteral("vehicleFamily"), QStringLiteral("FIXED_WING"));
+    mismatchedFamilyParameters.replace(0, mismatchedFamilyMass);
+    QJsonObject mismatchedFamilyMetadata = metadata;
+    mismatchedFamilyMetadata.insert(QStringLiteral("parameters"), mismatchedFamilyParameters);
+    QVERIFY(FlightFirmwarePlugin::_validatedVehicleModelProfiles(catalog, mismatchedFamilyMetadata).isEmpty());
+
+    QJsonObject mismatchedControlLawProfile = profile;
+    mismatchedControlLawProfile.insert(QStringLiteral("controlLaw"), QStringLiteral("PID_ONLY"));
+    QJsonObject mismatchedControlLawCatalog = catalog;
+    mismatchedControlLawCatalog.insert(QStringLiteral("profiles"), QJsonArray{mismatchedControlLawProfile});
+    QVERIFY(FlightFirmwarePlugin::_validatedVehicleModelProfiles(mismatchedControlLawCatalog, metadata).isEmpty());
+
+    QJsonArray unknownDependencyParameters = metadata.value(QStringLiteral("parameters")).toArray();
+    QJsonObject dependentGain = unknownDependencyParameters.at(1).toObject();
+    dependentGain.insert(QStringLiteral("dependencies"), QJsonArray{QStringLiteral("MISSING_PARAMETER")});
+    unknownDependencyParameters.replace(1, dependentGain);
+    QJsonObject unknownDependencyMetadata = metadata;
+    unknownDependencyMetadata.insert(QStringLiteral("parameters"), unknownDependencyParameters);
+    QVERIFY(FlightFirmwarePlugin::_validatedVehicleModelProfiles(catalog, unknownDependencyMetadata).isEmpty());
+
+    QJsonArray invalidTuningPolicyParameters = metadata.value(QStringLiteral("parameters")).toArray();
+    QJsonObject invalidTuningPolicyGain = invalidTuningPolicyParameters.at(1).toObject();
+    invalidTuningPolicyGain.insert(QStringLiteral("tuningPolicy"), QStringLiteral("UNRECOGNIZED"));
+    invalidTuningPolicyParameters.replace(1, invalidTuningPolicyGain);
+    QJsonObject invalidTuningPolicyMetadata = metadata;
+    invalidTuningPolicyMetadata.insert(QStringLiteral("parameters"), invalidTuningPolicyParameters);
+    QVERIFY(FlightFirmwarePlugin::_validatedVehicleModelProfiles(catalog, invalidTuningPolicyMetadata).isEmpty());
+
+    QJsonArray mismatchedVariantParameters = metadata.value(QStringLiteral("parameters")).toArray();
+    QJsonObject mismatchedVariantGain = mismatchedVariantParameters.at(1).toObject();
+    mismatchedVariantGain.insert(QStringLiteral("modelVariants"), QJsonArray{QStringLiteral("HEX_X6")});
+    mismatchedVariantParameters.replace(1, mismatchedVariantGain);
+    QJsonObject mismatchedVariantMetadata = metadata;
+    mismatchedVariantMetadata.insert(QStringLiteral("parameters"), mismatchedVariantParameters);
+    QVERIFY(FlightFirmwarePlugin::_validatedVehicleModelProfiles(catalog, mismatchedVariantMetadata).isEmpty());
+
+    QJsonArray selfDependencyParameters = metadata.value(QStringLiteral("parameters")).toArray();
+    QJsonObject selfDependentGain = selfDependencyParameters.at(1).toObject();
+    selfDependentGain.insert(QStringLiteral("dependencies"), QJsonArray{QStringLiteral("CTL_RATE_KP_X")});
+    selfDependencyParameters.replace(1, selfDependentGain);
+    QJsonObject selfDependencyMetadata = metadata;
+    selfDependencyMetadata.insert(QStringLiteral("parameters"), selfDependencyParameters);
+    QVERIFY(FlightFirmwarePlugin::_validatedVehicleModelProfiles(catalog, selfDependencyMetadata).isEmpty());
+
+    // Ambiguous parameter identities and malformed hardware eligibility fail closed.
+    QJsonArray duplicateParameters = metadata.value(QStringLiteral("parameters")).toArray();
+    duplicateParameters.append(vehicleMass);
+    QJsonObject duplicateMetadata = metadata;
+    duplicateMetadata.insert(QStringLiteral("parameters"), duplicateParameters);
+    QVERIFY(FlightFirmwarePlugin::_validatedVehicleModelProfiles(catalog, duplicateMetadata).isEmpty());
+
+    QJsonObject malformedHardwareProfile = profile;
+    malformedHardwareProfile.insert(QStringLiteral("hardwareEligible"), QStringLiteral("false"));
+    QJsonObject malformedHardwareCatalog = catalog;
+    malformedHardwareCatalog.insert(QStringLiteral("profiles"), QJsonArray{malformedHardwareProfile});
+    QVERIFY(FlightFirmwarePlugin::_validatedVehicleModelProfiles(malformedHardwareCatalog, metadata).isEmpty());
 }
 
 void FlightFirmwarePluginTest::_flightOperationTelemetryIsDecodedPerVehicle()

@@ -201,6 +201,31 @@ MockLink::MockLink(SharedLinkConfigurationPtr &config, QObject *parent)
 {
     qCDebug(MockLinkLog) << this;
 
+    if (_enableGimbal && _mockConfig->enableMultipleGimbals()) {
+        // Device 155 intentionally advertises fewer optional capabilities than
+        // the default device so tests can verify per-device capability isolation.
+        const bool added = _mockLinkGimbal->addSimulatedDevice(
+            155, false, true, true, true, false, false, true);
+        Q_ASSERT(added);
+        Q_UNUSED(added);
+
+        // Device ID 3 exercises the MAVLink Gimbal v2 legacy addressing form:
+        // its attitude status is emitted by the manager component with ID 3.
+        const bool addedLegacyDevice = _mockLinkGimbal->addSimulatedDevice(
+            3, false, true, true, true, true, true, true);
+        Q_ASSERT(addedLegacyDevice);
+        Q_UNUSED(addedLegacyDevice);
+
+        // A second manager component with its own device verifies that
+        // discovery, command routing and telemetry are isolated by manager ID.
+        // Reuse legacy device ID 3 under manager 2 to verify that the
+        // (manager component, device ID) pair remains the unique device key.
+        const bool addedSecondManager = _mockLinkGimbal->addSimulatedManager(
+            2, 3, false, true, true, true, true, false, true);
+        Q_ASSERT(addedSecondManager);
+        Q_UNUSED(addedSecondManager);
+    }
+
     if (_mockConfig->startArmed()) {
         setArmed(true);
     }
@@ -2709,7 +2734,9 @@ MockLink *MockLink::_startMockLinkWorker(const QString &configName, MAV_AUTOPILO
     mockConfig->setVehicleType(vehicleType);
     mockConfig->setSendStatusText(options.testFlag(MockConfiguration::OptionSendStatusText));
     mockConfig->setEnableCamera(options.testFlag(MockConfiguration::OptionEnableCamera));
-    mockConfig->setEnableGimbal(options.testFlag(MockConfiguration::OptionEnableGimbal));
+    const bool enableMultipleGimbals = options.testFlag(MockConfiguration::OptionEnableMultipleGimbals);
+    mockConfig->setEnableGimbal(options.testFlag(MockConfiguration::OptionEnableGimbal) || enableMultipleGimbals);
+    mockConfig->setEnableMultipleGimbals(enableMultipleGimbals);
     mockConfig->setEnableProximity(options.testFlag(MockConfiguration::OptionEnableProximity));
     mockConfig->setPreloadMission(options.testFlag(MockConfiguration::OptionPreloadMission));
     mockConfig->setStayMavlinkV1(options.testFlag(MockConfiguration::OptionStayMavlinkV1));
@@ -3336,6 +3363,18 @@ void MockLink::simulateConnectionRemoved()
 {
     _commLost = true;
     _connectionRemoved();
+}
+
+bool MockLink::setGimbalDeviceOnlineForTesting(uint8_t gimbalDeviceId, bool online)
+{
+    return _mockLinkGimbal && _mockLinkGimbal->setSimulatedDeviceOnline(gimbalDeviceId, online);
+}
+
+bool MockLink::setGimbalDeviceOnlineForTesting(
+    uint8_t managerCompId, uint8_t gimbalDeviceId, bool online)
+{
+    return _mockLinkGimbal &&
+        _mockLinkGimbal->setSimulatedDeviceOnline(managerCompId, gimbalDeviceId, online);
 }
 
 MockLinkFTP *MockLink::mockLinkFTP() const
