@@ -2,6 +2,7 @@
 
 #include <QtCore/QCoreApplication>
 #include <QtCore/QObject>
+#include <QtCore/QRegularExpression>
 #include <QtGui/QColor>
 #include <QtQuick/QQuickItem>
 #include <QtQuick/QQuickWindow>
@@ -219,6 +220,10 @@ void ToolbarIndicatorUITest::_testAPMCopterIndicators()
 
 void ToolbarIndicatorUITest::_testLegacySensorStatusStaleOnCommLoss()
 {
+    ignoreLogMessage("ComponentInformation.RequestMetaDataTypeStateMachine", QtWarningMsg,
+                     QRegularExpression(QStringLiteral(
+                         "COMP_METADATA_TYPE_GENERAL : failed to load metadata \\(primary and fallback\\)")));
+
     runWithMockLink(
         [] { return MockLink::startGenericMockLink(); },
         [this](QPointer<MockLink> mockLink, Vehicle* vehicle) {

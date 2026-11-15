@@ -3166,6 +3166,7 @@ void FlightTelemetryPageUITest::_testFourReferencePagesAndResponsiveLayouts()
             QTRY_VERIFY_WITH_TIMEOUT(!page->property("_compactDashboardVertical").toBool(), 3000);
             const qreal expandedPanelPadding = page->property("_dashboardPanelPadding").toReal();
             const qreal density = page->property("_dashboardVerticalDensityScale").toReal();
+            const qreal horizontalDensity = page->property("_dashboardHorizontalDensityScale").toReal();
             page->setHeight(941);
             QTRY_VERIFY_WITH_TIMEOUT(page->property("_compactDashboardVertical").toBool(), 3000);
             QTRY_COMPARE_WITH_TIMEOUT(contentRoot->property("spacing").toReal(), 8.0 * density, 3000);
@@ -4962,12 +4963,12 @@ void FlightTelemetryPageUITest::_testFourReferencePagesAndResponsiveLayouts()
             QTRY_VERIFY_WITH_TIMEOUT(maintenancePanelProvidesContentHeight(), 3000);
             QTRY_VERIFY_WITH_TIMEOUT(maintenanceCardsFit(), 3000);
             QTRY_VERIFY_WITH_TIMEOUT(
-                qAbs(healthCells[0]->property("radius").toReal() - 6.0) < 0.5 &&
-                qAbs(healthCellAccentStripes[0]->width() - 3.0) < 0.5 &&
-                qAbs(maintenancePanel->property("radius").toReal() - 8.0) < 0.5 &&
-                qAbs(maintenanceIdentityCard->property("radius").toReal() - 6.0) < 0.5 &&
-                qAbs(maintenanceCpuTile->property("radius").toReal() - 4.0) < 0.5 &&
-                qAbs(maintenanceIdentityStripe->width() - 3.0) < 0.5, 3000);
+                qAbs(healthCells[0]->property("radius").toReal() - 6.0 * density) < 0.5 &&
+                qAbs(healthCellAccentStripes[0]->width() - 3.0 * horizontalDensity) < 0.5 &&
+                qAbs(maintenancePanel->property("radius").toReal() - 8.0 * density) < 0.5 &&
+                qAbs(maintenanceIdentityCard->property("radius").toReal() - 6.0 * density) < 0.5 &&
+                qAbs(maintenanceCpuTile->property("radius").toReal() - 4.0 * density) < 0.5 &&
+                qAbs(maintenanceIdentityStripe->width() - 3.0 * horizontalDensity) < 0.5, 3000);
             QTRY_VERIFY_WITH_TIMEOUT(
                 page->property("_healthMaintenanceCardInset").toReal() <
                     page->property("_dashboardPanelPadding").toReal() &&
@@ -6071,21 +6072,23 @@ void FlightTelemetryPageUITest::_testFourReferencePagesAndResponsiveLayouts()
             QVERIFY(baseTrendMinimumHeight > 0.0);
             QVERIFY(baseTrendCanvasMinimumHeight > 0.0);
             QVERIFY(baseMetricReadoutSpacing > 0.0);
-            QTRY_VERIFY_WITH_TIMEOUT(qAbs(baseDashboardHeaderInset - 3.0) < 1.0 &&
-                                         qAbs(baseDashboardHeaderAccentWidth - 5.0) < 1.0 &&
-                                         qAbs(baseReadOnlyHorizontalInset - 10.0) < 1.0 &&
-                                         qAbs(baseReadOnlyVerticalInset - 6.0) < 1.0 &&
-                                         qAbs(baseReadOnlyDotSize - 7.0) < 1.0 &&
-                                         qAbs(baseDashboardTabHeight - 42.0) < 1.0 &&
-                                         qAbs(baseDashboardTabIconSize - 20.0) < 1.0 &&
-                                         qAbs(baseDashboardTabIndicatorHeight - 3.0) < 1.0 &&
-                                         qAbs(baseDashboardPanelRadius - 8.0) < 1.0 &&
-                                         qAbs(baseDashboardPanelAccentWidth - 3.0) < 1.0 &&
-                                         qAbs(baseTrendGridSpacing - 8.0) < 1.0 &&
-                                         qAbs(baseTrendInset - 6.0) < 1.0 &&
-                                         qAbs(baseTrendSpacing - 4.0) < 1.0 &&
-                                         qAbs(baseTrendMinimumHeight - 128.0) < 1.0 &&
-                                         qAbs(baseTrendCanvasMinimumHeight - 64.0) < 1.0, 3000);
+            const qreal baseVerticalDensity = page->property("_dashboardVerticalDensityScale").toReal();
+            const qreal baseHorizontalDensity = page->property("_dashboardHorizontalDensityScale").toReal();
+            QTRY_VERIFY_WITH_TIMEOUT(qAbs(baseDashboardHeaderInset - 3.0 * baseVerticalDensity) < 1.0 &&
+                                         qAbs(baseDashboardHeaderAccentWidth - 5.0 * baseHorizontalDensity) < 1.0 &&
+                                         qAbs(baseReadOnlyHorizontalInset - 10.0 * baseHorizontalDensity) < 1.0 &&
+                                         qAbs(baseReadOnlyVerticalInset - 6.0 * baseVerticalDensity) < 1.0 &&
+                                         qAbs(baseReadOnlyDotSize - 7.0 * baseVerticalDensity) < 1.0 &&
+                                         qAbs(baseDashboardTabHeight - 42.0 * baseVerticalDensity) < 1.0 &&
+                                         qAbs(baseDashboardTabIconSize - 20.0 * baseVerticalDensity) < 1.0 &&
+                                         qAbs(baseDashboardTabIndicatorHeight - 3.0 * baseVerticalDensity) < 1.0 &&
+                                         qAbs(baseDashboardPanelRadius - 8.0 * baseVerticalDensity) < 1.0 &&
+                                         qAbs(baseDashboardPanelAccentWidth - 3.0 * baseHorizontalDensity) < 1.0 &&
+                                         qAbs(baseTrendGridSpacing - 8.0 * baseVerticalDensity) < 1.0 &&
+                                         qAbs(baseTrendInset - 6.0 * baseVerticalDensity) < 1.0 &&
+                                         qAbs(baseTrendSpacing - 4.0 * baseVerticalDensity) < 1.0 &&
+                                         qAbs(baseTrendMinimumHeight - 128.0 * baseVerticalDensity) < 1.0 &&
+                                         qAbs(baseTrendCanvasMinimumHeight - 64.0 * baseVerticalDensity) < 1.0, 3000);
             QVERIFY(_clickItemAt(dashboardOverviewTab, 0.5, 0.5,
                                  QStringLiteral("flightTelemetry_visualTab_0")));
             QTRY_COMPARE_WITH_TIMEOUT(page->property("_activeDashboardPage").toInt(), 0, 3000);
