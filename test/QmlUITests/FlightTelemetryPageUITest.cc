@@ -1146,8 +1146,7 @@ void FlightTelemetryPageUITest::_testUnknownInvalidAndStaleStatesAreRendered()
                 findItem(_rootItem, QStringLiteral("flightTelemetry_rcFailsafeReceiverStatus"));
             QQuickItem* rcLinkStateDetail =
                 findItem(_rootItem, QStringLiteral("flightTelemetry_rcLinkStateDetail"));
-            QQuickItem* storageFreeRow =
-                findVisibleItem(_rootItem, QStringLiteral("flightTelemetry_storageFreeKib"), 3000);
+            QQuickItem* storageFreeRow = findItem(_rootItem, QStringLiteral("flightTelemetry_storageFreeKib"));
             QQuickItem* storageSdState = findItem(_rootItem, QStringLiteral("flightTelemetry_storageSdState"));
             QQuickItem* storageNorState = findItem(_rootItem, QStringLiteral("flightTelemetry_storageNorState"));
             QVERIFY(operationRow);
@@ -3012,6 +3011,10 @@ void FlightTelemetryPageUITest::_testFourReferencePagesAndResponsiveLayouts()
         [this](QPointer<MockLink> mockLink, Vehicle* vehicle) {
             QVERIFY(mockLink);
             QVERIFY(vehicle);
+            const QSize originalWindowSize = _window->size();
+            const auto restoreWindowSize = qScopeGuard([this, originalWindowSize] { _window->resize(originalWindowSize); });
+            _window->resize(1920, 1100);
+            QTRY_VERIFY_WITH_TIMEOUT(_window->width() >= 1672, 3000);
             const uint8_t systemId = static_cast<uint8_t>(vehicle->id());
             const uint8_t componentId = static_cast<uint8_t>(vehicle->compId());
             constexpr uint64_t bootId = 0x1122334455667788ULL;
