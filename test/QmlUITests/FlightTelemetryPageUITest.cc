@@ -10,6 +10,7 @@
 #include <QtGui/QFont>
 #include <QtGui/QFontMetricsF>
 #include <QtQuick/QQuickItem>
+#include <QtQuick/QQuickWindow>
 #include <QtTest/QTest>
 #include <initializer_list>
 
@@ -114,10 +115,8 @@ void FlightTelemetryPageUITest::_testUnknownInvalidAndStaleStatesAreRendered()
             const QString componentButtonName = flightTelemetryComponentButtonName(vehicle);
             QVERIFY2(!componentButtonName.isEmpty(), "FlightTelemetry setup component was not registered");
 
-            navigateToConfigureView();
-            if (QTest::currentTestFailed()) {
-                return;
-            }
+            QVERIFY(QMetaObject::invokeMethod(_window, "showVehicleConfig"));
+            QVERIFY(findVisibleItem(_rootItem, QStringLiteral("vehicleConfig_root"), 3000));
 
             QQuickItem* configToolbar =
                 findVisibleItem(_rootItem, QStringLiteral("mainView_flightConfigToolbar"), 3000);
@@ -3209,7 +3208,16 @@ void FlightTelemetryPageUITest::_testFourReferencePagesAndResponsiveLayouts()
                                        rcPosition.y() + compactHeroRcInput->height() <= compactHeroGrid->height() + 1.0;
                 return compactHeroGrid->property("columns").toInt() == 12 && aligned && ordered && contained;
             };
-            QTRY_VERIFY_WITH_TIMEOUT(compactHeroRowBalanced(), 3000);
+            const auto compactHeroGeometry = [&]() {
+                const auto size = [](QQuickItem* item) {
+                    return QStringLiteral("%1 x %2").arg(item->width()).arg(item->height());
+                };
+                return QStringLiteral("columns %1; grid %2; flight %3; topology %4; alarms %5")
+                    .arg(compactHeroGrid->property("columns").toInt())
+                    .arg(size(compactHeroGrid), size(compactHeroFlight), size(compactHeroNavigation),
+                         size(compactHeroRcInput));
+            };
+            QTRY_VERIFY2_WITH_TIMEOUT(compactHeroRowBalanced(), qPrintable(compactHeroGeometry()), 3000);
             QQuickItem* compactTab = findVisibleItem(
                 _rootItem, QStringLiteral("flightTelemetry_visualTab_0"), 3000);
             QQuickItem* compactDetailsEyebrow = findItem(

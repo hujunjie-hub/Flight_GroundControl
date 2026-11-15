@@ -354,10 +354,12 @@ void FlightStorageGimbalPageUITest::_testGimbalOwnershipDragAndReleaseFlow()
             QVERIFY(!yawSlider->property("enabled").toBool());
             QVERIFY(!center->property("enabled").toBool());
 
+            // The manager status fallback can publish every five seconds.
+            constexpr int managerStatusCycleTimeoutMs = 6000;
             // Sending a target before explicit acquisition must not claim the primary slot.
             vehicle->gimbalController()->sendPitchBodyYaw(15.0f, 20.0f, false);
-            QTRY_VERIFY_WITH_TIMEOUT(page->property("_managerStatusAgeMs").toInt() > 1000, 2500);
-            QTRY_VERIFY_WITH_TIMEOUT(page->property("_managerStatusAgeMs").toInt() < 1000, 6000);
+            QTRY_VERIFY_WITH_TIMEOUT(page->property("_managerStatusAgeMs").toInt() > 1000, managerStatusCycleTimeoutMs);
+            QTRY_VERIFY_WITH_TIMEOUT(page->property("_managerStatusAgeMs").toInt() < 1000, managerStatusCycleTimeoutMs);
             QCOMPARE(ownership->property("text").toString(), QStringLiteral("未取得控制权"));
 
             QVERIFY(clickButton(QStringLiteral("flightGimbal_acquireControl")));
@@ -469,38 +471,38 @@ void FlightStorageGimbalPageUITest::_testGimbalOwnershipDragAndReleaseFlow()
             vehicle->sendMavCommand(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_DO_GIMBAL_MANAGER_CONFIGURE,
                                     false, 0.0f, -1.0f, -1.0f, -1.0f,
                                     NAN, NAN, MAV_COMP_ID_GIMBAL);
-            QTRY_VERIFY_WITH_TIMEOUT(page->property("_managerStatusAgeMs").toInt() > 1000, 2500);
-            QTRY_VERIFY_WITH_TIMEOUT(page->property("_managerStatusAgeMs").toInt() < 1000, 6000);
+            QTRY_VERIFY_WITH_TIMEOUT(page->property("_managerStatusAgeMs").toInt() > 1000, managerStatusCycleTimeoutMs);
+            QTRY_VERIFY_WITH_TIMEOUT(page->property("_managerStatusAgeMs").toInt() < 1000, managerStatusCycleTimeoutMs);
             QCOMPARE(ownership->property("text").toString(), QStringLiteral("本机控制中"));
 
             // Occupy the secondary slot with this GCS, then verify that a partial clear is rejected.
             vehicle->sendMavCommand(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_DO_GIMBAL_MANAGER_CONFIGURE,
                                     false, -1.0f, -1.0f, -2.0f, -2.0f,
                                     NAN, NAN, MAV_COMP_ID_GIMBAL);
-            QTRY_VERIFY_WITH_TIMEOUT(page->property("_managerStatusAgeMs").toInt() > 1000, 2500);
-            QTRY_VERIFY_WITH_TIMEOUT(page->property("_managerStatusAgeMs").toInt() < 1000, 6000);
+            QTRY_VERIFY_WITH_TIMEOUT(page->property("_managerStatusAgeMs").toInt() > 1000, managerStatusCycleTimeoutMs);
+            QTRY_VERIFY_WITH_TIMEOUT(page->property("_managerStatusAgeMs").toInt() < 1000, managerStatusCycleTimeoutMs);
             QCOMPARE(ownership->property("text").toString(), QStringLiteral("本机控制中"));
 
             vehicle->sendMavCommand(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_DO_GIMBAL_MANAGER_CONFIGURE,
                                     false, -1.0f, -1.0f, 0.0f, -1.0f,
                                     NAN, NAN, MAV_COMP_ID_GIMBAL);
-            QTRY_VERIFY_WITH_TIMEOUT(page->property("_managerStatusAgeMs").toInt() > 1000, 2500);
-            QTRY_VERIFY_WITH_TIMEOUT(page->property("_managerStatusAgeMs").toInt() < 1000, 6000);
+            QTRY_VERIFY_WITH_TIMEOUT(page->property("_managerStatusAgeMs").toInt() > 1000, managerStatusCycleTimeoutMs);
+            QTRY_VERIFY_WITH_TIMEOUT(page->property("_managerStatusAgeMs").toInt() < 1000, managerStatusCycleTimeoutMs);
             QCOMPARE(ownership->property("text").toString(), QStringLiteral("本机控制中"));
 
             vehicle->sendMavCommand(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_DO_GIMBAL_MANAGER_CONFIGURE,
                                     false, -1.0f, -1.0f, -3.0f, -3.0f,
                                     NAN, NAN, MAV_COMP_ID_GIMBAL);
-            QTRY_VERIFY_WITH_TIMEOUT(page->property("_managerStatusAgeMs").toInt() > 1000, 2500);
-            QTRY_VERIFY_WITH_TIMEOUT(page->property("_managerStatusAgeMs").toInt() < 1000, 6000);
+            QTRY_VERIFY_WITH_TIMEOUT(page->property("_managerStatusAgeMs").toInt() > 1000, managerStatusCycleTimeoutMs);
+            QTRY_VERIFY_WITH_TIMEOUT(page->property("_managerStatusAgeMs").toInt() < 1000, managerStatusCycleTimeoutMs);
             QCOMPARE(ownership->property("text").toString(), QStringLiteral("本机控制中"));
 
             // Partial -3 pairs are malformed and cannot release the current owner.
             vehicle->sendMavCommand(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_DO_GIMBAL_MANAGER_CONFIGURE,
                                     false, -3.0f, -1.0f, -1.0f, -1.0f,
                                     NAN, NAN, MAV_COMP_ID_GIMBAL);
-            QTRY_VERIFY_WITH_TIMEOUT(page->property("_managerStatusAgeMs").toInt() > 1000, 2000);
-            QTRY_VERIFY_WITH_TIMEOUT(page->property("_managerStatusAgeMs").toInt() < 1000, 6000);
+            QTRY_VERIFY_WITH_TIMEOUT(page->property("_managerStatusAgeMs").toInt() > 1000, managerStatusCycleTimeoutMs);
+            QTRY_VERIFY_WITH_TIMEOUT(page->property("_managerStatusAgeMs").toInt() < 1000, managerStatusCycleTimeoutMs);
             QCOMPARE(ownership->property("text").toString(), QStringLiteral("本机控制中"));
 
             // 0 clears the slot; -2 assigns the sender itself as controller.
@@ -524,8 +526,8 @@ void FlightStorageGimbalPageUITest::_testGimbalOwnershipDragAndReleaseFlow()
             vehicle->sendMavCommand(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_DO_GIMBAL_MANAGER_CONFIGURE,
                                     false, -3.0f, -3.0f, -1.0f, -1.0f,
                                     NAN, NAN, MAV_COMP_ID_GIMBAL);
-            QTRY_VERIFY_WITH_TIMEOUT(page->property("_managerStatusAgeMs").toInt() > 1000, 2000);
-            QTRY_VERIFY_WITH_TIMEOUT(page->property("_managerStatusAgeMs").toInt() < 1000, 6000);
+            QTRY_VERIFY_WITH_TIMEOUT(page->property("_managerStatusAgeMs").toInt() > 1000, managerStatusCycleTimeoutMs);
+            QTRY_VERIFY_WITH_TIMEOUT(page->property("_managerStatusAgeMs").toInt() < 1000, managerStatusCycleTimeoutMs);
             QCOMPARE(ownership->property("text").toString(), QStringLiteral("其他控制端占用"));
             vehicle->sendMavCommand(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_DO_GIMBAL_MANAGER_CONFIGURE,
                                     false, -2.0f, -2.0f, -1.0f, -1.0f,

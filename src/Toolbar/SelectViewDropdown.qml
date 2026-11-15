@@ -69,7 +69,7 @@ ToolIndicatorPage {
                 onClicked: {
                     if (mainWindow.allowViewSwitch()) {
                         mainWindow.closeIndicatorDrawer()
-                        Qt.callLater(mainWindow.showVehicleConfig)
+                        mainWindow.showVehicleConfig()
                     }
                 }
             }

@@ -2342,6 +2342,7 @@ SetupPage {
                 visible: root._activeDashboardPage === 0
                 Layout.fillWidth: true
                 columns: root._dashboardColumns
+                uniformCellWidths: true
                 columnSpacing: root._dashboardGridSpacing
                 rowSpacing: root._dashboardGridSpacing
 
