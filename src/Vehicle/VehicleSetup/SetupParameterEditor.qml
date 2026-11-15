@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -7,6 +8,7 @@ import QGroundControl.Controls
 
 Item {
     id: root
+    objectName: "parameterCenter_page"
 
     property var _activeVehicle: QGroundControl.multiVehicleManager.activeVehicle
     readonly property bool _isFlight: _activeVehicle && _activeVehicle.supports.flightConfigurationLayout
@@ -90,6 +92,7 @@ Item {
         id: dashboardComponent
         Item {
             id: dashboardRoot
+            objectName: "parameterCenter_dashboard"
             anchors.fill: parent
             property bool parameterDomainAvailable: false
             property string targetValueText: ""
@@ -123,9 +126,19 @@ Item {
             readonly property var selectedFact: parameterEditorLoader.item ? parameterEditorLoader.item.selectedFact : null
             readonly property bool controlTelemetryAvailable: {
                 const telemetry = root._activeVehicle ? root._activeVehicle.flightTelemetry : null
-                return root._linkHealthy && telemetry && telemetry.factExists("controlAvailable") &&
+                return root._linkHealthy && telemetry !== null && telemetry.factExists("controlAvailable") &&
                        telemetry.getFact("controlAvailable").value &&
                        telemetry.familyStale["control"] === false
+            }
+            property bool responseGapPending: false
+            onControlTelemetryAvailableChanged: {
+                if (!controlTelemetryAvailable) {
+                    responseGapPending = true
+                    if (pendingParameterChangeMarkers.length > 0) {
+                        markPendingParameterAuditsUncorrelated(qsTr("未关联 · 控制遥测中断"))
+                        parameterChangeSummary = qsTr("控制遥测中断，待关联的参数确认已取消标记")
+                    }
+                }
             }
             readonly property var lastResponseSample: responseSamples.length > 0
                                                        ? responseSamples[responseSamples.length - 1] : null
@@ -305,6 +318,7 @@ Item {
             function resetResponseHistory(reason) {
                 markPendingParameterAuditsUncorrelated(qsTr("未关联 · 遥测上下文已重置"))
                 responseSamples = []
+                responseGapPending = false
                 parameterChangeMarkers = []
                 pendingParameterChangeMarkers = []
                 lastControlTimestamp = ""
@@ -342,8 +356,8 @@ Item {
                 }
                 parameterAuditHistory = [auditRecord].concat(parameterAuditHistory).slice(0, 40)
 
-                if (lastControlBootId === "" || lastControlTimestamp === "" || lastControlProfileId === "" ||
-                    !Number.isFinite(Number(lastControlTimestamp))) {
+                if (!controlTelemetryAvailable || responseGapPending ||
+                    lastControlBootId === "" || lastControlTimestamp === "" || lastControlProfileId === "") {
                     updateParameterAuditRecord(auditId, qsTr("未关联 · 缺少遥测基线"))
                     parameterChangeSummary =
                         qsTr("参数 %1：%2 → %3 已收到 PARAM_VALUE 确认；缺少同一启动会话的遥测基线，未标记曲线")
@@ -372,7 +386,7 @@ Item {
             }
 
             function captureControlSample() {
-                if (!root._linkHealthy || !root._parametersReady || !root._flightModelAvailable) {
+                if (!controlTelemetryAvailable || !root._parametersReady || !modelProfileBound) {
                     return
                 }
 
@@ -381,9 +395,7 @@ Item {
                     !telemetry.factExists("controlTimeBootUs") ||
                     !telemetry.factExists("controlBootId") ||
                     !telemetry.factExists("controlProfileId") ||
-                    !telemetry.factExists("controlSolveTimeUs") ||
-                    !telemetry.getFact("controlAvailable").value ||
-                    telemetry.familyStale["control"] !== false) {
+                    !telemetry.factExists("controlSolveTimeUs")) {
                     return
                 }
 
@@ -391,11 +403,15 @@ Item {
                 const timestampText = String(timestamp)
                 const bootIdText = telemetry.getFact("controlBootId").valueString
                 const profileIdText = telemetry.getFact("controlProfileId").valueString
-                if (!Number.isFinite(timestamp) || timestamp <= 0 ||
+                if (!Number.isSafeInteger(timestamp) || timestamp <= 0 ||
                     bootIdText === "" || profileIdText === "") {
                     return
                 }
 
+                const sameSession = bootIdText === lastControlBootId && profileIdText === lastControlProfileId
+                if (sameSession && timestampText === lastControlTimestamp) {
+                    return
+                }
                 const sessionChanged =
                     (dashboardRoot.lastControlBootId !== "" &&
                      bootIdText !== dashboardRoot.lastControlBootId) ||
@@ -417,17 +433,14 @@ Item {
                             qsTr("飞控启动会话、控制配置或时间戳发生变化，已清空旧参数确认标记")
                     }
                 }
-                if (timestampText === dashboardRoot.lastControlTimestamp) {
-                    return
-                }
-
                 const solveTimeUs = Number(telemetry.getFact("controlSolveTimeUs").value)
                 if (!Number.isFinite(solveTimeUs) || solveTimeUs < 0) {
                     return
                 }
 
                 const samples = dashboardRoot.responseSamples.slice()
-                samples.push({ time: timestamp, value: solveTimeUs })
+                samples.push({ time: timestamp, value: solveTimeUs, gapBefore: responseGapPending })
+                responseGapPending = false
                 if (samples.length > 120) {
                     samples.shift()
                 }
@@ -554,7 +567,7 @@ Item {
             columnSpacing: root.gap
             rowSpacing: root.gap
             Layout.preferredHeight: root._narrowLayout
-                                  ? Math.max(156, ScreenTools.defaultFontPixelHeight * 12.5)
+                                  ? Math.max(202, ScreenTools.defaultFontPixelHeight * 14)
                                   : Math.max(66, ScreenTools.defaultFontPixelHeight * 6.2)
 
             Rectangle {
@@ -617,6 +630,7 @@ Item {
                                 }
                                 ComboBox {
                                     id: modelProfileSelector
+                                    objectName: "parameterCenter_modelSelector"
                                     Layout.preferredWidth: Math.min(178, Math.max(120, root.width * 0.32))
                                     Layout.preferredHeight: 30
                                     model: root._modelProfiles
@@ -664,37 +678,50 @@ Item {
 
             Rectangle {
                 Layout.fillWidth: true
-                Layout.preferredHeight: root._narrowLayout ? 76 : -1
+                Layout.preferredHeight: root._narrowLayout ? Math.max(110, ScreenTools.defaultFontPixelHeight * 7) : -1
                 Layout.fillHeight: true
                 radius: 7
                 color: root.panel
                 border.color: "#0B5964"
                 border.width: 1
-                RowLayout {
+                GridLayout {
+                    objectName: "parameterCenter_workflow"
                     anchors.fill: parent
-                    anchors.margins: 5
-                    spacing: 5
+                    anchors.margins: root.gap
+                    columns: root._narrowLayout ? 3 : 5
+                    rowSpacing: root.gap
+                    columnSpacing: root.gap
+                    uniformCellWidths: true
+                    uniformCellHeights: true
                     Repeater {
                         model: [
                             { n: "1", title: qsTr("选择机型"), sub: qsTr("绑定当前飞行器") },
                             { n: "2", title: qsTr("选择参数域"), sub: qsTr("选择需要调优的模块") },
                             { n: "3", title: qsTr("在线调参"), sub: qsTr("实时调节与效果评估") },
                             { n: "4", title: qsTr("仿真验证"), sub: qsTr("仿真与稳定性验证") },
-                            { n: "5", title: qsTr("应用与保存"), sub: qsTr("应用参数并持久保存") }
+                            { n: "5", title: qsTr("应用与保存"), sub: qsTr("写入并回读确认") }
                         ]
                         delegate: Rectangle {
+                            id: workflowStep
                             required property int index
                             required property var modelData
+                            readonly property bool stepReady: index === 0 ||
+                                (dashboardRoot.modelProfileBound &&
+                                 (index === 1 || (index === 2 && dashboardRoot.selectedFact) ||
+                                  (index === 4 && dashboardRoot.canApplySelectedValue)))
+                            readonly property bool stepComplete: (index === 0 && dashboardRoot.modelProfileBound) ||
+                                (index === 1 && !!dashboardRoot.selectedFact) ||
+                                (index === 4 && dashboardRoot.parameterApplyConfirmed)
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             radius: 5
                             color: index === dashboardRoot.activeWorkflowStep
                                    ? "#0A4652"
-                                   : index < dashboardRoot.activeWorkflowStep ? "#082F31" : "#071F29"
+                                   : stepComplete ? "#082F31" : "#071F29"
                             border.width: index === dashboardRoot.activeWorkflowStep ? 1.5 : 1
                             border.color: index === dashboardRoot.activeWorkflowStep
                                           ? root.cyan
-                                          : index < dashboardRoot.activeWorkflowStep ? root.green : "#16424C"
+                                          : stepComplete ? root.green : "#16424C"
                             RowLayout {
                                 anchors.fill: parent
                                 anchors.margins: 5
@@ -703,13 +730,13 @@ Item {
                                     Layout.preferredWidth: 25
                                     Layout.preferredHeight: 25
                                     radius: 13
-                                    color: index < dashboardRoot.activeWorkflowStep
-                                           ? root.green
-                                           : index === dashboardRoot.activeWorkflowStep ? root.cyan : "#24424D"
+                                    color: workflowStep.index === dashboardRoot.activeWorkflowStep
+                                           ? root.cyan
+                                           : workflowStep.stepComplete ? root.green : "#24424D"
                                     QGCLabel {
                                         anchors.centerIn: parent
-                                        text: modelData.n
-                                        color: index <= dashboardRoot.activeWorkflowStep ? "#04232A" : "#B6C9CE"
+                                        text: workflowStep.modelData.n
+                                        color: workflowStep.index === dashboardRoot.activeWorkflowStep || workflowStep.stepComplete ? "#04232A" : "#B6C9CE"
                                         font.pointSize: ScreenTools.bodyFontPointSize
                                         font.weight: ScreenTools.strongFontWeight
                                     }
@@ -719,18 +746,18 @@ Item {
                                     spacing: 1
                                     QGCLabel {
                                         Layout.fillWidth: true
-                                        text: modelData.title
-                                        color: index === dashboardRoot.activeWorkflowStep
+                                        text: workflowStep.modelData.title
+                                        color: workflowStep.index === dashboardRoot.activeWorkflowStep
                                                ? root.mainText
-                                               : index < dashboardRoot.activeWorkflowStep ? root.green : root.mutedText
+                                               : workflowStep.stepComplete ? root.green : root.mutedText
                                         font.pointSize: ScreenTools.bodyEmphasisFontPointSize
-                                        font.weight: index === dashboardRoot.activeWorkflowStep
+                                        font.weight: workflowStep.index === dashboardRoot.activeWorkflowStep
                                                       ? ScreenTools.strongFontWeight : ScreenTools.emphasisFontWeight
                                         elide: Text.ElideRight
                                     }
                                     QGCLabel {
                                         Layout.fillWidth: true
-                                        text: modelData.sub
+                                        text: workflowStep.modelData.sub
                                         visible: !root._narrowLayout
                                         color: root.mutedText
                                         font.pointSize: ScreenTools.microFontPointSize
@@ -740,15 +767,15 @@ Item {
                             }
                             MouseArea {
                                 anchors.fill: parent
+                                enabled: workflowStep.stepReady
                                 onClicked: {
-                                    if (index === 0) {
+                                    if (workflowStep.index === 0) {
                                         root.activeDomain = 0
-                                    } else if (index === 1) {
+                                    } else if (workflowStep.index === 1) {
                                         root.activeDomain = 2
-                                    } else if (index === 2 || index === 4) {
-                                        root.activeDomain = 6
-                                    } else {
-                                        root.activeDomain = 7
+                                    } else if (workflowStep.index === 2 || workflowStep.index === 4) {
+                                        const cardY = tuningPanel.mapToItem(dashboardScroll.contentItem, 0, 0).y
+                                        dashboardScroll.contentY = Math.min(cardY, Math.max(0, dashboardScroll.contentHeight - dashboardScroll.height))
                                     }
                                 }
                             }
@@ -800,6 +827,7 @@ Item {
                             { title: qsTr("仿真与验证"), sub: qsTr("Simulation & Validation") }
                         ]
                         delegate: Rectangle {
+                            id: domainCard
                             required property int index
                             required property var modelData
                             Layout.fillWidth: true
@@ -817,11 +845,11 @@ Item {
                                     Layout.preferredWidth: 24
                                     Layout.preferredHeight: 24
                                     radius: 5
-                                    color: root.activeDomain === index ? "#0C6570" : "#10313C"
+                                    color: root.activeDomain === domainCard.index ? "#0C6570" : "#10313C"
                                     QGCLabel {
                                         anchors.centerIn: parent
-                                        text: (index + 1).toString()
-                                        color: root.activeDomain === index ? root.cyan : root.mutedText
+                                        text: (domainCard.index + 1).toString()
+                                        color: root.activeDomain === domainCard.index ? root.cyan : root.mutedText
                                         font.pointSize: ScreenTools.captionFontPointSize
                                         font.weight: ScreenTools.strongFontWeight
                                     }
@@ -831,21 +859,21 @@ Item {
                                     spacing: 1
                                     QGCLabel {
                                         Layout.fillWidth: true
-                                        text: modelData.title
-                                        color: root.activeDomain === index ? root.mainText : "#C4D6DA"
+                                        text: domainCard.modelData.title
+                                        color: root.activeDomain === domainCard.index ? root.mainText : "#C4D6DA"
                                         font.pointSize: ScreenTools.bodyFontPointSize
                                         elide: Text.ElideRight
                                     }
                                     QGCLabel {
                                         Layout.fillWidth: true
-                                        text: modelData.sub
+                                        text: domainCard.modelData.sub
                                         color: root.mutedText
                                         font.pointSize: ScreenTools.microFontPointSize
                                         elide: Text.ElideRight
                                     }
                                 }
                             }
-                            MouseArea { anchors.fill: parent; onClicked: root.activeDomain = index }
+                            MouseArea { anchors.fill: parent; onClicked: root.activeDomain = domainCard.index }
                         }
                     }
                     Item { Layout.fillHeight: true }
@@ -874,6 +902,7 @@ Item {
 
                 ComboBox {
                     id: compactDomainSelector
+                    objectName: "parameterCenter_domainSelector"
                     visible: root._narrowLayout
                     Layout.fillWidth: true
                     Layout.preferredHeight: 36
@@ -978,18 +1007,19 @@ Item {
                                             { k: qsTr("最大推力"), v: qsTr("未提供") }
                                         ]
                                         delegate: RowLayout {
+                                            id: modelSpecRow
                                             required property var modelData
                                             Layout.fillWidth: true
                                             spacing: 3
                                             QGCLabel {
                                                 Layout.fillWidth: true
-                                                text: modelData.k
+                                                text: modelSpecRow.modelData.k
                                                 color: root.mutedText
                                                 font.pointSize: ScreenTools.captionFontPointSize
                                                 elide: Text.ElideRight
                                             }
                                             QGCLabel {
-                                                text: modelData.v
+                                                text: modelSpecRow.modelData.v
                                                 color: root.mainText
                                                 font.pointSize: ScreenTools.captionFontPointSize
                                                 font.family: ScreenTools.fixedFontFamily
@@ -1040,6 +1070,7 @@ Item {
                                         { t: qsTr("执行器"), s: qsTr("电机 / 舵机") }
                                     ]
                                     delegate: RowLayout {
+                                        id: architectureRow
                                         required property int index
                                         required property var modelData
                                         Layout.fillWidth: true
@@ -1056,7 +1087,7 @@ Item {
                                                 spacing: 2
                                                 QGCLabel {
                                                     Layout.fillWidth: true
-                                                    text: modelData.t
+                                                    text: architectureRow.modelData.t
                                                     color: root.cyan
                                                     font.pointSize: ScreenTools.bodyFontPointSize
                                                     font.weight: ScreenTools.strongFontWeight
@@ -1065,7 +1096,7 @@ Item {
                                                 }
                                                 QGCLabel {
                                                     Layout.fillWidth: true
-                                                    text: modelData.s
+                                                    text: architectureRow.modelData.s
                                                     color: root.mutedText
                                                     font.pointSize: ScreenTools.microFontPointSize
                                                     horizontalAlignment: Text.AlignHCenter
@@ -1074,7 +1105,7 @@ Item {
                                             }
                                         }
                                         QGCLabel {
-                                            visible: index !== 4
+                                            visible: architectureRow.index !== 4
                                             text: "›"
                                             color: root.cyan
                                             font.pointSize: ScreenTools.titleFontPointSize
@@ -1166,6 +1197,7 @@ Item {
                                              : dashboardRoot.modelProfileBound ? 1 : 0 }
                                 ]
                                 delegate: RowLayout {
+                                    id: healthCheckRow
                                     required property var modelData
                                     Layout.fillWidth: true
                                     spacing: 7
@@ -1173,13 +1205,13 @@ Item {
                                         Layout.preferredWidth: 9
                                         Layout.preferredHeight: 9
                                         radius: 5
-                                        color: modelData.s === 1 ? root.green : modelData.s === 2 ? root.amber : root.red
+                                        color: healthCheckRow.modelData.s === 1 ? root.green : healthCheckRow.modelData.s === 2 ? root.amber : root.red
                                     }
                                     ColumnLayout {
                                         Layout.fillWidth: true
                                         spacing: 0
-                                        QGCLabel { Layout.fillWidth: true; text: modelData.t; color: root.mainText; font.pointSize: ScreenTools.bodyFontPointSize }
-                                        QGCLabel { Layout.fillWidth: true; text: modelData.d; color: root.mutedText; font.pointSize: ScreenTools.microFontPointSize; elide: Text.ElideRight }
+                                        QGCLabel { Layout.fillWidth: true; text: healthCheckRow.modelData.t; color: root.mainText; font.pointSize: ScreenTools.bodyFontPointSize }
+                                        QGCLabel { Layout.fillWidth: true; text: healthCheckRow.modelData.d; color: root.mutedText; font.pointSize: ScreenTools.microFontPointSize; elide: Text.ElideRight }
                                     }
                                 }
                             }
@@ -1392,6 +1424,7 @@ Item {
                     }
 
                     Rectangle {
+                        id: tuningPanel
                         Layout.fillWidth: true
                         Layout.preferredWidth: root.width * 0.29
                         Layout.preferredHeight: root._narrowLayout ? 500
@@ -1432,6 +1465,7 @@ Item {
                                         { title: qsTr("批量调参"), enabled: false }
                                     ]
                                     delegate: Rectangle {
+                                        id: tuningModeBadge
                                         required property int index
                                         required property var modelData
                                         Layout.fillWidth: true
@@ -1442,8 +1476,8 @@ Item {
                                         opacity: modelData.enabled ? 1.0 : 0.42
                                         QGCLabel {
                                             anchors.centerIn: parent
-                                            text: modelData.title
-                                            color: index === 0 ? root.mainText : root.mutedText
+                                            text: tuningModeBadge.modelData.title
+                                            color: tuningModeBadge.index === 0 ? root.mainText : root.mutedText
                                             font.pointSize: ScreenTools.captionFontPointSize
                                         }
                                     }
@@ -1736,6 +1770,7 @@ Item {
                                         spacing: 4
                                         QGCButton {
                                             Layout.fillWidth: true
+                                            objectName: "parameterCenter_apply"
                                             text: qsTr("应用到飞控")
                                             enabled: dashboardRoot.canApplySelectedValue && dashboardRoot.targetValueValid
                                             onClicked: dashboardRoot.applySelectedValue()
@@ -1884,7 +1919,8 @@ Item {
                                         ctx.lineWidth = 2
                                         ctx.beginPath()
                                         for (let i = 0; i < points.length; i++) {
-                                            if (i === 0 || samples[i].time - samples[i - 1].time > maxContinuousGapUs) {
+                                            if (i === 0 || samples[i].gapBefore ||
+                                                samples[i].time - samples[i - 1].time > maxContinuousGapUs) {
                                                 ctx.moveTo(points[i].x, points[i].y)
                                             } else {
                                                 ctx.lineTo(points[i].x, points[i].y)
@@ -1982,6 +2018,7 @@ Item {
                                             Repeater {
                                                 model: dashboardRoot.parameterAuditHistory
                                                 delegate: Rectangle {
+                                                    id: auditRow
                                                     required property var modelData
                                                     Layout.fillWidth: true
                                                     Layout.preferredHeight: 34
@@ -1999,19 +2036,19 @@ Item {
                                                             spacing: 5
                                                             QGCLabel {
                                                                 Layout.preferredWidth: 96
-                                                                text: new Date(modelData.timestamp).toLocaleString()
+                                                                text: new Date(auditRow.modelData.timestamp).toLocaleString()
                                                                 color: root.mutedText
                                                                 font.pointSize: ScreenTools.microFontPointSize
                                                             }
                                                             QGCLabel {
                                                                 Layout.fillWidth: true
-                                                                text: modelData.parameterName
+                                                                text: auditRow.modelData.parameterName
                                                                 color: root.mainText
                                                                 font.pointSize: ScreenTools.captionFontPointSize
                                                                 elide: Text.ElideRight
                                                             }
                                                             QGCLabel {
-                                                                text: modelData.previousValue + " → " + modelData.confirmedValue
+                                                                text: auditRow.modelData.previousValue + " → " + auditRow.modelData.confirmedValue
                                                                 color: root.cyan
                                                                 font.pointSize: ScreenTools.captionFontPointSize
                                                             }
@@ -2022,17 +2059,17 @@ Item {
                                                             QGCLabel {
                                                                 Layout.fillWidth: true
                                                                 text: qsTr("SYS %1 / COMP %2 · %3 · %4")
-                                                                      .arg(modelData.vehicleSystemId)
-                                                                      .arg(modelData.componentId)
-                                                                      .arg(modelData.profileDisplayName)
-                                                                      .arg(modelData.modelVariants)
+                                                                      .arg(auditRow.modelData.vehicleSystemId)
+                                                                      .arg(auditRow.modelData.componentId)
+                                                                      .arg(auditRow.modelData.profileDisplayName)
+                                                                      .arg(auditRow.modelData.modelVariants)
                                                                 color: root.mutedText
                                                                 font.pointSize: ScreenTools.microFontPointSize
                                                                 elide: Text.ElideRight
                                                             }
                                                             QGCLabel {
-                                                                text: modelData.correlationStatus
-                                                                color: modelData.correlationStatus.indexOf(qsTr("已关联")) === 0
+                                                                text: auditRow.modelData.correlationStatus
+                                                                color: auditRow.modelData.correlationStatus.indexOf(qsTr("已关联")) === 0
                                                                        ? root.green : root.amber
                                                                 font.pointSize: ScreenTools.microFontPointSize
                                                                 elide: Text.ElideRight

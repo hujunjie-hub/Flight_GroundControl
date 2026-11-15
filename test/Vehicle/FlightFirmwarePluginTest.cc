@@ -1,13 +1,14 @@
 #include "FlightFirmwarePluginTest.h"
 
-#include "FirmwarePlugin/Flight/FlightFirmwarePlugin.h"
-#include "FirmwarePlugin/Flight/FlightParameterMetaData.h"
-#include "Vehicle.h"
-#include "FirmwarePlugin/Flight/FlightTelemetryFactGroup.h"
-
-#include <QtTest/QTest>
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonObject>
+#include <QtCore/QRegularExpression>
+#include <QtTest/QTest>
+
+#include "FirmwarePlugin/Flight/FlightFirmwarePlugin.h"
+#include "FirmwarePlugin/Flight/FlightParameterMetaData.h"
+#include "FirmwarePlugin/Flight/FlightTelemetryFactGroup.h"
+#include "Vehicle.h"
 
 class TestFlightParameterMetaData final : public FlightParameterMetaData
 {
@@ -245,11 +246,37 @@ void FlightFirmwarePluginTest::_flightParameterMetadataRejectsInvalidEntries()
     parameters.append(writeOnlyEntry);
     parameters.append(duplicateEntryA);
     parameters.append(duplicateEntryB);
+    const QStringList rejectedNames{QStringLiteral("TEST_UNKNOWN_DOMAIN"),
+                                    QStringLiteral("TEST_INVALID_RANGE"),
+                                    QStringLiteral("TEST_UNSUPPORTED_TYPE"),
+                                    QStringLiteral("TEST_INVALID_REBOOT_REQUIRED"),
+                                    QStringLiteral("TEST_INVALID_READ_ONLY_FLAG"),
+                                    QStringLiteral("TEST_INVALID_TUNING_POLICY"),
+                                    QStringLiteral("TEST_INVALID_UPDATE_POLICY"),
+                                    QStringLiteral("TEST_INVALID_APPLICABILITY"),
+                                    QStringLiteral("TEST_INVALID_DEPENDENCIES"),
+                                    QStringLiteral("TEST_UNKNOWN_DEPENDENCY"),
+                                    QStringLiteral("TEST_INVALID_VALIDATION_RULES"),
+                                    QStringLiteral("TEST_INVALID_STEP_RULE"),
+                                    QStringLiteral("TEST_UNSUPPORTED_VALIDATION_RULE"),
+                                    QStringLiteral("TEST_UNDECLARED_RULE_DEPENDENCY"),
+                                    QStringLiteral("TEST_INVALID_SOURCE"),
+                                    QStringLiteral("TEST_DUPLICATE")};
+    for (const QString& name : rejectedNames) {
+        expectLogMessage("FirmwarePlugin.FlightParameterMetaData", QtWarningMsg,
+                         QRegularExpression(QStringLiteral("^Ignoring .*: \"%1\"(?: |$)").arg(name)));
+    }
+    expectLogMessage(
+        "FirmwarePlugin.FlightParameterMetaData", QtWarningMsg,
+        QRegularExpression(QStringLiteral("^Ignoring duplicate Flight parameter metadata name: \"TEST_DUPLICATE\"$")));
     metadata.parseParameterJson(QJsonObject{
         { QStringLiteral("version"), 2 },
         { QStringLiteral("modelProfiles"), QJsonArray{QStringLiteral("QUAD_X4")} },
         { QStringLiteral("parameters"), parameters }
     });
+    for (qsizetype index = 0; index <= rejectedNames.size(); ++index) {
+        verifyExpectedLogMessage();
+    }
 
     FactMetaData *valid = metadata.getMetaDataForFact(QStringLiteral("TEST_VALID_CONTROL"),
                                                       FactMetaData::valueTypeFloat);
@@ -295,24 +322,6 @@ void FlightFirmwarePluginTest::_flightParameterMetadataRejectsInvalidEntries()
 
     // Rejected entries must not be cached as partially valid metadata. The base
     // class may still create an unclassified fallback for a live parameter.
-    const QStringList rejectedNames {
-        QStringLiteral("TEST_UNKNOWN_DOMAIN"),
-        QStringLiteral("TEST_INVALID_RANGE"),
-        QStringLiteral("TEST_UNSUPPORTED_TYPE"),
-        QStringLiteral("TEST_INVALID_REBOOT_REQUIRED"),
-        QStringLiteral("TEST_INVALID_READ_ONLY_FLAG"),
-        QStringLiteral("TEST_INVALID_TUNING_POLICY"),
-        QStringLiteral("TEST_INVALID_UPDATE_POLICY"),
-        QStringLiteral("TEST_INVALID_APPLICABILITY"),
-        QStringLiteral("TEST_INVALID_DEPENDENCIES"),
-        QStringLiteral("TEST_UNKNOWN_DEPENDENCY"),
-        QStringLiteral("TEST_INVALID_VALIDATION_RULES"),
-        QStringLiteral("TEST_INVALID_STEP_RULE"),
-        QStringLiteral("TEST_UNSUPPORTED_VALIDATION_RULE"),
-        QStringLiteral("TEST_UNDECLARED_RULE_DEPENDENCY"),
-        QStringLiteral("TEST_INVALID_SOURCE"),
-        QStringLiteral("TEST_DUPLICATE")
-    };
     for (const QString &name : rejectedNames) {
         FactMetaData *rejected = metadata.getMetaDataForFact(name, FactMetaData::valueTypeFloat);
         QVERIFY(rejected);

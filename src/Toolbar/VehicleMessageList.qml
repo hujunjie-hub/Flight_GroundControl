@@ -21,16 +21,16 @@ TextArea {
 
     property var _fact: null
 
-    function _monospaceStyle(color) {
+    function _fixedFontStyle(color) {
         return "color: " + color
             + "; font-family: '" + ScreenTools.fixedFontFamily
             + "'; font-size: " + ScreenTools.captionFontPointSize.toFixed(0) + "pt;";
     }
 
     function formatMessage(message) {
-        message = message.replace(new RegExp("<#E>", "g"), _monospaceStyle(qgcPal.warningText));
-        message = message.replace(new RegExp("<#I>", "g"), _monospaceStyle(qgcPal.warningText));
-        message = message.replace(new RegExp("<#N>", "g"), _monospaceStyle(qgcPal.text));
+        message = message.replace(new RegExp("<#E>", "g"), _fixedFontStyle(qgcPal.warningText));
+        message = message.replace(new RegExp("<#I>", "g"), _fixedFontStyle(qgcPal.warningText));
+        message = message.replace(new RegExp("<#N>", "g"), _fixedFontStyle(qgcPal.text));
         return message;
     }
 

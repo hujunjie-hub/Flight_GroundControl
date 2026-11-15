@@ -1628,7 +1628,7 @@ SetupPage {
         }
 
         // The fresh operation boot ID is the session fence. Without it, append gaps.
-        const sessionFresh = currentBootId !== "" &&
+        const sessionFresh = !_communicationLost && currentBootId !== "" &&
                              _familyStatus("operationAvailable") === qsTr("已接收")
         const sample = {
             sequence: ++_trendSampleSequence,
@@ -5943,6 +5943,7 @@ SetupPage {
         readonly property int gapCount: plotValues.filter(value => !Number.isFinite(value)).length
         readonly property bool hasRenderableSeries: validSampleCount > 0
         readonly property bool lastSampleValid: Number.isFinite(plotValues[sampleCount - 1])
+        readonly property string currentValueText: root._communicationLost ? qsTr("通信丢失") : valueText
         readonly property var plotScale: {
             if (validSampleCount < 2) {
                 return null
@@ -5980,8 +5981,8 @@ SetupPage {
                     font.pointSize: ScreenTools.captionFontPointSize
                 }
                 QGCLabel {
-                    text: plotCard.valueText
-                    color: plotCard.lineColor
+                    text: plotCard.currentValueText
+                    color: root._communicationLost ? root._telemetryHeadlineColor : plotCard.lineColor
                     font.pointSize: ScreenTools.secondaryFontPointSize
                     font.weight: ScreenTools.strongFontWeight
                 }

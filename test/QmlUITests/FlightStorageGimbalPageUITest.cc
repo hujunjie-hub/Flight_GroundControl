@@ -1,21 +1,22 @@
 #include "FlightStorageGimbalPageUITest.h"
 
 #include <QtCore/QMetaObject>
-#include <QtCore/QPointer>
-#include <QtCore/QRegularExpression>
 #include <QtCore/QPoint>
 #include <QtCore/QPointF>
+#include <QtCore/QPointer>
+#include <QtCore/QRegularExpression>
+#include <QtQuick/QQuickItem>
+#include <QtQuick/QQuickWindow>
+#include <QtTest/QTest>
 #include <cmath>
 #include <limits>
-#include <QtQuick/QQuickItem>
-#include <QtTest/QTest>
 
 #include "AutoPilotPlugin.h"
-#include "MockConfiguration.h"
-#include "MockLink.h"
 #include "GimbalController.h"
 #include "MAVLinkLib.h"
 #include "MAVLinkProtocol.h"
+#include "MockConfiguration.h"
+#include "MockLink.h"
 #include "QGCMAVLink.h"
 #include "QmlObjectListModel.h"
 #include "Vehicle.h"

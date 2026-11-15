@@ -11,13 +11,14 @@
 #include <QtGui/QFontMetricsF>
 #include <QtQuick/QQuickItem>
 #include <QtTest/QTest>
+#include <initializer_list>
 
 #include "AppSettings.h"
 #include "AutoPilotPlugin.h"
 #include "Fact.h"
-#include "SettingsManager.h"
 #include "MockLink.h"
 #include "QGCMAVLink.h"
+#include "SettingsManager.h"
 #include "Vehicle.h"
 #include "VehicleComponent.h"
 #include "VehicleLinkManager.h"
@@ -52,7 +53,51 @@ QString translatedTelemetryText(const char* sourceText)
     return QCoreApplication::translate("FlightTelemetry", sourceText);
 }
 
+bool overviewKpisFit(QQuickItem* summaryBand, QQuickItem* summaryGrid, std::initializer_list<QQuickItem*> kpis)
+{
+    const QPointF gridTopLeft = summaryGrid->mapToItem(summaryBand, 0, 0);
+    if (gridTopLeft.x() < 0 || gridTopLeft.y() < 0 ||
+        gridTopLeft.x() + summaryGrid->width() > summaryBand->width() + 1.0 ||
+        gridTopLeft.y() + summaryGrid->height() > summaryBand->height() + 1.0) {
+        return false;
+    }
+    for (QQuickItem* kpi : kpis) {
+        if (!kpi || !kpi->isVisible() || kpi->height() + 1.0 < kpi->implicitHeight()) {
+            return false;
+        }
+        const QPointF topLeft = kpi->mapToItem(summaryGrid, 0, 0);
+        if (topLeft.x() < -1.0 || topLeft.y() < -1.0 || topLeft.x() + kpi->width() > summaryGrid->width() + 1.0 ||
+            topLeft.y() + kpi->height() > summaryGrid->height() + 1.0) {
+            return false;
+        }
+    }
+    return true;
+}
+
 }  // namespace
+
+bool FlightTelemetryPageUITest::_trendFooterItemsFit() const
+{
+    for (const auto* key : {"position", "velocity", "heading", "control"}) {
+        const QString base = QStringLiteral("flightTelemetry_trend_") + QString::fromLatin1(key);
+        QQuickItem* card = findItem(_rootItem, base);
+        if (!card || !card->isVisible()) {
+            return false;
+        }
+        for (const auto* suffix : {"_gaps", "_sampleState"}) {
+            QQuickItem* item = findItem(_rootItem, base + QString::fromLatin1(suffix));
+            if (!item || !item->isVisible()) {
+                return false;
+            }
+            const QPointF topLeft = item->mapToItem(card, 0, 0);
+            if (topLeft.x() < -1.0 || topLeft.y() < -1.0 || topLeft.x() + item->width() > card->width() + 1.0 ||
+                topLeft.y() + item->height() > card->height() + 1.0) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
 
 void FlightTelemetryPageUITest::_testUnknownInvalidAndStaleStatesAreRendered()
 {
@@ -83,8 +128,6 @@ void FlightTelemetryPageUITest::_testUnknownInvalidAndStaleStatesAreRendered()
             QVERIFY(configToolbar);
             QVERIFY(brandTitle);
             QVERIFY(configSidebar);
-            QTRY_COMPARE_WITH_TIMEOUT(configToolbar->height(), qreal(56), 3000);
-            QTRY_COMPARE_WITH_TIMEOUT(configSidebar->width(), qreal(160), 3000);
 
             QVERIFY(clickSidebarButton(componentButtonName));
             QQuickItem* componentButton = findVisibleItem(_rootItem, componentButtonName, 3000);
@@ -93,6 +136,10 @@ void FlightTelemetryPageUITest::_testUnknownInvalidAndStaleStatesAreRendered()
 
             QQuickItem* page = findVisibleItem(_rootItem, QStringLiteral("flightTelemetry_page"), 3000);
             QVERIFY2(page, "FlightTelemetry setup page did not load");
+            const qreal fontHeight = page->property("_dashboardVerticalDensityScale").toReal() * 16.0;
+            const qreal fontWidth = page->property("_dashboardHorizontalDensityScale").toReal() * 8.0;
+            QTRY_COMPARE_WITH_TIMEOUT(configToolbar->height(), qMax(56.0, fontHeight * 5.6), 3000);
+            QTRY_COMPARE_WITH_TIMEOUT(configSidebar->width(), qBound(160.0, fontWidth * 16.0, 240.0), 3000);
 
             QQuickItem* dashboardHeader =
                 findVisibleItem(_rootItem, QStringLiteral("flightTelemetry_dashboardHeader"), 3000);
@@ -837,21 +884,6 @@ void FlightTelemetryPageUITest::_testUnknownInvalidAndStaleStatesAreRendered()
                 return true;
             };
 
-            const auto trendFooterItemsFit = [&]() {
-                for (int index = 0; index < 4; ++index) {
-                    for (QQuickItem* item : {trendGapLabels[index], trendSampleStateLabels[index]}) {
-                        if (!item || !item->isVisible()) return false;
-                        const QPointF topLeft = item->mapToItem(trendCards[index], 0, 0);
-                        if (topLeft.x() < -1.0 || topLeft.y() < -1.0 ||
-                            topLeft.x() + item->width() > trendCards[index]->width() + 1.0 ||
-                            topLeft.y() + item->height() > trendCards[index]->height() + 1.0) {
-                            return false;
-                        }
-                    }
-                }
-                return true;
-            };
-
             const auto summaryTilesFit = [&]() {
                 const QPointF gridTopLeft = summaryGrid->mapToItem(summaryBand, 0, 0);
                 if (gridTopLeft.x() < 0 || gridTopLeft.y() < 0 ||
@@ -888,28 +920,6 @@ void FlightTelemetryPageUITest::_testUnknownInvalidAndStaleStatesAreRendered()
                             detailTopLeft.y() + detail->height() > tile->height() + 1.0) {
                             return false;
                         }
-                    }
-                }
-                return true;
-            };
-
-            const auto overviewKpisFit = [&]() {
-                const QPointF gridTopLeft = summaryGrid->mapToItem(summaryBand, 0, 0);
-                if (gridTopLeft.x() < 0 || gridTopLeft.y() < 0 ||
-                    gridTopLeft.x() + summaryGrid->width() > summaryBand->width() + 1.0 ||
-                    gridTopLeft.y() + summaryGrid->height() > summaryBand->height() + 1.0) {
-                    return false;
-                }
-                QQuickItem* kpis[] = {metricPosition, metricVelocity, metricHeading};
-                for (QQuickItem* kpi : kpis) {
-                    if (!kpi || !kpi->isVisible() || kpi->height() + 1.0 < kpi->implicitHeight()) {
-                        return false;
-                    }
-                    const QPointF topLeft = kpi->mapToItem(summaryGrid, 0, 0);
-                    if (topLeft.x() < -1.0 || topLeft.y() < -1.0 ||
-                        topLeft.x() + kpi->width() > summaryGrid->width() + 1.0 ||
-                        topLeft.y() + kpi->height() > summaryGrid->height() + 1.0) {
-                        return false;
                     }
                 }
                 return true;
@@ -953,12 +963,13 @@ void FlightTelemetryPageUITest::_testUnknownInvalidAndStaleStatesAreRendered()
             QTRY_COMPARE_WITH_TIMEOUT(summaryGrid->property("columns").toInt(), 3, 3000);
             QTRY_VERIFY_WITH_TIMEOUT(summaryBand->height() >= 64, 3000);
             QTRY_VERIFY_WITH_TIMEOUT(summaryTilesFit(), 3000);
-            QTRY_VERIFY_WITH_TIMEOUT(overviewKpisFit(), 3000);
+            QTRY_VERIFY_WITH_TIMEOUT(
+                overviewKpisFit(summaryBand, summaryGrid, {metricPosition, metricVelocity, metricHeading}), 3000);
             QTRY_COMPARE_WITH_TIMEOUT(visualTabs->property("columns").toInt(), 4, 3000);
             QTRY_COMPARE_WITH_TIMEOUT(dashboardGrid->property("columns").toInt(), 12, 3000);
             QTRY_COMPARE_WITH_TIMEOUT(heroGrid->property("columns").toInt(), 12, 3000);
             QTRY_COMPARE_WITH_TIMEOUT(trendGrid->property("columns").toInt(), 4, 3000);
-            QTRY_VERIFY_WITH_TIMEOUT(trendFooterItemsFit(), 3000);
+            QTRY_VERIFY_WITH_TIMEOUT(_trendFooterItemsFit(), 3000);
             QTRY_COMPARE_WITH_TIMEOUT(heroFlight->y(), heroNavigation->y(), 3000);
             QTRY_COMPARE_WITH_TIMEOUT(heroFlight->y(), heroRcInput->y(), 3000);
             QTRY_VERIFY_WITH_TIMEOUT(heroFlight->x() < heroNavigation->x(), 3000);
@@ -988,7 +999,8 @@ void FlightTelemetryPageUITest::_testUnknownInvalidAndStaleStatesAreRendered()
             QTRY_COMPARE_WITH_TIMEOUT(summaryGrid->property("columns").toInt(), 3, 3000);
             QTRY_VERIFY_WITH_TIMEOUT(summaryBand->height() >= 64, 3000);
             QTRY_VERIFY_WITH_TIMEOUT(summaryTilesFit(), 3000);
-            QTRY_VERIFY_WITH_TIMEOUT(overviewKpisFit(), 3000);
+            QTRY_VERIFY_WITH_TIMEOUT(
+                overviewKpisFit(summaryBand, summaryGrid, {metricPosition, metricVelocity, metricHeading}), 3000);
             QTRY_COMPARE_WITH_TIMEOUT(trendGrid->property("columns").toInt(), 4, 3000);
             QTRY_VERIFY_WITH_TIMEOUT(heroFlight->width() < heroRcInput->width(), 3000);
             QTRY_VERIFY_WITH_TIMEOUT(heroRcInput->width() < heroNavigation->width(), 3000);
@@ -1007,7 +1019,8 @@ void FlightTelemetryPageUITest::_testUnknownInvalidAndStaleStatesAreRendered()
             QTRY_VERIFY_WITH_TIMEOUT(headerItemsFit(), 3000);
             QTRY_COMPARE_WITH_TIMEOUT(summaryGrid->property("columns").toInt(), 3, 3000);
             QTRY_VERIFY_WITH_TIMEOUT(summaryTilesFit(), 3000);
-            QTRY_VERIFY_WITH_TIMEOUT(overviewKpisFit(), 3000);
+            QTRY_VERIFY_WITH_TIMEOUT(
+                overviewKpisFit(summaryBand, summaryGrid, {metricPosition, metricVelocity, metricHeading}), 3000);
             QTRY_VERIFY_WITH_TIMEOUT(flightPriorityItemsFit(), 3000);
             QTRY_COMPARE_WITH_TIMEOUT(visualTabs->property("columns").toInt(), 4, 3000);
             QTRY_COMPARE_WITH_TIMEOUT(dashboardGrid->property("columns").toInt(), 6, 3000);
@@ -1035,7 +1048,8 @@ void FlightTelemetryPageUITest::_testUnknownInvalidAndStaleStatesAreRendered()
             QTRY_VERIFY_WITH_TIMEOUT(topologyLegendItemsFit(), 3000);
             QTRY_COMPARE_WITH_TIMEOUT(summaryGrid->property("columns").toInt(), 3, 3000);
             QTRY_VERIFY_WITH_TIMEOUT(summaryTilesFit(), 3000);
-            QTRY_VERIFY_WITH_TIMEOUT(overviewKpisFit(), 3000);
+            QTRY_VERIFY_WITH_TIMEOUT(
+                overviewKpisFit(summaryBand, summaryGrid, {metricPosition, metricVelocity, metricHeading}), 3000);
             QTRY_COMPARE_WITH_TIMEOUT(visualTabs->property("columns").toInt(), 2, 3000);
             QTRY_COMPARE_WITH_TIMEOUT(trendGrid->property("columns").toInt(), 2, 3000);
             page->setWidth(700);
@@ -1046,7 +1060,8 @@ void FlightTelemetryPageUITest::_testUnknownInvalidAndStaleStatesAreRendered()
             QTRY_COMPARE_WITH_TIMEOUT(summaryGrid->property("columns").toInt(), 2, 3000);
             QTRY_VERIFY_WITH_TIMEOUT(!summaryLinkDetail->isVisible(), 3000);
             QTRY_VERIFY_WITH_TIMEOUT(summaryTilesFit(), 3000);
-            QTRY_VERIFY_WITH_TIMEOUT(overviewKpisFit(), 3000);
+            QTRY_VERIFY_WITH_TIMEOUT(
+                overviewKpisFit(summaryBand, summaryGrid, {metricPosition, metricVelocity, metricHeading}), 3000);
             QTRY_COMPARE_WITH_TIMEOUT(visualTabs->property("columns").toInt(), 2, 3000);
             QTRY_COMPARE_WITH_TIMEOUT(dashboardGrid->property("columns").toInt(), 1, 3000);
             QTRY_COMPARE_WITH_TIMEOUT(heroGrid->property("columns").toInt(), 1, 3000);
@@ -1062,7 +1077,8 @@ void FlightTelemetryPageUITest::_testUnknownInvalidAndStaleStatesAreRendered()
                                          overviewGridSpacingMatches(heroGrid), 3000);
             QTRY_VERIFY_WITH_TIMEOUT(!summaryLinkDetail->isVisible(), 3000);
             QTRY_VERIFY_WITH_TIMEOUT(summaryTilesFit(), 3000);
-            QTRY_VERIFY_WITH_TIMEOUT(overviewKpisFit(), 3000);
+            QTRY_VERIFY_WITH_TIMEOUT(
+                overviewKpisFit(summaryBand, summaryGrid, {metricPosition, metricVelocity, metricHeading}), 3000);
             QTRY_COMPARE_WITH_TIMEOUT(visualTabs->property("columns").toInt(), 2, 3000);
             QTRY_VERIFY_WITH_TIMEOUT(
                 headerItemsFit() && readOnlyBadge->mapToItem(dashboardHeader, 0, 0).y() >=
@@ -1076,7 +1092,7 @@ void FlightTelemetryPageUITest::_testUnknownInvalidAndStaleStatesAreRendered()
             QTRY_VERIFY_WITH_TIMEOUT(topologyCanvasLabelsFit(), 3000);
             QTRY_VERIFY_WITH_TIMEOUT(topologyLegendItemsFit(), 3000);
             QTRY_COMPARE_WITH_TIMEOUT(trendGrid->property("columns").toInt(), 1, 3000);
-            QTRY_VERIFY_WITH_TIMEOUT(trendFooterItemsFit(), 3000);
+            QTRY_VERIFY_WITH_TIMEOUT(_trendFooterItemsFit(), 3000);
             QTRY_VERIFY_WITH_TIMEOUT(flightPriorityItemsFit(), 3000);
             page->setWidth(originalPageWidth);
             QTRY_COMPARE_WITH_TIMEOUT(dashboardGrid->property("columns").toInt(),
@@ -2445,8 +2461,10 @@ void FlightTelemetryPageUITest::_testUnknownInvalidAndStaleStatesAreRendered()
             QTRY_VERIFY_WITH_TIMEOUT(trendControl->property("validSampleCount").toInt() >= 2, 3000);
             QVERIFY(trendPosition->property("hasRenderableSeries").toBool());
             QTRY_VERIFY_WITH_TIMEOUT(trendPositionCanvas->width() >= 100 && trendPositionCanvas->height() >= 60, 3000);
-            QTRY_COMPARE_WITH_TIMEOUT(trendPosition->property("radius").toInt(), 8, 3000);
-            QTRY_COMPARE_WITH_TIMEOUT(operationCard->property("radius").toInt(), 8, 3000);
+            QTRY_COMPARE_WITH_TIMEOUT(trendPosition->property("radius").toReal(),
+                                      page->property("_dashboardPanelRadius").toReal(), 3000);
+            QTRY_COMPARE_WITH_TIMEOUT(operationCard->property("radius").toReal(),
+                                      page->property("_dashboardPanelRadius").toReal(), 3000);
             QVERIFY(trendPosition->property("sampleCount").toInt() <= 60);
             QVERIFY(page->property("_trendSamples").toList().size() <= 60);
             QVERIFY(!findItem(_rootItem, QStringLiteral("flightTelemetry_attitudeIndicator")));
@@ -3147,24 +3165,25 @@ void FlightTelemetryPageUITest::_testFourReferencePagesAndResponsiveLayouts()
             page->setHeight(1100);
             QTRY_VERIFY_WITH_TIMEOUT(!page->property("_compactDashboardVertical").toBool(), 3000);
             const qreal expandedPanelPadding = page->property("_dashboardPanelPadding").toReal();
+            const qreal density = page->property("_dashboardVerticalDensityScale").toReal();
             page->setHeight(941);
             QTRY_VERIFY_WITH_TIMEOUT(page->property("_compactDashboardVertical").toBool(), 3000);
-            QTRY_COMPARE_WITH_TIMEOUT(contentRoot->property("spacing").toReal(), 8.0, 3000);
-            QTRY_COMPARE_WITH_TIMEOUT(page->property("_dashboardTabHeight").toReal(), 42.0, 3000);
-            QTRY_COMPARE_WITH_TIMEOUT(page->property("_dashboardTrendMinimumHeight").toReal(), 128.0, 3000);
+            QTRY_COMPARE_WITH_TIMEOUT(contentRoot->property("spacing").toReal(), 8.0 * density, 3000);
+            QTRY_COMPARE_WITH_TIMEOUT(page->property("_dashboardTabHeight").toReal(), 42.0 * density, 3000);
+            QTRY_COMPARE_WITH_TIMEOUT(page->property("_dashboardTrendMinimumHeight").toReal(), 128.0 * density, 3000);
             QTRY_VERIFY_WITH_TIMEOUT(page->property("_dashboardPanelPadding").toReal() < expandedPanelPadding, 3000);
 
             // Verify that increasing the available height restores every shared density token.
             page->setHeight(1100);
             QTRY_VERIFY_WITH_TIMEOUT(!page->property("_compactDashboardVertical").toBool(), 3000);
-            QTRY_COMPARE_WITH_TIMEOUT(contentRoot->property("spacing").toReal(), 12.0, 3000);
-            QTRY_COMPARE_WITH_TIMEOUT(page->property("_dashboardTabHeight").toReal(), 46.0, 3000);
-            QTRY_COMPARE_WITH_TIMEOUT(page->property("_dashboardTrendMinimumHeight").toReal(), 134.0, 3000);
+            QTRY_COMPARE_WITH_TIMEOUT(contentRoot->property("spacing").toReal(), 12.0 * density, 3000);
+            QTRY_COMPARE_WITH_TIMEOUT(page->property("_dashboardTabHeight").toReal(), 46.0 * density, 3000);
+            QTRY_COMPARE_WITH_TIMEOUT(page->property("_dashboardTrendMinimumHeight").toReal(), 134.0 * density, 3000);
             QTRY_VERIFY_WITH_TIMEOUT(
                 qAbs(page->property("_dashboardPanelPadding").toReal() - expandedPanelPadding) < 0.01, 3000);
             page->setHeight(941);
             QTRY_VERIFY_WITH_TIMEOUT(page->property("_compactDashboardVertical").toBool(), 3000);
-            QTRY_COMPARE_WITH_TIMEOUT(contentRoot->property("spacing").toReal(), 8.0, 3000);
+            QTRY_COMPARE_WITH_TIMEOUT(contentRoot->property("spacing").toReal(), 8.0 * density, 3000);
 
             const auto compactHeroRowBalanced = [&]() {
                 const QPointF flightPosition = compactHeroFlight->mapToItem(compactHeroGrid, 0, 0);
@@ -3205,7 +3224,7 @@ void FlightTelemetryPageUITest::_testFourReferencePagesAndResponsiveLayouts()
             QVERIFY(compactDetailsTitle);
             QVERIFY(compactTrendCard);
             QVERIFY(compactTrendCanvas);
-            QTRY_COMPARE_WITH_TIMEOUT(compactTab->property("implicitHeight").toReal(), 42.0, 3000);
+            QTRY_COMPARE_WITH_TIMEOUT(compactTab->property("implicitHeight").toReal(), 42.0 * density, 3000);
             QTRY_VERIFY_WITH_TIMEOUT(!compactDetailsEyebrow->isVisible(), 3000);
             QTRY_VERIFY_WITH_TIMEOUT(compactDetailsTitle->isVisible(), 3000);
             QTRY_VERIFY_WITH_TIMEOUT(compactTrendCanvas->height() >= 64, 3000);
@@ -3304,6 +3323,61 @@ void FlightTelemetryPageUITest::_testFourReferencePagesAndResponsiveLayouts()
             QQuickItem* summaryBand = findVisibleItem(_rootItem, QStringLiteral("flightTelemetry_summaryBand"), 3000);
             QQuickItem* diagnosticDetailsTitle =
                 findVisibleItem(_rootItem, QStringLiteral("flightTelemetry_diagnosticDetailsTitle"), 3000);
+            QQuickItem* summaryGrid = findItem(_rootItem, QStringLiteral("flightTelemetry_summaryGrid"));
+            QQuickItem* connectionStatus = findItem(_rootItem, QStringLiteral("flightTelemetry_connectionStatus"));
+            QQuickItem* summaryTelemetry = findItem(_rootItem, QStringLiteral("flightTelemetry_summaryTelemetry"));
+            QQuickItem* metricPosition = findItem(_rootItem, QStringLiteral("flightTelemetry_metricPosition"));
+            QQuickItem* metricVelocity = findItem(_rootItem, QStringLiteral("flightTelemetry_metricVelocity"));
+            QQuickItem* metricHeading = findItem(_rootItem, QStringLiteral("flightTelemetry_metricHeading"));
+            QQuickItem* trendPanel = findItem(_rootItem, QStringLiteral("flightTelemetry_trendPanel"));
+            QQuickItem* trendGrid = findItem(_rootItem, QStringLiteral("flightTelemetry_trendGrid"));
+            QQuickItem* trendPosition = findItem(_rootItem, QStringLiteral("flightTelemetry_trend_position"));
+            QQuickItem* trendPositionCanvas =
+                findItem(_rootItem, QStringLiteral("flightTelemetry_trend_position_canvas"));
+            QQuickItem* navigationStateOriginDetail =
+                findItem(_rootItem, QStringLiteral("flightTelemetry_navigationStateOriginDetail"));
+            QQuickItem* navigationPositionStdDetail =
+                findItem(_rootItem, QStringLiteral("flightTelemetry_navigationPositionStd"));
+            QQuickItem* navigationPanelStateEpoch =
+                findItem(_rootItem, QStringLiteral("flightTelemetry_navigationPanelStateEpoch"));
+            QQuickItem* navigationPanelOriginId =
+                findItem(_rootItem, QStringLiteral("flightTelemetry_navigationPanelOriginId"));
+            QQuickItem* navigationPanelCapabilities =
+                findItem(_rootItem, QStringLiteral("flightTelemetry_navigationPanelCapabilities"));
+            QQuickItem* navigationPanelAge = findItem(_rootItem, QStringLiteral("flightTelemetry_navigationPanelAge"));
+            QQuickItem* navigationPanelReason =
+                findItem(_rootItem, QStringLiteral("flightTelemetry_navigationPanelReason"));
+            QQuickItem* navigationEventUncertainty =
+                findItem(_rootItem, QStringLiteral("flightTelemetry_navigationEventUncertainty"));
+            QQuickItem* navigationTimeEpoch =
+                findItem(_rootItem, QStringLiteral("flightTelemetry_navigationTimeEpoch"));
+            QQuickItem* navigationSourceMappingEpoch =
+                findItem(_rootItem, QStringLiteral("flightTelemetry_navigationSourceMappingEpoch"));
+            QQuickItem* timeQualityDetail = findItem(_rootItem, QStringLiteral("flightTelemetry_timeQualityDetail"));
+            QQuickItem* timeDisciplineDetail =
+                findItem(_rootItem, QStringLiteral("flightTelemetry_timeDisciplineDetail"));
+            QVERIFY(summaryGrid);
+            QVERIFY(connectionStatus);
+            QVERIFY(summaryTelemetry);
+            QVERIFY(metricPosition);
+            QVERIFY(metricVelocity);
+            QVERIFY(metricHeading);
+            QVERIFY(trendPanel);
+            QVERIFY(trendGrid);
+            QVERIFY(trendPosition);
+            QVERIFY(trendPositionCanvas);
+            QVERIFY(navigationStateOriginDetail);
+            QVERIFY(navigationPositionStdDetail);
+            QVERIFY(navigationPanelStateEpoch);
+            QVERIFY(navigationPanelOriginId);
+            QVERIFY(navigationPanelCapabilities);
+            QVERIFY(navigationPanelAge);
+            QVERIFY(navigationPanelReason);
+            QVERIFY(navigationEventUncertainty);
+            QVERIFY(navigationTimeEpoch);
+            QVERIFY(navigationSourceMappingEpoch);
+            QVERIFY(timeQualityDetail);
+            QVERIFY(timeDisciplineDetail);
             QQuickItem* summaryOperation =
                 findItem(_rootItem, QStringLiteral("flightTelemetry_summaryOperation"));
             QQuickItem* summaryNavigation =
@@ -3500,8 +3574,10 @@ void FlightTelemetryPageUITest::_testFourReferencePagesAndResponsiveLayouts()
             }
             page->setWidth(overviewOriginalWidth);
             QTRY_VERIFY_WITH_TIMEOUT(overviewFlightSafetyLayoutFits(), 3000);
-            QTRY_COMPARE_WITH_TIMEOUT(summaryBand->property("radius").toInt(), 8, 3000);
-            QTRY_COMPARE_WITH_TIMEOUT(overviewFlight->property("radius").toInt(), 8, 3000);
+            QTRY_COMPARE_WITH_TIMEOUT(summaryBand->property("radius").toReal(),
+                                      page->property("_dashboardPanelRadius").toReal(), 3000);
+            QTRY_COMPARE_WITH_TIMEOUT(overviewFlight->property("radius").toReal(),
+                                      page->property("_dashboardPanelRadius").toReal(), 3000);
             const QString pageGrids[] = {
                 QStringLiteral("flightTelemetry_heroGrid"),
                 QStringLiteral("flightTelemetry_healthPageGrid"),
@@ -3523,7 +3599,8 @@ void FlightTelemetryPageUITest::_testFourReferencePagesAndResponsiveLayouts()
             for (int index = 0; index < 4; ++index) {
                 QQuickItem* tab = findVisibleItem(_rootItem, QStringLiteral("flightTelemetry_visualTab_%1").arg(index), 3000);
                 QVERIFY2(tab, qPrintable(QStringLiteral("Missing dashboard tab %1").arg(index)));
-                QTRY_COMPARE_WITH_TIMEOUT(tab->property("radius").toInt(), 8, 3000);
+                QTRY_COMPARE_WITH_TIMEOUT(tab->property("radius").toReal(),
+                                          page->property("_dashboardTabRadius").toReal(), 3000);
                 QQuickItem* tabMouseArea = findVisibleItem(
                     _rootItem, QStringLiteral("flightTelemetry_visualTabMouseArea_%1").arg(index), 3000);
                 QVERIFY(tabMouseArea);
@@ -3993,7 +4070,8 @@ void FlightTelemetryPageUITest::_testFourReferencePagesAndResponsiveLayouts()
                         _rootItem, trendNames[trendIndex] + QStringLiteral("_timeAxis"), 3000);
                     QVERIFY(trendCanvas);
                     QVERIFY(trendTimeAxis);
-                    QTRY_COMPARE_WITH_TIMEOUT(trend->property("radius").toInt(), 8, 3000);
+                    QTRY_COMPARE_WITH_TIMEOUT(trend->property("radius").toReal(),
+                                              page->property("_dashboardPanelRadius").toReal(), 3000);
                     QTRY_VERIFY_WITH_TIMEOUT(trendCanvas->width() >= 100 && trendCanvas->height() >= 60, 3000);
                     QTRY_COMPARE_WITH_TIMEOUT(trend->property("valueKey").toString(), trendKeys[index][trendIndex], 3000);
                 }
@@ -4541,7 +4619,6 @@ void FlightTelemetryPageUITest::_testFourReferencePagesAndResponsiveLayouts()
                     page->property("_dashboardPanelBodySpacing").toReal() &&
                 page->property("_healthCellContentSpacing").toReal() <
                     page->property("_dashboardPanelBodySpacing").toReal() * 0.45, 3000);
-            QTRY_VERIFY_WITH_TIMEOUT(healthPrimaryCellsFit() && healthMatrixCellsFit(), 3000);
             QTRY_VERIFY_WITH_TIMEOUT(qAbs(healthOverview->height() - healthMatrixPanel->height()) < 1.0, 3000);
             QTRY_VERIFY_WITH_TIMEOUT(qAbs(healthOverview->height() - healthSafety->height()) < 1.0, 3000);
             QTRY_COMPARE_WITH_TIMEOUT(healthMatrixPanel->property("titleText").toString(),
@@ -4879,7 +4956,7 @@ void FlightTelemetryPageUITest::_testFourReferencePagesAndResponsiveLayouts()
                 }
                 return true;
             };
-            QTRY_VERIFY_WITH_TIMEOUT(healthMatrixCellsFit(), 3000);
+            QTRY_VERIFY_WITH_TIMEOUT(healthPrimaryCellsFit() && healthMatrixCellsFit(), 3000);
             QVERIFY(findVisibleItem(_rootItem, QStringLiteral("flightTelemetry_healthSafety"), 3000));
             QTRY_VERIFY_WITH_TIMEOUT(healthCellContentProvidesHeight(), 3000);
             QTRY_VERIFY_WITH_TIMEOUT(maintenancePanelProvidesContentHeight(), 3000);
@@ -5623,32 +5700,24 @@ void FlightTelemetryPageUITest::_testFourReferencePagesAndResponsiveLayouts()
                     badgeTopLeft.y() + dashboardReadOnlyBadge->height() <= headerTextTopLeft.y() + 1.0;
                 return itemFitsInParent(dashboardHeaderAccent, dashboardHeaderRow) &&
                        itemFitsInParent(dashboardHeaderText, dashboardHeaderRow) &&
-                       itemFitsInParent(dashboardReadOnlyBadge, dashboardHeaderRow) &&
-                       headerTextAndBadgeSeparated &&
-                       qAbs(dashboardHeaderRow->x() -
-                            page->property("_dashboardHeaderInset").toReal()) < 1.0 &&
-                       qAbs(dashboardHeaderRow->y() -
-                            page->property("_dashboardHeaderInset").toReal()) < 1.0 &&
-                       contentTopLeft.x() >= horizontalInset - 1.0 &&
-                       contentTopLeft.y() >= verticalInset - 1.0 &&
+                       itemFitsInParent(dashboardReadOnlyBadge, dashboardHeaderRow) && headerTextAndBadgeSeparated &&
+                       qAbs(dashboardHeaderRow->x() - page->property("_dashboardHeaderInset").toReal()) < 1.0 &&
+                       qAbs(dashboardHeaderRow->y() - page->property("_dashboardHeaderInset").toReal()) < 1.0 &&
+                       contentTopLeft.x() >= horizontalInset - 1.0 && contentTopLeft.y() >= verticalInset - 1.0 &&
                        contentTopLeft.x() + dashboardReadOnlyContent->width() <=
                            dashboardReadOnlyBadge->width() - horizontalInset + 1.0 &&
                        contentTopLeft.y() + dashboardReadOnlyContent->height() <=
                            dashboardReadOnlyBadge->height() - verticalInset + 1.0 &&
                        dotTopLeft.x() >= -1.0 && dotTopLeft.y() >= -1.0 &&
-                       dotTopLeft.x() + dashboardReadOnlyDot->width() <=
-                           dashboardReadOnlyContent->width() + 1.0 &&
-                       dotTopLeft.y() + dashboardReadOnlyDot->height() <=
-                           dashboardReadOnlyContent->height() + 1.0 &&
+                       dotTopLeft.x() + dashboardReadOnlyDot->width() <= dashboardReadOnlyContent->width() + 1.0 &&
+                       dotTopLeft.y() + dashboardReadOnlyDot->height() <= dashboardReadOnlyContent->height() + 1.0 &&
                        itemFitsInParent(dashboardOverviewTabIcon, dashboardOverviewTab) &&
                        itemFitsInParent(dashboardOverviewTabIndicator, dashboardOverviewTab) &&
                        itemFitsInParent(overviewHeroAccent, overviewHeroPanel) &&
                        itemFitsInParent(summaryGrid, summaryBand) &&
-                       overviewKpisFit() &&
-                       itemFitsInParent(trendGrid, trendPanel) &&
-                       itemFitsInParent(trendPosition, trendGrid) &&
-                       itemFitsInParent(trendPositionCanvas, trendPosition) &&
-                       trendFooterItemsFit() &&
+                       overviewKpisFit(summaryBand, summaryGrid, {metricPosition, metricVelocity, metricHeading}) &&
+                       itemFitsInParent(trendGrid, trendPanel) && itemFitsInParent(trendPosition, trendGrid) &&
+                       itemFitsInParent(trendPositionCanvas, trendPosition) && _trendFooterItemsFit() &&
                        qAbs(trendGrid->property("columnSpacing").toReal() -
                             page->property("_dashboardTrendGridSpacing").toReal()) < 1.0 &&
                        qAbs(trendGrid->property("rowSpacing").toReal() -
@@ -5661,22 +5730,21 @@ void FlightTelemetryPageUITest::_testFourReferencePagesAndResponsiveLayouts()
                             page->property("_dashboardTrendCanvasMinimumHeight").toReal()) < 1.0 &&
                        trendPositionCanvas->height() + 1.0 >=
                            page->property("_dashboardTrendCanvasMinimumHeight").toReal() &&
-                       qAbs(dashboardOverviewTab->height() -
-                            page->property("_dashboardTabHeight").toReal()) < 1.0 &&
-                       qAbs(dashboardReadOnlyDot->width() -
-                            page->property("_dashboardReadOnlyDotSize").toReal()) < 1.0 &&
-                       qAbs(dashboardReadOnlyDot->height() -
-                            page->property("_dashboardReadOnlyDotSize").toReal()) < 1.0 &&
-                       qAbs(dashboardHeaderAccent->width() -
-                            page->property("_dashboardHeaderAccentWidth").toReal()) < 1.0 &&
-                       qAbs(dashboardOverviewTabIcon->width() -
-                            page->property("_dashboardTabIconSize").toReal()) < 1.0 &&
-                       qAbs(dashboardOverviewTabIcon->height() -
-                            page->property("_dashboardTabIconSize").toReal()) < 1.0 &&
+                       qAbs(dashboardOverviewTab->height() - page->property("_dashboardTabHeight").toReal()) < 1.0 &&
+                       qAbs(dashboardReadOnlyDot->width() - page->property("_dashboardReadOnlyDotSize").toReal()) <
+                           1.0 &&
+                       qAbs(dashboardReadOnlyDot->height() - page->property("_dashboardReadOnlyDotSize").toReal()) <
+                           1.0 &&
+                       qAbs(dashboardHeaderAccent->width() - page->property("_dashboardHeaderAccentWidth").toReal()) <
+                           1.0 &&
+                       qAbs(dashboardOverviewTabIcon->width() - page->property("_dashboardTabIconSize").toReal()) <
+                           1.0 &&
+                       qAbs(dashboardOverviewTabIcon->height() - page->property("_dashboardTabIconSize").toReal()) <
+                           1.0 &&
                        qAbs(dashboardOverviewTabIndicator->height() -
                             page->property("_dashboardTabActiveIndicatorHeight").toReal()) < 1.0 &&
-                       qAbs(overviewHeroAccent->width() -
-                            page->property("_dashboardPanelAccentStripeWidth").toReal()) < 1.0;
+                       qAbs(overviewHeroAccent->width() - page->property("_dashboardPanelAccentStripeWidth").toReal()) <
+                           1.0;
             };
 
             uiScaleFact->setRawValue(100);
@@ -6316,8 +6384,10 @@ void FlightTelemetryPageUITest::_testFourReferencePagesAndResponsiveLayouts()
                                          rcFailsafePanel->width() >= rcGrid->width() * 0.90, 3000);
             page->setWidth(1600);
             QTRY_COMPARE_WITH_TIMEOUT(rcGrid->property("columns").toInt(), 12, 3000);
-            QTRY_COMPARE_WITH_TIMEOUT(leftStick->property("radius").toInt(), 8, 3000);
-            QTRY_COMPARE_WITH_TIMEOUT(rightStick->property("radius").toInt(), 8, 3000);
+            QTRY_COMPARE_WITH_TIMEOUT(leftStick->property("radius").toReal(),
+                                      page->property("_dashboardPanelRadius").toReal(), 3000);
+            QTRY_COMPARE_WITH_TIMEOUT(rightStick->property("radius").toReal(),
+                                      page->property("_dashboardPanelRadius").toReal(), 3000);
             QVERIFY(leftMarker);
             QVERIFY(rightMarker);
             QVERIFY(!leftMarker->isVisible());
@@ -6381,6 +6451,12 @@ void FlightTelemetryPageUITest::_testFourReferencePagesAndResponsiveLayouts()
             QTRY_COMPARE_WITH_TIMEOUT(
                 summaryTelemetry->property("detailText").toString(),
                 translatedTelemetryText("链路心跳超时；各遥测域仍按独立新鲜度判定"), commLossTimeoutMs);
+            QQuickItem* disconnectedTrend =
+                findVisibleItem(_rootItem, QStringLiteral("flightTelemetry_trend_control"), 3000);
+            QVERIFY(disconnectedTrend);
+            QCOMPARE(disconnectedTrend->property("currentValueText").toString(), translatedTelemetryText("通信丢失"));
+            QVERIFY(QMetaObject::invokeMethod(page, "_sampleTrendData"));
+            QVERIFY(!disconnectedTrend->property("lastSampleValid").toBool());
 
             QQuickItem* healthLossTab = findVisibleItem(
                 _rootItem, QStringLiteral("flightTelemetry_visualTab_1"), 3000);
@@ -6415,5 +6491,49 @@ void FlightTelemetryPageUITest::_testFourReferencePagesAndResponsiveLayouts()
             QTRY_COMPARE_WITH_TIMEOUT(healthLossHeadline->property("color").value<QColor>(),
                                       QColor("#E2ECEF"), commLossTimeoutMs);
             page->setHeight(originalPageHeight);
+        });
+}
+
+void FlightTelemetryPageUITest::_testParameterCenterWithoutSupportedProfile()
+{
+    ignoreLogMessage("ComponentInformation.RequestMetaDataTypeStateMachine", QtWarningMsg,
+                     QRegularExpression(QStringLiteral(
+                         "COMP_METADATA_TYPE_GENERAL : failed to load metadata \\(primary and fallback\\)")));
+
+    runWithMockLink(
+        []() { return MockLink::startGenericMockLink(); },
+        [this](QPointer<MockLink> mockLink, Vehicle* vehicle) {
+            QVERIFY(mockLink);
+            QVERIFY(vehicle);
+            QVERIFY(vehicle->vehicleModelProfiles().isEmpty());
+            navigateToConfigureView();
+            if (QTest::currentTestFailed()) {
+                return;
+            }
+            QVERIFY(clickSidebarButton(QStringLiteral("vehicleConfig_parametersButton")));
+
+            QQuickItem* page = findVisibleItem(_rootItem, QStringLiteral("parameterCenter_page"), 3000);
+            QQuickItem* dashboard = findVisibleItem(_rootItem, QStringLiteral("parameterCenter_dashboard"), 3000);
+            QQuickItem* selector = findVisibleItem(_rootItem, QStringLiteral("parameterCenter_modelSelector"), 3000);
+            QQuickItem* apply = findItem(_rootItem, QStringLiteral("parameterCenter_apply"));
+            QVERIFY(dashboard);
+            QVERIFY(selector);
+            QVERIFY(apply);
+            QCOMPARE(selector->property("currentIndex").toInt(), -1);
+            QVERIFY(!selector->isEnabled());
+            QVERIFY(!apply->isEnabled());
+            QVERIFY(!dashboard->property("modelProfileBound").toBool());
+            QCOMPARE(dashboard->property("activeWorkflowStep").toInt(), 0);
+
+            QQuickItem* workflow = findItem(dashboard, QStringLiteral("parameterCenter_workflow"));
+            QVERIFY(page);
+            QVERIFY(workflow);
+            const qreal originalWidth = page->width();
+            const auto restoreWidth = qScopeGuard([&] { page->setWidth(originalWidth); });
+            page->setWidth(600);
+            QTRY_COMPARE_WITH_TIMEOUT(workflow->property("columns").toInt(), 3, 3000);
+            QVERIFY(findVisibleItem(dashboard, QStringLiteral("parameterCenter_domainSelector"), 3000));
+            page->setWidth(1280);
+            QTRY_COMPARE_WITH_TIMEOUT(workflow->property("columns").toInt(), 5, 3000);
         });
 }

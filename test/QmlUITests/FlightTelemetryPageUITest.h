@@ -9,4 +9,8 @@ class FlightTelemetryPageUITest : public VehicleConfigUITestBase
 private slots:
     void _testUnknownInvalidAndStaleStatesAreRendered();
     void _testFourReferencePagesAndResponsiveLayouts();
+    void _testParameterCenterWithoutSupportedProfile();
+
+private:
+    bool _trendFooterItemsFit() const;
 };

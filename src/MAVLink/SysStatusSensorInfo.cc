@@ -113,7 +113,7 @@ QStringList SysStatusSensorInfo::sensorStatus() const
     QStringList rgStatus;
 
     if (!_statusFresh) {
-        const appendStaleStatus = [this, &rgStatus](const SensorInfo &sensorInfo) {
+        const auto appendStaleStatus = [&rgStatus](const SensorInfo& sensorInfo) {
             const QString lastStatus = !sensorInfo.enabled ? tr("Disabled")
                                      : sensorInfo.healthy ? tr("Normal") : tr("Error");
             rgStatus.append(tr("Stale · Last: %1").arg(lastStatus));
