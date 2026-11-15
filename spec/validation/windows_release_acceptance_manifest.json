@@ -343,6 +343,7 @@
     "gps_and_battery_indicators_share_dedicated_panel",
     "battery_threshold_colors_follow_configured_thresholds",
     "battery_critical_and_emergency_states_override_percentage",
+    "battery_value_text_follows_level_color",
     "toolbar_indicator_drawers_remain_clickable_and_expandable",
     "unavailable_altitude_hold_mode_is_visible_but_disabled",
     "indicator_expand_button_appears_after_page_expand_capability_is_loaded"

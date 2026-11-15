@@ -2,6 +2,7 @@
 
 #include <QtCore/QCoreApplication>
 #include <QtCore/QObject>
+#include <QtGui/QColor>
 #include <QtQuick/QQuickItem>
 #include <QtQuick/QQuickWindow>
 #include <QtTest/QTest>
@@ -147,6 +148,17 @@ void ToolbarIndicatorUITest::_runIndicatorTest(const std::function<MockLink*()>&
                                               Q_ARG(QVariant, QVariant(percent)), Q_ARG(QVariant, QVariant(state))));
             QCOMPARE(color.toString(), QString::fromLatin1(expected));
         }
+
+        // The value text carries the same status colour as the icon: the indicator is
+        // tinted as one unit rather than an icon-only colour beside neutral text.
+        QQuickItem* const batteryIcon = findVisibleItem(battery, QStringLiteral("toolbar_batteryIcon"), 2000);
+        QVERIFY2(batteryIcon, qPrintable(QStringLiteral("%1: battery icon not found").arg(vehicleName)));
+        QQuickItem* batteryValueLabel = findVisibleItem(battery, QStringLiteral("toolbar_batteryPercentLabel"), 2000);
+        if (!batteryValueLabel) {
+            batteryValueLabel = findVisibleItem(battery, QStringLiteral("toolbar_batteryVoltageLabel"), 2000);
+        }
+        QVERIFY2(batteryValueLabel, qPrintable(QStringLiteral("%1: battery value label not found").arg(vehicleName)));
+        QCOMPARE(batteryValueLabel->property("color").value<QColor>(), batteryIcon->property("color").value<QColor>());
 
         // -------------------------------------------------------------------------
         // Table of indicators to exercise: { objectName, displayName, expectExpand }

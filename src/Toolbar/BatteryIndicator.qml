@@ -291,8 +291,17 @@ Item {
         id: batteryVisual
 
         Row {
+            id:                 batteryVisualRow
             Layout.fillHeight:  true
             spacing:            ScreenTools.defaultFontPixelWidth / 4
+
+            // Icon and value text share one level so the whole indicator reads as a
+            // single status colour instead of a coloured icon beside neutral text.
+            readonly property string level: control.batteryLevel(battery.percentRemaining.rawValue,
+                                                                 battery.chargeState.rawValue)
+            readonly property color levelColor: control._batteryAppearance[level]
+                                                ? control._batteryAppearance[level].color
+                                                : qgcPal.text
 
             function getBatteryPercentageText() {
                 if (!isNaN(battery.percentRemaining.rawValue)) {
@@ -343,9 +352,10 @@ Item {
             }
 
             BatteryIcon {
+                objectName:     "toolbar_batteryIcon"
                 anchors.top:    parent.top
                 anchors.bottom: parent.bottom
-                level:          control.batteryLevel(battery.percentRemaining.rawValue, battery.chargeState.rawValue)
+                level:          batteryVisualRow.level
             }
 
            ColumnLayout {
@@ -355,18 +365,20 @@ Item {
                 spacing:                0
 
                 QGCLabel {
+                    objectName:             "toolbar_batteryPercentLabel"
                     Layout.alignment:       Qt.AlignHCenter
                     verticalAlignment:      Text.AlignVCenter
-                    color:                  qgcPal.text
+                    color:                  batteryVisualRow.levelColor
                     text:                   getBatteryPercentageText()
                     font.pointSize:         _showBoth ? ScreenTools.bodyFontPointSize : ScreenTools.subtitleFontPointSize
                     visible:                _showBoth || _showPercentage
                 }
 
                 QGCLabel {
+                    objectName:             "toolbar_batteryVoltageLabel"
                     Layout.alignment:       Qt.AlignHCenter
                     font.pointSize:         _showBoth ? ScreenTools.bodyFontPointSize : ScreenTools.subtitleFontPointSize
-                    color:                  qgcPal.text
+                    color:                  batteryVisualRow.levelColor
                     text:                   getBatteryVoltageText()
                     visible:                _showBoth || _showVoltage
                 }
