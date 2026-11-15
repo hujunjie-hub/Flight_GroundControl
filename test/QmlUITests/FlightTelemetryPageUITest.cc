@@ -655,17 +655,20 @@ void FlightTelemetryPageUITest::_testUnknownInvalidAndStaleStatesAreRendered()
             QVariant eventBootTimeOutput;
             QVERIFY(QMetaObject::invokeMethod(page, "_eventBootTimeText", Qt::DirectConnection,
                                               Q_RETURN_ARG(QVariant, eventBootTimeOutput),
-                                              Q_ARG(QVariant, QVariant::fromValue<qulonglong>(1700000ULL))));
+                                              Q_ARG(QVariant, QVariant::fromValue<qulonglong>(1700000ULL)),
+                                              Q_ARG(QVariant, QVariant(false))));
             QCOMPARE(eventBootTimeOutput.toString(),
                      translatedTelemetryText("FCU +%1 s").arg(QStringLiteral("1.700")));
             QVERIFY(QMetaObject::invokeMethod(page, "_eventBootTimeText", Qt::DirectConnection,
                                               Q_RETURN_ARG(QVariant, eventBootTimeOutput),
-                                              Q_ARG(QVariant, QVariant())));
+                                              Q_ARG(QVariant, QVariant()),
+                                              Q_ARG(QVariant, QVariant(false))));
             QCOMPARE(eventBootTimeOutput.toString(),
                      QStringLiteral("FCU · ") + translatedTelemetryText("未上报"));
             QVERIFY(QMetaObject::invokeMethod(page, "_eventBootTimeText", Qt::DirectConnection,
                                               Q_RETURN_ARG(QVariant, eventBootTimeOutput),
-                                              Q_ARG(QVariant, QVariant::fromValue<qulonglong>(9007199254740992ULL))));
+                                              Q_ARG(QVariant, QVariant::fromValue<qulonglong>(9007199254740992ULL)),
+                                              Q_ARG(QVariant, QVariant(false))));
             QCOMPARE(eventBootTimeOutput.toString(),
                      QStringLiteral("FCU · ") + translatedTelemetryText("无效"));
 

@@ -249,6 +249,8 @@ SetupPage {
     readonly property real _dashboardPanelSectionSpacing: ScreenTools.defaultFontPixelHeight * (_compactDashboardVertical ? 0.34 : 0.45)
     readonly property real _dashboardPanelBodySpacing: ScreenTools.defaultFontPixelHeight * (_compactDashboardVertical ? 0.32 : 0.4)
     readonly property real _dashboardGridSpacing: ScreenTools.defaultFontPixelHeight * (_compactDashboardVertical ? 0.50 : 0.67)
+    readonly property real _overviewColumnWidth: Math.max(0, availableWidth -
+        (_dashboardColumns > 1 ? 2 * _dashboardGridSpacing : 0)) / _dashboardColumns
     readonly property real _dashboardMetricTileInset: ScreenTools.defaultFontPixelHeight * 0.34
     readonly property real _dashboardMetricTileGap: ScreenTools.defaultFontPixelHeight * 0.34
     readonly property real _dashboardMetricTileMinHeight: ScreenTools.defaultFontPixelHeight * 2.8
@@ -2342,7 +2344,6 @@ SetupPage {
                 visible: root._activeDashboardPage === 0
                 Layout.fillWidth: true
                 columns: root._dashboardColumns
-                uniformCellWidths: true
                 columnSpacing: root._dashboardGridSpacing
                 rowSpacing: root._dashboardGridSpacing
 
@@ -2350,6 +2351,7 @@ SetupPage {
                     objectName: "flightTelemetry_heroFlight"
                     fillRowHeight: true
                     Layout.columnSpan: root._dashboardColumns >= 12 ? 3 : root._dashboardColumns >= 6 ? 2 : 1
+                    Layout.preferredWidth: root._overviewColumnWidth * Layout.columnSpan
                     eyebrow: "AIRCRAFT STATUS / TELEMETRY"
                     titleText: qsTr("整机状态概览")
 
@@ -2559,6 +2561,7 @@ SetupPage {
                     objectName: "flightTelemetry_heroNavigation"
                     fillRowHeight: true
                     Layout.columnSpan: root._dashboardColumns >= 12 ? 5 : root._dashboardColumns >= 6 ? 2 : 1
+                    Layout.preferredWidth: root._overviewColumnWidth * Layout.columnSpan
                     eyebrow: "SYSTEM TOPOLOGY & TELEMETRY FRESHNESS"
                     titleText: qsTr("系统拓扑与遥测域状态")
 
@@ -2927,6 +2930,7 @@ SetupPage {
                     objectName: "flightTelemetry_heroRcInput"
                     fillRowHeight: true
                     Layout.columnSpan: root._dashboardColumns >= 12 ? 4 : root._dashboardColumns >= 6 ? 2 : 1
+                    Layout.preferredWidth: root._overviewColumnWidth * Layout.columnSpan
                     eyebrow: "ALARM EVENTS"
                     titleText: qsTr("告警事件（优先级）")
                     statusFamily: "eventAvailable"
