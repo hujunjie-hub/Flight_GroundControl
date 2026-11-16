@@ -916,10 +916,6 @@ SetupPage {
         const value = Number(raw)
         return Number.isFinite(value) && value >= 0 && value <= 1000 ? value : null
     }
-    function _linkInstanceQualityFraction(link) {
-        const value = _linkInstanceQualityPermille(link)
-        return value === null ? 0 : value / 1000
-    }
     function _linkInstanceMetricText(link, fieldName, bit, decimals, suffix) {
         if (!link) {
             const familyStatus = _familyStatus("linkAvailable")
@@ -4223,16 +4219,19 @@ SetupPage {
                                             elide: Text.ElideRight
                                         }
                                         Rectangle {
+                                            id: qualityTrack
+                                            readonly property var qualityPermille: root._linkInstanceQualityPermille(modelData)
                                             objectName: "flightTelemetry_linkQualityTrack_" + modelData.linkInstanceId
                                             Layout.fillWidth: true
                                             Layout.preferredHeight: root._rcLinkQualityBarHeight
                                             radius: height / 2
-                                            visible: root._linkInstanceQualityPermille(modelData) !== null
+                                            visible: qualityTrack.qualityPermille !== null
                                             color: "#123B45"
                                             border.color: "#1B5360"
                                             Rectangle {
                                                 objectName: "flightTelemetry_linkQualityFill_" + modelData.linkInstanceId
-                                                width: parent.width * root._linkInstanceQualityFraction(modelData)
+                                                width: qualityTrack.qualityPermille === null
+                                                       ? 0 : qualityTrack.width * qualityTrack.qualityPermille / 1000
                                                 height: parent.height
                                                 radius: parent.radius
                                                 color: "#35D4E5"
@@ -5684,14 +5683,12 @@ SetupPage {
         readonly property bool valid: familyFresh && maskState === 1 &&
                                       rawValue !== null && rawValue !== undefined &&
                                       Number.isFinite(numericValue) && inRange
-        readonly property color valueColor: !familyFresh ? root._familyStatusColor("rcInputAvailable")
-                                                          : maskState < 0 ? "#8298A2"
-                                                          : maskState === 0 || !valid ? "#F0B94B"
-                                                          : "#E6F0F4"
-        readonly property string displayValue: !familyFresh ? root._familyStatus("rcInputAvailable")
-                                                : maskState < 0 ? qsTr("未上报")
-                                                : maskState === 0 || !valid ? qsTr("无效")
-                                                : numericValue.toFixed(2)
+        readonly property color valueColor: !axis.familyFresh ? root._familyStatusColor("rcInputAvailable")
+                                                               : axis.maskState < 0 ? "#8298A2"
+                                                               : axis.valid ? "#E6F0F4" : "#F0B94B"
+        readonly property string displayValue: !axis.familyFresh ? root._familyStatus("rcInputAvailable")
+                                                                  : axis.maskState < 0 ? qsTr("未上报")
+                                                                  : axis.valid ? axis.numericValue.toFixed(2) : qsTr("无效")
 
         Layout.fillWidth: true
         readonly property real contentSpacing: root._rcAxisGaugeSpacing

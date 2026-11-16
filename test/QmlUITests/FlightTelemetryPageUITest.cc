@@ -1783,6 +1783,9 @@ void FlightTelemetryPageUITest::_testUnknownInvalidAndStaleStatesAreRendered()
 
             // The reported roll value is unavailable when its validity bit is clear.
             sendRcInputStatus(1900, bootId, 0x0E, 0.0F, -0.25F, 0.50F, 0.40F, 0);
+            QTRY_COMPARE_WITH_TIMEOUT(summaryOperation->property("valueText").toString(),
+                                      translatedTelemetryText("%1 / 4").arg(3), 3000);
+            QTRY_COMPARE_WITH_TIMEOUT(axisRoll->property("maskState").toInt(), 0, 3000);
             QTRY_VERIFY_WITH_TIMEOUT(!axisRoll->property("valid").toBool(), 3000);
             QTRY_COMPARE_WITH_TIMEOUT(axisRoll->property("displayValue").toString(), invalidText, 3000);
             QTRY_COMPARE_WITH_TIMEOUT(axisRollValue->property("color").value<QColor>(),
@@ -4703,7 +4706,7 @@ void FlightTelemetryPageUITest::_testFourReferencePagesAndResponsiveLayouts()
                     QStringLiteral("flightTelemetry_healthPage_") + QString::fromLatin1(healthDomains[index]);
                 healthCells[index] = findVisibleItem(_rootItem, objectName, 3000);
                 QVERIFY2(healthCells[index], qPrintable(objectName));
-                QTRY_COMPARE_WITH_TIMEOUT(healthCells[index]->property("radius").toInt(), 6, 3000);
+                QTRY_COMPARE_WITH_TIMEOUT(healthCells[index]->property("radius").toReal(), 6.0 * density, 3000);
                 const QString contentObjectName = objectName + QStringLiteral("_content");
                 healthCellContents[index] = findVisibleItem(_rootItem, contentObjectName, 3000);
                 QVERIFY2(healthCellContents[index], qPrintable(contentObjectName));
