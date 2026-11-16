@@ -1430,7 +1430,8 @@ void FlightTelemetryPageUITest::_testUnknownInvalidAndStaleStatesAreRendered()
             };
 
             // Fresh raw MAVLink frames traverse MockLink -> MAVLinkProtocol -> Vehicle -> FactGroup -> QML.
-            sendOperationStatus(1000, bootId);
+            uint64_t lastOperationTime = 1000;
+            sendOperationStatus(lastOperationTime, bootId);
             sendNavigationStatus(1100, bootId, 0x7F, 0.125F, 0.08F, 0.02F);
             sendControlStatus(1200, bootId, 1800);
             sendRcInputStatus(1300, bootId, 0x0F, 0.25F, -0.25F, 0.50F, 0.40F, 0);
@@ -2115,6 +2116,9 @@ void FlightTelemetryPageUITest::_testUnknownInvalidAndStaleStatesAreRendered()
             }
             page->setWidth(originalEventHistoryPageWidth);
             QTRY_VERIFY_WITH_TIMEOUT(historyEventMetaGrid->property("columns").toInt() >= 2, 3000);
+            lastOperationTime += 1000;
+            sendOperationStatus(lastOperationTime, bootId);
+            sendNavigationStatus(lastOperationTime + 100, bootId, 0x7F, 0.125F, 0.08F, 0.02F);
             QTRY_COMPARE_WITH_TIMEOUT(operationRow->property("valueText").toString(), receivedText, 3000);
             QTRY_COMPARE_WITH_TIMEOUT(operationArmStateDetail->property("valueText").toString(),
                                       translatedTelemetryText("解锁中"), 3000);
@@ -2135,7 +2139,8 @@ void FlightTelemetryPageUITest::_testUnknownInvalidAndStaleStatesAreRendered()
             QTRY_VERIFY_WITH_TIMEOUT(healthMaintenanceBootId->property("text").toString().contains(
                                          QStringLiteral("启动 ID：")) &&
                                      !healthMaintenanceBootId->property("text").toString().contains(waitingText), 3000);
-            QTRY_VERIFY_WITH_TIMEOUT(summaryFailsafe->property("detailText").toString().contains(receivedText), 3000);
+            QTRY_COMPARE_WITH_TIMEOUT(summaryFailsafe->property("detailText").toString(),
+                                      translatedTelemetryText("无"), 3000);
             QTRY_COMPARE_WITH_TIMEOUT(summaryFailsafe->property("accentColor").value<QColor>(),
                                       QColor(QStringLiteral("#45D39A")), 3000);
             QTRY_COMPARE_WITH_TIMEOUT(failsafeRow->property("valueColor").toString(), QStringLiteral("#45D39A"), 3000);
@@ -2203,7 +2208,6 @@ void FlightTelemetryPageUITest::_testUnknownInvalidAndStaleStatesAreRendered()
                                       QColor(QStringLiteral("#45D39A")), 3000);
             QTRY_COMPARE_WITH_TIMEOUT(failsafeRow->property("valueColor").toString(), QStringLiteral("#45D39A"), 3000);
 
-            uint64_t lastOperationTime = 1000;
             // Keep the live session fresh while the 1 Hz page sampler records real Fact values.
             int previousAgeRefreshTick = page->property("_ageRefreshTick").toInt();
             for (int sample = 0; sample < 8; ++sample) {

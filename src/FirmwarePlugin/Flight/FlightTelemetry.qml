@@ -3775,14 +3775,14 @@ SetupPage {
                                 valueColor: root._utcUncertaintyColor()
                             }
                         }
-                        TelemetryTimestampRow {
-                            Layout.fillWidth: true
-                            Layout.columnSpan: root.availableWidth >= root._navigationTimeTwoColumnMinimumWidth ? 2 : 1
-                            objectName: "flightTelemetry_navigationUtcTimestamp"
-                            labelText: qsTr("FCU UTC 时间")
-                            valueText: root._utcTimestampText()
-                            valueColor: root._utcTimestampColor()
-                        }
+                    }
+                    TelemetryTimestampRow {
+                        Layout.fillWidth: true
+                        Layout.topMargin: root._navigationTimeRowSpacing - root._dashboardPanelBodySpacing
+                        objectName: "flightTelemetry_navigationUtcTimestamp"
+                        labelText: qsTr("FCU UTC 时间")
+                        valueText: root._utcTimestampText()
+                        valueColor: root._utcTimestampColor()
                     }
                 }
                 HeroPanel {

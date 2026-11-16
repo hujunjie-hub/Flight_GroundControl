@@ -316,6 +316,9 @@ if(MINGW)
     set_source_files_properties("${CMAKE_CURRENT_SOURCE_DIR}/qgc_winmain.cpp"
         PROPERTIES SKIP_PRECOMPILE_HEADERS TRUE COMPILE_OPTIONS "-fno-lto")
     target_link_options(${CMAKE_PROJECT_NAME} PRIVATE "-Wl,--stack,16777216")
+elseif(WIN32 AND MSVC)
+    # Nested Qt Quick setup and dashboard construction exceeds the default 1 MiB reserve.
+    target_link_options(${CMAKE_PROJECT_NAME} PRIVATE "/STACK:8388608")
 endif()
 
 qgc_add_moccache_stats(${CMAKE_PROJECT_NAME})
