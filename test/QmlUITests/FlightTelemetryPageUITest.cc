@@ -1200,7 +1200,7 @@ void FlightTelemetryPageUITest::_testUnknownInvalidAndStaleStatesAreRendered()
             QTRY_COMPARE_WITH_TIMEOUT(navigationTimeQuality->property("valueText").toString(), waitingText, 3000);
             QTRY_COMPARE_WITH_TIMEOUT(navigationTimeDiscipline->property("valueText").toString(), waitingText, 3000);
             QTRY_COMPARE_WITH_TIMEOUT(navigationTimeDiscipline->property("valueColor").value<QColor>(),
-                                      QColor(QStringLiteral("77091")), 3000);
+                                      QColor(QStringLiteral("#8A9A94")), 3000);
             QTRY_COMPARE_WITH_TIMEOUT(timeDisciplineDetail->property("valueColor").toString(),
                                       QStringLiteral("#8A9A94"), 3000);
             QTRY_COMPARE_WITH_TIMEOUT(navigationEventUncertainty->property("valueText").toString(), waitingText, 3000);

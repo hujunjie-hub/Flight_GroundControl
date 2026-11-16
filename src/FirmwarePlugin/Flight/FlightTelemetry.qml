@@ -249,8 +249,9 @@ SetupPage {
     readonly property real _dashboardPanelSectionSpacing: ScreenTools.defaultFontPixelHeight * (_compactDashboardVertical ? 0.34 : 0.45)
     readonly property real _dashboardPanelBodySpacing: ScreenTools.defaultFontPixelHeight * (_compactDashboardVertical ? 0.32 : 0.4)
     readonly property real _dashboardGridSpacing: ScreenTools.defaultFontPixelHeight * (_compactDashboardVertical ? 0.50 : 0.67)
-    readonly property real _overviewColumnWidth: Math.max(0, availableWidth -
-        (_dashboardColumns > 1 ? 2 * _dashboardGridSpacing : 0)) / _dashboardColumns
+    function _spannedPanelWidth(columns, span) {
+        return Math.max(0, (availableWidth + _dashboardGridSpacing) * span / columns - _dashboardGridSpacing)
+    }
     readonly property real _dashboardMetricTileInset: ScreenTools.defaultFontPixelHeight * 0.34
     readonly property real _dashboardMetricTileGap: ScreenTools.defaultFontPixelHeight * 0.34
     readonly property real _dashboardMetricTileMinHeight: ScreenTools.defaultFontPixelHeight * 2.8
@@ -2351,7 +2352,6 @@ SetupPage {
                     objectName: "flightTelemetry_heroFlight"
                     fillRowHeight: true
                     Layout.columnSpan: root._dashboardColumns >= 12 ? 3 : root._dashboardColumns >= 6 ? 2 : 1
-                    Layout.preferredWidth: root._overviewColumnWidth * Layout.columnSpan
                     eyebrow: "AIRCRAFT STATUS / TELEMETRY"
                     titleText: qsTr("整机状态概览")
 
@@ -2561,7 +2561,6 @@ SetupPage {
                     objectName: "flightTelemetry_heroNavigation"
                     fillRowHeight: true
                     Layout.columnSpan: root._dashboardColumns >= 12 ? 5 : root._dashboardColumns >= 6 ? 2 : 1
-                    Layout.preferredWidth: root._overviewColumnWidth * Layout.columnSpan
                     eyebrow: "SYSTEM TOPOLOGY & TELEMETRY FRESHNESS"
                     titleText: qsTr("系统拓扑与遥测域状态")
 
@@ -2930,7 +2929,6 @@ SetupPage {
                     objectName: "flightTelemetry_heroRcInput"
                     fillRowHeight: true
                     Layout.columnSpan: root._dashboardColumns >= 12 ? 4 : root._dashboardColumns >= 6 ? 2 : 1
-                    Layout.preferredWidth: root._overviewColumnWidth * Layout.columnSpan
                     eyebrow: "ALARM EVENTS"
                     titleText: qsTr("告警事件（优先级）")
                     statusFamily: "eventAvailable"
@@ -4501,7 +4499,7 @@ SetupPage {
                 columnSpacing: root._dashboardGridSpacing
                 rowSpacing: root._dashboardGridSpacing
 
-                StatusCard {
+                DetailCard {
                     objectName: "flightTelemetry_card_operation"
                     visible: root._activeDashboardPage === 0
                     eyebrow: "FLIGHT / OPERATION"
@@ -4574,7 +4572,7 @@ SetupPage {
                     }
                 }
 
-                StatusCard {
+                DetailCard {
                     objectName: "flightTelemetry_card_navigation"
                     visible: root._activeDashboardPage === 2
                     eyebrow: "NAVIGATION DIAGNOSTICS"
@@ -4662,7 +4660,7 @@ SetupPage {
                     }
                 }
 
-                StatusCard {
+                DetailCard {
                     objectName: "flightTelemetry_card_sensors"
                     visible: root._activeDashboardPage === 1
                     eyebrow: "SENSOR HEALTH"
@@ -4766,7 +4764,7 @@ SetupPage {
                     }
                 }
 
-                StatusCard {
+                DetailCard {
                     objectName: "flightTelemetry_card_control"
                     visible: root._activeDashboardPage === 1
                     eyebrow: "CONTROL SYSTEM"
@@ -4784,7 +4782,7 @@ SetupPage {
                     TelemetryRow { labelText: qsTr("FCU 发布时间（启动后）"); valueText: root._familyFreshValue("controlAvailable", root._timestamp("controlTimeBootUs")) }
                 }
 
-                StatusCard {
+                DetailCard {
                     objectName: "flightTelemetry_card_actuator"
                     visible: root._activeDashboardPage === 1
                     eyebrow: "ACTUATOR OUTPUT"
@@ -4803,7 +4801,7 @@ SetupPage {
                     TelemetryRow { labelText: qsTr("FCU 发布时间（启动后）"); valueText: root._familyFreshValue("actuatorAvailable", root._timestamp("actuatorTimeBootUs")) }
                 }
 
-                StatusCard {
+                DetailCard {
                     objectName: "flightTelemetry_card_links"
                     visible: root._activeDashboardPage === 3
                     eyebrow: "COMMUNICATION"
@@ -4878,7 +4876,7 @@ SetupPage {
                     }
                 }
 
-                StatusCard {
+                DetailCard {
                     objectName: "flightTelemetry_card_prearm"
                     visible: root._activeDashboardPage === 1
                     eyebrow: "PRE-ARM CHECKS"
@@ -5015,7 +5013,7 @@ SetupPage {
                     }
                 }
 
-                StatusCard {
+                DetailCard {
                     objectName: "flightTelemetry_card_latestEvent"
                     visible: root._activeDashboardPage === 0
                     eyebrow: "LATEST EVENT"
@@ -5033,7 +5031,7 @@ SetupPage {
                     TelemetryRow { labelText: qsTr("FCU 发布时间（启动后）"); valueText: root._timestamp("eventTimeBootUs") }
                 }
 
-                StatusCard {
+                DetailCard {
                     objectName: "flightTelemetry_card_resources"
                     visible: root._activeDashboardPage === 1
                     eyebrow: "REAL-TIME RESOURCES"
@@ -5149,7 +5147,7 @@ SetupPage {
                     }
                 }
 
-                StatusCard {
+                DetailCard {
                     objectName: "flightTelemetry_card_storage"
                     visible: root._activeDashboardPage === 1
                     eyebrow: "STORAGE"
@@ -5180,7 +5178,7 @@ SetupPage {
                     TelemetryRow { labelText: qsTr("FCU 发布时间（启动后）"); valueText: root._familyFreshValue("storageAvailable", root._timestamp("storageTimeBootUs")) }
                 }
 
-                StatusCard {
+                DetailCard {
                     objectName: "flightTelemetry_card_time"
                     visible: root._activeDashboardPage === 2
                     eyebrow: "TIME DIAGNOSTICS"
@@ -5267,7 +5265,7 @@ SetupPage {
                     }
                 }
 
-                StatusCard {
+                DetailCard {
                     objectName: "flightTelemetry_card_rcInput"
                     visible: root._activeDashboardPage === 3
                     eyebrow: "REMOTE CONTROL"
@@ -5326,7 +5324,7 @@ SetupPage {
                     }
                 }
 
-                StatusCard {
+                DetailCard {
                     objectName: "flightTelemetry_card_eventHistory"
                     visible: root._activeDashboardPage === 0
                     eyebrow: "EVENT HISTORY"
@@ -5406,7 +5404,7 @@ SetupPage {
                     }
                 }
 
-                StatusCard {
+                DetailCard {
                     objectName: "flightTelemetry_card_buildInfo"
                     visible: root._activeDashboardPage === 0
                     eyebrow: "FIRMWARE / BUILD"
@@ -5517,6 +5515,7 @@ SetupPage {
         Layout.fillWidth: true
         Layout.fillHeight: hero.fillRowHeight
         Layout.alignment: hero.fillRowHeight ? Qt.AlignLeft : Qt.AlignTop
+        Layout.preferredWidth: root._spannedPanelWidth((parent as GridLayout).columns, Layout.columnSpan)
         implicitWidth: 300
         implicitHeight: heroColumn.implicitHeight + panelPadding * 2
         radius: root._dashboardPanelRadius
@@ -6404,6 +6403,10 @@ SetupPage {
             width: 1
             color: "#0E5560"
         }
+    }
+
+    component DetailCard: StatusCard {
+        Layout.preferredWidth: root._spannedPanelWidth((parent as GridLayout).columns, Layout.columnSpan)
     }
 
     component StatusCard: Rectangle {
