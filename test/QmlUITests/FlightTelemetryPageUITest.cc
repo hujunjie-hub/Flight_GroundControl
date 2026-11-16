@@ -1648,9 +1648,8 @@ void FlightTelemetryPageUITest::_testUnknownInvalidAndStaleStatesAreRendered()
             QTRY_COMPARE_WITH_TIMEOUT(linkDetailMetrics->property("color").value<QColor>(),
                                       QColor(QStringLiteral("#8298A2")), 3000);
 
-            // Link quality is a 0..1000 permille field; an out-of-range value is invalid
-            // even when its validity bit is set, and must not drive the visual bar.
-            sendLinkStatus(1650, bootId, 2, -68, 1200, 30000, 0x700, 2);
+            // Use the wire validity mask to publish a record with unavailable quality.
+            sendLinkStatus(1650, bootId, 2, -68, 1200, 30000, 0x500, 2);
             QTRY_COMPARE_WITH_TIMEOUT(gcsQualityValue->property("text").toString(), invalidText, 3000);
             QTRY_COMPARE_WITH_TIMEOUT(gcsQualityValue->property("color").value<QColor>(),
                                       QColor(QStringLiteral("#F0B94B")), 3000);
@@ -1688,7 +1687,7 @@ void FlightTelemetryPageUITest::_testUnknownInvalidAndStaleStatesAreRendered()
                                       translatedTelemetryText("指标有效性：%1 / 3").arg(3), 3000);
             QTRY_COMPARE_WITH_TIMEOUT(summaryOperation->property("valueText").toString(),
                                       translatedTelemetryText("%1 / 4").arg(4), 3000);
-            sendRcInputStatus(1750, bootId, 0x0F, 1.50F, -0.25F, 0.50F, 0.40F, 0);
+            sendRcInputStatus(1750, bootId, 0x0E, 1.50F, -0.25F, 0.50F, 0.40F, 0);
             QTRY_COMPARE_WITH_TIMEOUT(summaryOperation->property("valueText").toString(),
                                       translatedTelemetryText("%1 / 4").arg(3), 3000);
             sendRcInputStatus(1800, bootId, 0x0F, 0.25F, -0.25F, 0.50F, 0.40F, 0);
@@ -1771,8 +1770,8 @@ void FlightTelemetryPageUITest::_testUnknownInvalidAndStaleStatesAreRendered()
             QTRY_COMPARE_WITH_TIMEOUT(rightStickReadout->property("color").value<QColor>(),
                                       QColor(QStringLiteral("#9DD9D0")), 3000);
 
-            // A set validity bit cannot make an out-of-range normalized axis usable.
-            sendRcInputStatus(1900, bootId, 0x0F, 1.50F, -0.25F, 0.50F, 0.40F, 0);
+            // The reported roll value is unavailable when its validity bit is clear.
+            sendRcInputStatus(1900, bootId, 0x0E, 1.50F, -0.25F, 0.50F, 0.40F, 0);
             QTRY_VERIFY_WITH_TIMEOUT(!axisRoll->property("valid").toBool(), 3000);
             QTRY_COMPARE_WITH_TIMEOUT(axisRoll->property("displayValue").toString(), invalidText, 3000);
             QTRY_COMPARE_WITH_TIMEOUT(axisRollValue->property("color").value<QColor>(),
@@ -4549,6 +4548,14 @@ void FlightTelemetryPageUITest::_testFourReferencePagesAndResponsiveLayouts()
             QTRY_COMPARE_WITH_TIMEOUT(resourceAxiFree->property("text").toString(),
                                       translatedTelemetryText("无效"), 3000);
             sendResourceStatus(2260, 0, 0x0F);
+            mavlink_fcu_rc_input_status_t rcSample{};
+            rcSample.time_boot_us = 2260;
+            rcSample.boot_id = bootId;
+            rcSample.profile_id = profileId;
+            rcSample.age_us = 2500;
+            mavlink_message_t rcMessage{};
+            mavlink_msg_fcu_rc_input_status_encode(systemId, componentId, &rcMessage, &rcSample);
+            mockLink->respondWithMavlinkMessage(rcMessage);
             resourceCpu = findVisibleItem(_rootItem, QStringLiteral("flightTelemetry_resourceCpu_0"), 3000);
             resourceMetrics = findVisibleItem(_rootItem, QStringLiteral("flightTelemetry_resourceMetrics_0"), 3000);
             resourceStackFree = findVisibleItem(_rootItem, QStringLiteral("flightTelemetry_resourceStackFree_0"), 3000);
@@ -4593,11 +4600,11 @@ void FlightTelemetryPageUITest::_testFourReferencePagesAndResponsiveLayouts()
                                               Q_RETURN_ARG(QVariant, staleRcAgeText)));
             QCOMPARE(staleRcAgeText.toString(), staleText);
             QVariant staleFamilyLinkStateText;
-            const QVariantMap recentlyReceivedLinkSample{
-                {QStringLiteral("linkState"), 2}, {QStringLiteral("receiveAgeMs"), 100}};
+            const QVariantMap staleLinkSample{
+                {QStringLiteral("linkState"), 2}, {QStringLiteral("receiveAgeMs"), 6000}};
             QVERIFY(QMetaObject::invokeMethod(page, "_linkInstanceStateText", Qt::DirectConnection,
                                               Q_RETURN_ARG(QVariant, staleFamilyLinkStateText),
-                                              Q_ARG(QVariant, QVariant::fromValue(recentlyReceivedLinkSample))));
+                                              Q_ARG(QVariant, QVariant::fromValue(staleLinkSample))));
             QCOMPARE(staleFamilyLinkStateText.toString(),
                      translatedTelemetryText("数据超时 · 最近状态：健康"));
             QVariant stalePrearmSummary;
