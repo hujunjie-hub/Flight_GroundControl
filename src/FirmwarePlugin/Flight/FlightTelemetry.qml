@@ -6237,6 +6237,7 @@ SetupPage {
 
         Layout.fillWidth: true
         Layout.minimumWidth: minimumGroupWidth
+        Layout.alignment: Qt.AlignTop
         implicitWidth: minimumGroupWidth
         implicitHeight: groupColumn.implicitHeight + contentInset * 2
         radius: 6

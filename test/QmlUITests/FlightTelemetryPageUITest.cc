@@ -1478,8 +1478,9 @@ void FlightTelemetryPageUITest::_testUnknownInvalidAndStaleStatesAreRendered()
                                       3000);
             QTRY_COMPARE_WITH_TIMEOUT(summaryTime->property("titleText").toString(),
                                       translatedTelemetryText("RC 遥测接收年龄"), 3000);
-            QTRY_VERIFY_WITH_TIMEOUT(summaryTime->property("detailText").toString().contains(
+            QTRY_VERIFY_WITH_TIMEOUT(summaryTelemetry->property("detailText").toString().contains(
                                          translatedTelemetryText("地面站接收 RC 状态")), 3000);
+            QCOMPARE(summaryTime->property("detailText").toString(), summaryTime->property("valueText").toString());
             QQuickItem* rcAxisPanelTitle = findVisibleItem(
                 _rootItem, QStringLiteral("flightTelemetry_rcChannelMonitor"), 3000);
             QVERIFY(rcAxisPanelTitle);

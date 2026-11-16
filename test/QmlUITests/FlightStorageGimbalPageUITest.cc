@@ -560,6 +560,15 @@ void FlightStorageGimbalPageUITest::_testGimbalOwnershipDragAndReleaseFlow()
             QVERIFY(retract->isVisible());
             QVERIFY(retract->property("enabled").toBool());
 
+            const auto waitForAttitudeUpdate = [&] {
+                Gimbal *const device = vehicle->gimbalController()->activeGimbal();
+                if (!device) {
+                    return false;
+                }
+                QSignalSpy status(device, &Gimbal::attitudeStatusFreshnessChanged);
+                return QTest::qWaitFor([&] { return !status.isEmpty() && device->attitudeStatusFresh(); }, 4500);
+            };
+
             // Axis and optional-control availability comes only from reported capability flags.
             activeGimbal->setCapabilityFlags(GIMBAL_MANAGER_CAP_FLAGS_HAS_PITCH_AXIS);
             QTRY_VERIFY_WITH_TIMEOUT(pitchSlider->property("enabled").toBool(), 1000);
@@ -567,8 +576,7 @@ void FlightStorageGimbalPageUITest::_testGimbalOwnershipDragAndReleaseFlow()
             QTRY_VERIFY_WITH_TIMEOUT(!center->property("enabled").toBool(), 1000);
             const QString yawBeforeUnsupportedRate = yawValue->property("text").toString();
             vehicle->gimbalController()->sendGimbalRate(0.0f, 12.0f);
-            QTRY_VERIFY_WITH_TIMEOUT(page->property("_attitudeStatusAgeMs").toInt() > 1000, 2500);
-            QTRY_VERIFY_WITH_TIMEOUT(page->property("_attitudeStatusAgeMs").toInt() < 1000, 6000);
+            QVERIFY(waitForAttitudeUpdate());
             QCOMPARE(yawValue->property("text").toString(), yawBeforeUnsupportedRate);
             activeGimbal->setCapabilityFlags(GIMBAL_MANAGER_CAP_FLAGS_HAS_PITCH_AXIS |
                                               GIMBAL_MANAGER_CAP_FLAGS_HAS_YAW_AXIS);
@@ -608,18 +616,15 @@ void FlightStorageGimbalPageUITest::_testGimbalOwnershipDragAndReleaseFlow()
             verifyExpectedLogMessage();
             QCOMPARE(activeGimbal->pitchRate(), 0.0f);
             QCOMPARE(activeGimbal->yawRate(), 0.0f);
-            QTRY_VERIFY_WITH_TIMEOUT(page->property("_attitudeStatusAgeMs").toInt() > 1000, 2500);
-            QTRY_VERIFY_WITH_TIMEOUT(page->property("_attitudeStatusAgeMs").toInt() < 1000, 6000);
+            QVERIFY(waitForAttitudeUpdate());
             const double pitchAfterInvalidRate = currentPitch();
             const double yawAfterInvalidRate = currentYaw();
-            QTRY_VERIFY_WITH_TIMEOUT(page->property("_attitudeStatusAgeMs").toInt() > 1000, 2500);
-            QTRY_VERIFY_WITH_TIMEOUT(page->property("_attitudeStatusAgeMs").toInt() < 1000, 6000);
+            QVERIFY(waitForAttitudeUpdate());
             QVERIFY(std::abs(currentPitch() - pitchAfterInvalidRate) < 0.5);
             QVERIFY(std::abs(currentYaw() - yawAfterInvalidRate) < 0.5);
 
             vehicle->gimbalController()->sendGimbalRate(0.0f, 0.0f);
-            QTRY_VERIFY_WITH_TIMEOUT(page->property("_attitudeStatusAgeMs").toInt() > 1000, 2500);
-            QTRY_VERIFY_WITH_TIMEOUT(page->property("_attitudeStatusAgeMs").toInt() < 1000, 6000);
+            QVERIFY(waitForAttitudeUpdate());
             const QString stablePitch = pitchValue->property("text").toString();
             const QString stableYaw = yawValue->property("text").toString();
             const uint32_t attitudeFlags = GIMBAL_MANAGER_FLAGS_ROLL_LOCK |
@@ -629,24 +634,21 @@ void FlightStorageGimbalPageUITest::_testGimbalOwnershipDragAndReleaseFlow()
             // Unknown device IDs and non-finite angles must be rejected by MockLink.
             vehicle->sendMavCommand(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_DO_GIMBAL_MANAGER_PITCHYAW,
                                     false, 44.0f, 90.0f, NAN, NAN, attitudeFlags, 0, 1);
-            QTRY_VERIFY_WITH_TIMEOUT(page->property("_attitudeStatusAgeMs").toInt() > 1000, 2500);
-            QTRY_VERIFY_WITH_TIMEOUT(page->property("_attitudeStatusAgeMs").toInt() < 1000, 2500);
+            QVERIFY(waitForAttitudeUpdate());
             QCOMPARE(pitchValue->property("text").toString(), stablePitch);
             QCOMPARE(yawValue->property("text").toString(), stableYaw);
 
             vehicle->sendMavCommand(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_DO_GIMBAL_MANAGER_PITCHYAW,
                                     false, std::numeric_limits<float>::infinity(), 90.0f,
                                     NAN, NAN, attitudeFlags, 0, MAV_COMP_ID_GIMBAL);
-            QTRY_VERIFY_WITH_TIMEOUT(page->property("_attitudeStatusAgeMs").toInt() > 1000, 2500);
-            QTRY_VERIFY_WITH_TIMEOUT(page->property("_attitudeStatusAgeMs").toInt() < 1000, 2500);
+            QVERIFY(waitForAttitudeUpdate());
             QCOMPARE(pitchValue->property("text").toString(), stablePitch);
             QCOMPARE(yawValue->property("text").toString(), stableYaw);
 
             vehicle->sendMavCommand(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_DO_GIMBAL_MANAGER_PITCHYAW,
                                     false, 44.0f, 90.0f, NAN, NAN, attitudeFlags | 0x8000u,
                                     0, MAV_COMP_ID_GIMBAL);
-            QTRY_VERIFY_WITH_TIMEOUT(page->property("_attitudeStatusAgeMs").toInt() > 1000, 2500);
-            QTRY_VERIFY_WITH_TIMEOUT(page->property("_attitudeStatusAgeMs").toInt() < 1000, 6000);
+            QVERIFY(waitForAttitudeUpdate());
             QCOMPARE(pitchValue->property("text").toString(), stablePitch);
             QCOMPARE(yawValue->property("text").toString(), stableYaw);
 
@@ -680,24 +682,20 @@ void FlightStorageGimbalPageUITest::_testGimbalOwnershipDragAndReleaseFlow()
             QVERIFY(clickButton(QStringLiteral("flightGimbal_releaseControl")));
             QTRY_COMPARE_WITH_TIMEOUT(ownership->property("text").toString(),
                                       QStringLiteral("未取得控制权"), 6000);
-            QTRY_VERIFY_WITH_TIMEOUT(page->property("_attitudeStatusAgeMs").toInt() > 800, 2500);
-            QTRY_VERIFY_WITH_TIMEOUT(page->property("_attitudeStatusAgeMs").toInt() < 800, 2500);
+            QVERIFY(waitForAttitudeUpdate());
             const double pitchAfterRelease = currentPitch();
             const double yawAfterRelease = currentYaw();
-            QTRY_VERIFY_WITH_TIMEOUT(page->property("_attitudeStatusAgeMs").toInt() > 800, 2500);
-            QTRY_VERIFY_WITH_TIMEOUT(page->property("_attitudeStatusAgeMs").toInt() < 800, 2500);
+            QVERIFY(waitForAttitudeUpdate());
             QVERIFY(std::abs(currentPitch() - pitchAfterRelease) < 0.5);
             QVERIFY(std::abs(currentYaw() - yawAfterRelease) < 0.5);
 
             // A raw attitude command without an owner must be rejected by MockLink.
-            QTRY_VERIFY_WITH_TIMEOUT(page->property("_attitudeStatusAgeMs").toInt() > 1000, 2000);
-            QTRY_VERIFY_WITH_TIMEOUT(page->property("_attitudeStatusAgeMs").toInt() < 1000, 2000);
+            QVERIFY(waitForAttitudeUpdate());
             const QString pitchBeforeUnauthorizedCommand = pitchValue->property("text").toString();
             vehicle->sendMavCommand(
                 MAV_COMP_ID_AUTOPILOT1, MAV_CMD_DO_GIMBAL_MANAGER_PITCHYAW, false,
                 44.0f, 90.0f, NAN, NAN, attitudeFlags, 0, MAV_COMP_ID_GIMBAL);
-            QTRY_VERIFY_WITH_TIMEOUT(page->property("_attitudeStatusAgeMs").toInt() > 1000, 2000);
-            QTRY_VERIFY_WITH_TIMEOUT(page->property("_attitudeStatusAgeMs").toInt() < 1000, 2000);
+            QVERIFY(waitForAttitudeUpdate());
             QCOMPARE(pitchValue->property("text").toString(), pitchBeforeUnauthorizedCommand);
             QVERIFY(pitchValue->property("text").toString() != QStringLiteral("44.0°"));
 
@@ -895,12 +893,10 @@ void FlightStorageGimbalPageUITest::_testGimbalOwnershipDragAndReleaseFlow()
             QTRY_VERIFY_WITH_TIMEOUT(std::abs(currentPitch() - secondPitchBeforeRate) > 1.0, 4000);
             QTRY_VERIFY_WITH_TIMEOUT(std::abs(currentYaw() - secondYawBeforeRate) > 1.0, 4000);
             vehicle->gimbalController()->sendGimbalRate(0.0f, 0.0f);
-            QTRY_VERIFY_WITH_TIMEOUT(page->property("_attitudeStatusAgeMs").toInt() > 800, 2500);
-            QTRY_VERIFY_WITH_TIMEOUT(page->property("_attitudeStatusAgeMs").toInt() < 800, 3000);
+            QVERIFY(waitForAttitudeUpdate());
             const double secondPitchAfterZeroRate = currentPitch();
             const double secondYawAfterZeroRate = currentYaw();
-            QTRY_VERIFY_WITH_TIMEOUT(page->property("_attitudeStatusAgeMs").toInt() > 800, 2500);
-            QTRY_VERIFY_WITH_TIMEOUT(page->property("_attitudeStatusAgeMs").toInt() < 800, 3000);
+            QVERIFY(waitForAttitudeUpdate());
             QVERIFY(std::abs(currentPitch() - secondPitchAfterZeroRate) < 0.5);
             QVERIFY(std::abs(currentYaw() - secondYawAfterZeroRate) < 0.5);
             QVERIFY(std::abs(activeGimbal->absolutePitch()->rawValue().toDouble() -
@@ -914,8 +910,7 @@ void FlightStorageGimbalPageUITest::_testGimbalOwnershipDragAndReleaseFlow()
             vehicle->sendMavCommand(
                 MAV_COMP_ID_AUTOPILOT1, MAV_CMD_DO_GIMBAL_MANAGER_PITCHYAW, false,
                 35.0f, 70.0f, NAN, NAN, attitudeFlags, 0, 200);
-            QTRY_VERIFY_WITH_TIMEOUT(page->property("_attitudeStatusAgeMs").toInt() > 800, 2500);
-            QTRY_VERIFY_WITH_TIMEOUT(page->property("_attitudeStatusAgeMs").toInt() < 800, 3000);
+            QVERIFY(waitForAttitudeUpdate());
             QCOMPARE(pitchValue->property("text").toString(), secondPitchBeforeUnknownDevice);
             QVERIFY(std::abs(activeGimbal->absolutePitch()->rawValue().toDouble() -
                              firstPitchBeforeUnknownDevice) < 0.5);
@@ -1008,12 +1003,10 @@ void FlightStorageGimbalPageUITest::_testGimbalOwnershipDragAndReleaseFlow()
             QTRY_VERIFY_WITH_TIMEOUT(std::abs(currentPitch() - manager2PitchBeforeRate) > 1.0, 4000);
             QTRY_VERIFY_WITH_TIMEOUT(std::abs(currentYaw() - manager2YawBeforeRate) > 1.0, 4000);
             vehicle->gimbalController()->sendGimbalRate(0.0f, 0.0f);
-            QTRY_VERIFY_WITH_TIMEOUT(page->property("_attitudeStatusAgeMs").toInt() > 800, 2500);
-            QTRY_VERIFY_WITH_TIMEOUT(page->property("_attitudeStatusAgeMs").toInt() < 800, 3000);
+            QVERIFY(waitForAttitudeUpdate());
             const double manager2PitchAfterZeroRate = currentPitch();
             const double manager2YawAfterZeroRate = currentYaw();
-            QTRY_VERIFY_WITH_TIMEOUT(page->property("_attitudeStatusAgeMs").toInt() > 800, 2500);
-            QTRY_VERIFY_WITH_TIMEOUT(page->property("_attitudeStatusAgeMs").toInt() < 800, 3000);
+            QVERIFY(waitForAttitudeUpdate());
             QVERIFY(std::abs(currentPitch() - manager2PitchAfterZeroRate) < 0.5);
             QVERIFY(std::abs(currentYaw() - manager2YawAfterZeroRate) < 0.5);
             QVERIFY(std::abs(activeGimbal->absolutePitch()->rawValue().toDouble() -
