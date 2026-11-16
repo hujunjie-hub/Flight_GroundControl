@@ -745,15 +745,9 @@ void GimbalController::sendGimbalRate(float pitch_rate_deg_s, float yaw_rate_deg
         return;
     }
 
-    const float pitchRate = _activeGimbal->supportsPitchAxis() ? pitch_rate_deg_s : 0.0f;
-    const float yawRate = _activeGimbal->supportsYawAxis() ? yaw_rate_deg_s : 0.0f;
-    _sendGimbalAttitudeRates(pitchRate, yawRate);
-
-    if (pitchRate == 0.f && yawRate == 0.f) {
-        _rateSenderTimer.stop();
-    } else {
-        _rateSenderTimer.start();
-    }
+    _activeGimbal->setPitchRate(_activeGimbal->supportsPitchAxis() ? pitch_rate_deg_s : 0.0f);
+    _activeGimbal->setYawRate(_activeGimbal->supportsYawAxis() ? yaw_rate_deg_s : 0.0f);
+    sendRate();
 }
 
 void GimbalController::_sendGimbalAttitudeRates(float pitch_rate_deg_s,

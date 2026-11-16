@@ -589,6 +589,8 @@ void FlightStorageGimbalPageUITest::_testGimbalOwnershipDragAndReleaseFlow()
             const double pitchBeforeRate = currentPitch();
             const double yawBeforeRate = currentYaw();
             vehicle->gimbalController()->sendGimbalRate(8.0f, 12.0f);
+            QCOMPARE(activeGimbal->pitchRate(), 8.0f);
+            QCOMPARE(activeGimbal->yawRate(), 12.0f);
             QTRY_VERIFY_WITH_TIMEOUT(std::abs(currentPitch() - pitchBeforeRate) > 1.0, 4000);
             QTRY_VERIFY_WITH_TIMEOUT(std::abs(currentYaw() - yawBeforeRate) > 1.0, 4000);
 
@@ -596,6 +598,8 @@ void FlightStorageGimbalPageUITest::_testGimbalOwnershipDragAndReleaseFlow()
             // previously running rate command rather than leaving the gimbal moving.
             vehicle->gimbalController()->sendGimbalRate(
                 std::numeric_limits<float>::infinity(), 12.0f);
+            QCOMPARE(activeGimbal->pitchRate(), 0.0f);
+            QCOMPARE(activeGimbal->yawRate(), 0.0f);
             QTRY_VERIFY_WITH_TIMEOUT(page->property("_attitudeStatusAgeMs").toInt() > 1000, 2500);
             QTRY_VERIFY_WITH_TIMEOUT(page->property("_attitudeStatusAgeMs").toInt() < 1000, 6000);
             const double pitchAfterInvalidRate = currentPitch();
