@@ -7,7 +7,10 @@
 #include <QtCore/QRegularExpression>
 #include <QtQuick/QQuickItem>
 #include <QtQuick/QQuickWindow>
+#include <QtTest/QSignalSpy>
 #include <QtTest/QTest>
+#include <algorithm>
+#include <array>
 #include <cmath>
 #include <limits>
 
@@ -354,12 +357,16 @@ void FlightStorageGimbalPageUITest::_testGimbalOwnershipDragAndReleaseFlow()
             QVERIFY(!yawSlider->property("enabled").toBool());
             QVERIFY(!center->property("enabled").toBool());
 
-            // The manager status fallback can publish every five seconds.
-            constexpr int managerStatusCycleTimeoutMs = 6000;
+            Gimbal *activeGimbal = vehicle->gimbalController()->activeGimbal();
+            QVERIFY(activeGimbal);
+            QCOMPARE(activeGimbal->deviceId()->rawValue().toUInt(), static_cast<uint32_t>(MAV_COMP_ID_GIMBAL));
+            // Allow one five-second fallback status cycle plus delivery and UI scheduling.
+            constexpr int managerStatusFrameTimeoutMs = 7500;
             // Sending a target before explicit acquisition must not claim the primary slot.
+            QSignalSpy unownedManagerStatus(activeGimbal, &Gimbal::managerStatusFreshnessChanged);
             vehicle->gimbalController()->sendPitchBodyYaw(15.0f, 20.0f, false);
-            QTRY_VERIFY_WITH_TIMEOUT(page->property("_managerStatusAgeMs").toInt() > 1000, managerStatusCycleTimeoutMs);
-            QTRY_VERIFY_WITH_TIMEOUT(page->property("_managerStatusAgeMs").toInt() < 1000, managerStatusCycleTimeoutMs);
+            QTRY_VERIFY_WITH_TIMEOUT(!unownedManagerStatus.isEmpty() && activeGimbal->managerStatusFresh(),
+                                     managerStatusFrameTimeoutMs);
             QCOMPARE(ownership->property("text").toString(), QStringLiteral("未取得控制权"));
 
             QVERIFY(clickButton(QStringLiteral("flightGimbal_acquireControl")));
@@ -372,11 +379,6 @@ void FlightStorageGimbalPageUITest::_testGimbalOwnershipDragAndReleaseFlow()
             QVERIFY(center->property("enabled").toBool());
             QVERIFY(page->property("_ownershipStatusValid").toBool());
             QVERIFY(!deviceSelector->property("enabled").toBool());
-
-            Gimbal *activeGimbal = vehicle->gimbalController()->activeGimbal();
-            QVERIFY(activeGimbal);
-            QCOMPARE(activeGimbal->deviceId()->rawValue().toUInt(),
-                     static_cast<uint32_t>(MAV_COMP_ID_GIMBAL));
 
             // Device 155 is emitted by MockLink as a second independent
             // device behind the same Gimbal Manager component.
@@ -467,42 +469,48 @@ void FlightStorageGimbalPageUITest::_testGimbalOwnershipDragAndReleaseFlow()
             vehicle->gimbalController()->setGimbalRetract(false);
             QTRY_VERIFY_WITH_TIMEOUT(!activeGimbal->retracted(), 3000);
 
+            const auto configureAndWaitForManager = [&](const std::array<float, 4> &parameters, MAV_RESULT expectedAck) {
+                QSignalSpy commandResult(vehicle, &Vehicle::mavCommandResult);
+                vehicle->sendMavCommand(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_DO_GIMBAL_MANAGER_CONFIGURE, false,
+                                        parameters[0], parameters[1], parameters[2], parameters[3], NAN, NAN,
+                                        MAV_COMP_ID_GIMBAL);
+                const auto receivedExpectedAck = [&] {
+                    return std::ranges::any_of(commandResult, [expectedAck](const QList<QVariant> &result) {
+                        return result[1].toInt() == MAV_COMP_ID_AUTOPILOT1 &&
+                               result[2].toInt() == MAV_CMD_DO_GIMBAL_MANAGER_CONFIGURE &&
+                               result[3].toInt() == expectedAck;
+                    });
+                };
+                if (!QTest::qWaitFor(receivedExpectedAck, 3000)) {
+                    return false;
+                }
+
+                QSignalSpy managerStatus(activeGimbal, &Gimbal::managerStatusFreshnessChanged);
+                return QTest::qWaitFor([&] { return !managerStatus.isEmpty() && activeGimbal->managerStatusFresh(); },
+                                       managerStatusFrameTimeoutMs);
+            };
+
             // A half-cleared primary or secondary owner pair must not mutate the current owner.
-            vehicle->sendMavCommand(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_DO_GIMBAL_MANAGER_CONFIGURE,
-                                    false, 0.0f, -1.0f, -1.0f, -1.0f,
-                                    NAN, NAN, MAV_COMP_ID_GIMBAL);
-            QTRY_VERIFY_WITH_TIMEOUT(page->property("_managerStatusAgeMs").toInt() > 1000, managerStatusCycleTimeoutMs);
-            QTRY_VERIFY_WITH_TIMEOUT(page->property("_managerStatusAgeMs").toInt() < 1000, managerStatusCycleTimeoutMs);
+            QVERIFY(configureAndWaitForManager({0.0f, -1.0f, -1.0f, -1.0f},
+                                                  MAV_RESULT_DENIED));
             QCOMPARE(ownership->property("text").toString(), QStringLiteral("本机控制中"));
 
             // Occupy the secondary slot with this GCS, then verify that a partial clear is rejected.
-            vehicle->sendMavCommand(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_DO_GIMBAL_MANAGER_CONFIGURE,
-                                    false, -1.0f, -1.0f, -2.0f, -2.0f,
-                                    NAN, NAN, MAV_COMP_ID_GIMBAL);
-            QTRY_VERIFY_WITH_TIMEOUT(page->property("_managerStatusAgeMs").toInt() > 1000, managerStatusCycleTimeoutMs);
-            QTRY_VERIFY_WITH_TIMEOUT(page->property("_managerStatusAgeMs").toInt() < 1000, managerStatusCycleTimeoutMs);
+            QVERIFY(configureAndWaitForManager({-1.0f, -1.0f, -2.0f, -2.0f},
+                                                  MAV_RESULT_ACCEPTED));
             QCOMPARE(ownership->property("text").toString(), QStringLiteral("本机控制中"));
 
-            vehicle->sendMavCommand(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_DO_GIMBAL_MANAGER_CONFIGURE,
-                                    false, -1.0f, -1.0f, 0.0f, -1.0f,
-                                    NAN, NAN, MAV_COMP_ID_GIMBAL);
-            QTRY_VERIFY_WITH_TIMEOUT(page->property("_managerStatusAgeMs").toInt() > 1000, managerStatusCycleTimeoutMs);
-            QTRY_VERIFY_WITH_TIMEOUT(page->property("_managerStatusAgeMs").toInt() < 1000, managerStatusCycleTimeoutMs);
+            QVERIFY(configureAndWaitForManager({-1.0f, -1.0f, 0.0f, -1.0f},
+                                                  MAV_RESULT_DENIED));
             QCOMPARE(ownership->property("text").toString(), QStringLiteral("本机控制中"));
 
-            vehicle->sendMavCommand(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_DO_GIMBAL_MANAGER_CONFIGURE,
-                                    false, -1.0f, -1.0f, -3.0f, -3.0f,
-                                    NAN, NAN, MAV_COMP_ID_GIMBAL);
-            QTRY_VERIFY_WITH_TIMEOUT(page->property("_managerStatusAgeMs").toInt() > 1000, managerStatusCycleTimeoutMs);
-            QTRY_VERIFY_WITH_TIMEOUT(page->property("_managerStatusAgeMs").toInt() < 1000, managerStatusCycleTimeoutMs);
+            QVERIFY(configureAndWaitForManager({-1.0f, -1.0f, -3.0f, -3.0f},
+                                                  MAV_RESULT_ACCEPTED));
             QCOMPARE(ownership->property("text").toString(), QStringLiteral("本机控制中"));
 
             // Partial -3 pairs are malformed and cannot release the current owner.
-            vehicle->sendMavCommand(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_DO_GIMBAL_MANAGER_CONFIGURE,
-                                    false, -3.0f, -1.0f, -1.0f, -1.0f,
-                                    NAN, NAN, MAV_COMP_ID_GIMBAL);
-            QTRY_VERIFY_WITH_TIMEOUT(page->property("_managerStatusAgeMs").toInt() > 1000, managerStatusCycleTimeoutMs);
-            QTRY_VERIFY_WITH_TIMEOUT(page->property("_managerStatusAgeMs").toInt() < 1000, managerStatusCycleTimeoutMs);
+            QVERIFY(configureAndWaitForManager({-3.0f, -1.0f, -1.0f, -1.0f},
+                                                  MAV_RESULT_DENIED));
             QCOMPARE(ownership->property("text").toString(), QStringLiteral("本机控制中"));
 
             // 0 clears the slot; -2 assigns the sender itself as controller.
@@ -523,11 +531,8 @@ void FlightStorageGimbalPageUITest::_testGimbalOwnershipDragAndReleaseFlow()
                                     NAN, NAN, MAV_COMP_ID_GIMBAL);
             QTRY_COMPARE_WITH_TIMEOUT(ownership->property("text").toString(),
                                       QStringLiteral("其他控制端占用"), 6000);
-            vehicle->sendMavCommand(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_DO_GIMBAL_MANAGER_CONFIGURE,
-                                    false, -3.0f, -3.0f, -1.0f, -1.0f,
-                                    NAN, NAN, MAV_COMP_ID_GIMBAL);
-            QTRY_VERIFY_WITH_TIMEOUT(page->property("_managerStatusAgeMs").toInt() > 1000, managerStatusCycleTimeoutMs);
-            QTRY_VERIFY_WITH_TIMEOUT(page->property("_managerStatusAgeMs").toInt() < 1000, managerStatusCycleTimeoutMs);
+            QVERIFY(configureAndWaitForManager({-3.0f, -3.0f, -1.0f, -1.0f},
+                                                  MAV_RESULT_DENIED));
             QCOMPARE(ownership->property("text").toString(), QStringLiteral("其他控制端占用"));
             vehicle->sendMavCommand(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_DO_GIMBAL_MANAGER_CONFIGURE,
                                     false, -2.0f, -2.0f, -1.0f, -1.0f,
@@ -596,8 +601,11 @@ void FlightStorageGimbalPageUITest::_testGimbalOwnershipDragAndReleaseFlow()
 
             // A non-finite rate target must be rejected and actively stop the
             // previously running rate command rather than leaving the gimbal moving.
+            expectLogMessage("Gimbal.GimbalController", QtWarningMsg,
+                             QRegularExpression(QStringLiteral("sendGimbalRate: refusing non-finite angular rate")));
             vehicle->gimbalController()->sendGimbalRate(
                 std::numeric_limits<float>::infinity(), 12.0f);
+            verifyExpectedLogMessage();
             QCOMPARE(activeGimbal->pitchRate(), 0.0f);
             QCOMPARE(activeGimbal->yawRate(), 0.0f);
             QTRY_VERIFY_WITH_TIMEOUT(page->property("_attitudeStatusAgeMs").toInt() > 1000, 2500);

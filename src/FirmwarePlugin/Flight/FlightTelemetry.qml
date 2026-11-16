@@ -250,7 +250,7 @@ SetupPage {
     readonly property real _dashboardPanelBodySpacing: ScreenTools.defaultFontPixelHeight * (_compactDashboardVertical ? 0.32 : 0.4)
     readonly property real _dashboardGridSpacing: ScreenTools.defaultFontPixelHeight * (_compactDashboardVertical ? 0.50 : 0.67)
     function _spannedPanelWidth(columns, span) {
-        return Math.max(0, (availableWidth + _dashboardGridSpacing) * span / columns - _dashboardGridSpacing)
+        return Math.max(0, Math.floor((availableWidth + _dashboardGridSpacing) * span / columns - _dashboardGridSpacing))
     }
     readonly property real _dashboardMetricTileInset: ScreenTools.defaultFontPixelHeight * 0.34
     readonly property real _dashboardMetricTileGap: ScreenTools.defaultFontPixelHeight * 0.34
@@ -5516,6 +5516,8 @@ SetupPage {
         Layout.fillHeight: hero.fillRowHeight
         Layout.alignment: hero.fillRowHeight ? Qt.AlignLeft : Qt.AlignTop
         Layout.preferredWidth: root._spannedPanelWidth((parent as GridLayout).columns, Layout.columnSpan)
+        Layout.minimumWidth: Layout.preferredWidth
+        Layout.maximumWidth: Layout.preferredWidth
         implicitWidth: 300
         implicitHeight: heroColumn.implicitHeight + panelPadding * 2
         radius: root._dashboardPanelRadius
@@ -6407,6 +6409,8 @@ SetupPage {
 
     component DetailCard: StatusCard {
         Layout.preferredWidth: root._spannedPanelWidth((parent as GridLayout).columns, Layout.columnSpan)
+        Layout.minimumWidth: Layout.preferredWidth
+        Layout.maximumWidth: Layout.preferredWidth
     }
 
     component StatusCard: Rectangle {

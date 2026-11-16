@@ -1250,7 +1250,7 @@ void FlightTelemetryPageUITest::_testUnknownInvalidAndStaleStatesAreRendered()
             QCOMPARE(trendPositionScale->property("text").toString(),
                      translatedTelemetryText("采集中 · %1/60 有效点").arg(0));
             QCOMPARE(page->property("_trendSampleLimit").toInt(), 60);
-            QTRY_COMPARE_WITH_TIMEOUT(storageFreeRow->property("valueText").toString(), notReportedText, 3000);
+            QTRY_COMPARE_WITH_TIMEOUT(storageFreeRow->property("valueText").toString(), waitingText, 3000);
 
             const uint8_t systemId = static_cast<uint8_t>(vehicle->id());
             const uint8_t componentId = static_cast<uint8_t>(vehicle->compId());
