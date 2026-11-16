@@ -1598,6 +1598,22 @@ void FlightTelemetryPageUITest::_testUnknownInvalidAndStaleStatesAreRendered()
             QVERIFY(gcsLinkMetricsGrid);
             QVERIFY(gcsRssiMetricCell);
             QVERIFY(gcsLossMetricCell);
+            const auto qualityBarMatches = [gcsQualityTrack, gcsQualityFill] {
+                return gcsQualityTrack->isVisible() && gcsQualityFill->isVisible() &&
+                       gcsQualityTrack->width() > 0 &&
+                       qAbs(gcsQualityFill->width() / gcsQualityTrack->width() - 0.70) < 0.01;
+            };
+            const auto qualityBarGeometry = [gcsQualityMetricCell, gcsQualityTrack, gcsQualityFill] {
+                return QStringLiteral("metric width %1, track %2×%3 (visible %4, quality %5), fill %6×%7 (visible %8)")
+                    .arg(gcsQualityMetricCell->width())
+                    .arg(gcsQualityTrack->width())
+                    .arg(gcsQualityTrack->height())
+                    .arg(gcsQualityTrack->isVisible())
+                    .arg(gcsQualityTrack->property("qualityPermille").toString())
+                    .arg(gcsQualityFill->width())
+                    .arg(gcsQualityFill->height())
+                    .arg(gcsQualityFill->isVisible());
+            };
             QQuickItem* leftStickMarker = findItem(_rootItem, QStringLiteral("flightTelemetry_rcLeftStick_marker"));
             QQuickItem* rightStickMarker = findItem(_rootItem, QStringLiteral("flightTelemetry_rcRightStick_marker"));
             QVERIFY(leftStickMarker);
@@ -1607,10 +1623,8 @@ void FlightTelemetryPageUITest::_testUnknownInvalidAndStaleStatesAreRendered()
             QTRY_COMPARE_WITH_TIMEOUT(gcsRssiValue->property("text").toString(), QStringLiteral("-68 dBm"), 3000);
             QTRY_COMPARE_WITH_TIMEOUT(gcsQualityValue->property("text").toString(), QStringLiteral("70.0 %"), 3000);
             QTRY_COMPARE_WITH_TIMEOUT(trendVelocity->property("valueText").toString(), QStringLiteral("70.0 %"), 3000);
-            QTRY_VERIFY_WITH_TIMEOUT(gcsQualityTrack->isVisible() && gcsQualityFill->isVisible(), 3000);
-            QTRY_VERIFY_WITH_TIMEOUT(gcsQualityTrack->width() > 0 &&
-                                         qAbs(gcsQualityFill->width() / gcsQualityTrack->width() - 0.70) < 0.01,
-                                     3000);
+            QTRY_VERIFY2_WITH_TIMEOUT(qualityBarMatches(),
+                                      qPrintable(QStringLiteral("Initial quality: ") + qualityBarGeometry()), 3000);
             QTRY_VERIFY_WITH_TIMEOUT(!invalidOtherQualityTrack->isVisible(), 3000);
             QTRY_COMPARE_WITH_TIMEOUT(gcsLossValue->property("text").toString(), QStringLiteral("3.00 %"), 3000);
             QTRY_COMPARE_WITH_TIMEOUT(linkDetailCoverage->property("valueText").toString(),
@@ -1690,10 +1704,8 @@ void FlightTelemetryPageUITest::_testUnknownInvalidAndStaleStatesAreRendered()
                                               Q_ARG(QVariant, QVariant(false))));
             QVERIFY(restoredQualityTrendSample.isValid());
             QVERIFY(qAbs(restoredQualityTrendSample.toDouble() - 70.0) < 0.0001);
-            QTRY_VERIFY_WITH_TIMEOUT(gcsQualityTrack->isVisible() && gcsQualityFill->isVisible(), 3000);
-            QTRY_VERIFY_WITH_TIMEOUT(gcsQualityTrack->width() > 0 &&
-                                         qAbs(gcsQualityFill->width() / gcsQualityTrack->width() - 0.70) < 0.01,
-                                     3000);
+            QTRY_VERIFY2_WITH_TIMEOUT(qualityBarMatches(),
+                                      qPrintable(QStringLiteral("Restored quality: ") + qualityBarGeometry()), 3000);
             QTRY_COMPARE_WITH_TIMEOUT(linkDetailMetrics->property("text").toString(),
                                       translatedTelemetryText("指标有效性：%1 / 3").arg(3), 3000);
             QTRY_COMPARE_WITH_TIMEOUT(summaryOperation->property("valueText").toString(),

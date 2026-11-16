@@ -4715,6 +4715,7 @@ SetupPage {
                                     QGCLabel {
                                         objectName: "flightTelemetry_sensorInstanceTitle_" + modelData.sensorInstanceId
                                         Layout.columnSpan: root.availableWidth >= 760 ? 3 : 1
+                                        Layout.alignment: Qt.AlignTop
                                         Layout.fillWidth: true
                                         Layout.minimumWidth: 0
                                         text: qsTr("传感器实例 %1").arg(modelData.sensorInstanceId)
@@ -4726,6 +4727,7 @@ SetupPage {
                                     QGCLabel {
                                         objectName: "flightTelemetry_sensorInstanceState_" + modelData.sensorInstanceId
                                         Layout.columnSpan: root.availableWidth >= 760 ? 5 : 1
+                                        Layout.alignment: Qt.AlignTop
                                         Layout.fillWidth: true
                                         Layout.minimumWidth: 0
                                         text: root._sensorInstanceHealthText(modelData)
@@ -4737,6 +4739,7 @@ SetupPage {
                                     QGCLabel {
                                         objectName: "flightTelemetry_sensorInstanceAction_" + modelData.sensorInstanceId
                                         Layout.columnSpan: root.availableWidth >= 760 ? 4 : 2
+                                        Layout.alignment: Qt.AlignTop
                                         Layout.fillWidth: true
                                         Layout.minimumWidth: 0
                                         horizontalAlignment: root.availableWidth >= 760 ? Text.AlignRight : Text.AlignLeft
@@ -4982,6 +4985,7 @@ SetupPage {
                                 QGCLabel {
                                     objectName: "flightTelemetry_prearmCheckId_" + modelData.checkId
                                     Layout.columnSpan: root.availableWidth >= 760 ? 3 : 1
+                                    Layout.alignment: Qt.AlignTop
                                     Layout.fillWidth: true
                                     Layout.minimumWidth: 0
                                     wrapMode: Text.WordWrap
@@ -4993,6 +4997,7 @@ SetupPage {
                                 QGCLabel {
                                     objectName: "flightTelemetry_prearmCheckState_" + modelData.checkId
                                     Layout.columnSpan: root.availableWidth >= 760 ? 3 : 1
+                                    Layout.alignment: Qt.AlignTop
                                     Layout.fillWidth: true
                                     Layout.minimumWidth: 0
                                     wrapMode: Text.WordWrap
@@ -5004,6 +5009,7 @@ SetupPage {
                                 QGCLabel {
                                     objectName: "flightTelemetry_prearmCheckDetails_" + modelData.checkId
                                     Layout.columnSpan: root.availableWidth >= 760 ? 6 : 1
+                                    Layout.alignment: Qt.AlignTop
                                     Layout.fillWidth: true
                                     Layout.minimumWidth: 0
                                     wrapMode: Text.WordWrap
