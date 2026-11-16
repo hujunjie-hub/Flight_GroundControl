@@ -5,6 +5,7 @@
 #include <QtCore/QPointF>
 #include <QtCore/QPointer>
 #include <QtCore/QRegularExpression>
+#include <QtCore/QScopeGuard>
 #include <QtQuick/QQuickItem>
 #include <QtQuick/QQuickWindow>
 #include <QtTest/QSignalSpy>
@@ -310,6 +311,11 @@ void FlightStorageGimbalPageUITest::_testGimbalOwnershipDragAndReleaseFlow()
         [this](QPointer<MockLink> mockLink, Vehicle *vehicle) {
             QVERIFY(mockLink);
             QVERIFY(vehicle);
+
+            const QSize originalWindowSize = _window->size();
+            const auto restoreWindowSize = qScopeGuard([this, originalWindowSize] { _window->resize(originalWindowSize); });
+            _window->resize(1600, 1100);
+            QTRY_VERIFY_WITH_TIMEOUT(_window->height() >= 1000, 3000);
 
             const QString componentButton =
                 flightSetupComponentButtonName(vehicle, QStringLiteral("FlightGimbal.qml"));
@@ -657,6 +663,9 @@ void FlightStorageGimbalPageUITest::_testGimbalOwnershipDragAndReleaseFlow()
             const QPoint start = pitchSlider->mapToScene(
                 QPointF(pitchSlider->width() * 0.5, pitchSlider->height() * 0.5)).toPoint();
             const QPoint moved = start + QPoint(18, 0);
+            const QRect viewport(QPoint(), _window->size());
+            QVERIFY(viewport.contains(start));
+            QVERIFY(viewport.contains(moved));
             QTest::mousePress(_window, Qt::LeftButton, Qt::NoModifier, start);
             QTest::mouseMove(_window, moved, 50);
             QTRY_VERIFY_WITH_TIMEOUT(page->property("controlTimerRunning").toBool(), 1000);

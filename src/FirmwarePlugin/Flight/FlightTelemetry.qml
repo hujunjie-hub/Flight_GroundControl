@@ -4137,9 +4137,10 @@ SetupPage {
                         color: "#8298A2"
                     }
                     Repeater {
-                        model: root._linkStatuses
+                        model: root._linkStatuses.length
                         delegate: ColumnLayout {
-                            required property var modelData
+                            required property int index
+                            readonly property var modelData: root._linkStatuses[index] ?? ({})
                             objectName: "flightTelemetry_linkInstance_" + modelData.linkInstanceId
                             Layout.fillWidth: true
                             spacing: root._rcLinkInstanceSpacing
@@ -4833,9 +4834,10 @@ SetupPage {
                         color: "#8298A2"
                     }
                     Repeater {
-                        model: root._linkStatuses
+                        model: root._linkStatuses.length
                         delegate: ColumnLayout {
-                            required property var modelData
+                            required property int index
+                            readonly property var modelData: root._linkStatuses[index] ?? ({})
                             objectName: "flightTelemetry_linkDetailInstance_" + modelData.linkInstanceId
                             Layout.fillWidth: true
                             spacing: 3

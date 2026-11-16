@@ -1556,10 +1556,11 @@ void FlightTelemetryPageUITest::_testUnknownInvalidAndStaleStatesAreRendered()
                 _rootItem, QStringLiteral("flightTelemetry_linkMetric_rssi_2"), 3000);
             QQuickItem* gcsQualityMetricCell = findVisibleItem(
                 _rootItem, QStringLiteral("flightTelemetry_linkMetric_quality_2"), 3000);
+            QVERIFY(gcsQualityMetricCell);
             QQuickItem* gcsQualityTrack = findItem(
-                _rootItem, QStringLiteral("flightTelemetry_linkQualityTrack_2"));
+                gcsQualityMetricCell, QStringLiteral("flightTelemetry_linkQualityTrack_2"));
             QQuickItem* gcsQualityFill = findItem(
-                _rootItem, QStringLiteral("flightTelemetry_linkQualityFill_2"));
+                gcsQualityTrack, QStringLiteral("flightTelemetry_linkQualityFill_2"));
             QQuickItem* invalidOtherQualityTrack = findItem(
                 _rootItem, QStringLiteral("flightTelemetry_linkQualityTrack_4"));
             QQuickItem* gcsLossMetricCell = findVisibleItem(
@@ -1595,7 +1596,6 @@ void FlightTelemetryPageUITest::_testUnknownInvalidAndStaleStatesAreRendered()
             QVERIFY(gcsFcuAge);
             QVERIFY(gcsLinkMetricsGrid);
             QVERIFY(gcsRssiMetricCell);
-            QVERIFY(gcsQualityMetricCell);
             QVERIFY(gcsLossMetricCell);
             QQuickItem* leftStickMarker = findItem(_rootItem, QStringLiteral("flightTelemetry_rcLeftStick_marker"));
             QQuickItem* rightStickMarker = findItem(_rootItem, QStringLiteral("flightTelemetry_rcRightStick_marker"));
@@ -4116,8 +4116,8 @@ void FlightTelemetryPageUITest::_testFourReferencePagesAndResponsiveLayouts()
                 _rootItem, QStringLiteral("flightTelemetry_healthPrimaryGrid"), 3000);
             QQuickItem* sensorPrimary = findVisibleItem(
                 _rootItem, QStringLiteral("flightTelemetry_healthPrimary_sensorHealth"), 3000);
-            QQuickItem* prearmPrimary = findVisibleItem(
-                _rootItem, QStringLiteral("flightTelemetry_healthPrimary_prearm"), 3000);
+            QQuickItem* prearmHealth = findVisibleItem(
+                _rootItem, QStringLiteral("flightTelemetry_healthPage_prearm"), 3000);
             QQuickItem* sensorCard = findVisibleItem(
                 _rootItem, QStringLiteral("flightTelemetry_card_sensors"), 3000);
             QQuickItem* sensorHeaderGrid = findVisibleItem(
@@ -4245,7 +4245,7 @@ void FlightTelemetryPageUITest::_testFourReferencePagesAndResponsiveLayouts()
             QVERIFY(healthSafety);
             QVERIFY(healthHeadline);
             QVERIFY(sensorPrimary);
-            QVERIFY(prearmPrimary);
+            QVERIFY(prearmHealth);
             QVERIFY(sensorCard);
             QVERIFY(sensorHeaderGrid);
             QVERIFY(sensorTitle);
@@ -4331,7 +4331,7 @@ void FlightTelemetryPageUITest::_testFourReferencePagesAndResponsiveLayouts()
             QTRY_COMPARE_WITH_TIMEOUT(healthHeadline->property("color").value<QColor>(),
                                       QColor("#E2ECEF"), 3000);
             QTRY_COMPARE_WITH_TIMEOUT(sensorPrimary->property("statusText").toString(), receivedText, 3000);
-            QTRY_COMPARE_WITH_TIMEOUT(prearmPrimary->property("statusText").toString(), receivedText, 3000);
+            QTRY_COMPARE_WITH_TIMEOUT(prearmHealth->property("statusText").toString(), receivedText, 3000);
             QTRY_COMPARE_WITH_TIMEOUT(maintenancePrearm->property("color").value<QColor>(),
                                       QColor(QStringLiteral("#8A9A94")), 3000);
             QTRY_VERIFY_WITH_TIMEOUT(maintenancePrearm->property("text").toString().contains(
@@ -4399,7 +4399,7 @@ void FlightTelemetryPageUITest::_testFourReferencePagesAndResponsiveLayouts()
                 page->property("_prearmChecks").toList().first().toMap()
                     .value(QStringLiteral("receiveAgeMs")).toInt() > 1050, 2500);
             sendPrearmStatus(1900, 1, 2, 1, 0);
-            QTRY_COMPARE_WITH_TIMEOUT(prearmPrimary->property("statusText").toString(), receivedText, 3000);
+            QTRY_COMPARE_WITH_TIMEOUT(prearmHealth->property("statusText").toString(), receivedText, 3000);
             QTRY_COMPARE_WITH_TIMEOUT(page->property("_prearmChecks").toList().size(), 2, 3000);
             QQuickItem* stalePrearmState = findVisibleItem(
                 _rootItem, QStringLiteral("flightTelemetry_prearmCheckState_1"), 3000);
