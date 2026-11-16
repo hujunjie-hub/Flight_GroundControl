@@ -313,7 +313,9 @@ void FlightStorageGimbalPageUITest::_testGimbalOwnershipDragAndReleaseFlow()
             QVERIFY(vehicle);
 
             const QSize originalWindowSize = _window->size();
-            const auto restoreWindowSize = qScopeGuard([this, originalWindowSize] { _window->resize(originalWindowSize); });
+            const auto restoreWindowSize = qScopeGuard([this, originalWindowSize] {
+                _window->resize(originalWindowSize);
+            });
             _window->resize(1600, 1100);
             QTRY_VERIFY_WITH_TIMEOUT(_window->height() >= 1000, 3000);
 
@@ -803,7 +805,9 @@ void FlightStorageGimbalPageUITest::_testGimbalOwnershipDragAndReleaseFlow()
             QVERIFY(sendBroadcastMessageInterval(MAVLINK_MSG_ID_GIMBAL_DEVICE_ATTITUDE_STATUS, NAN));
             QTRY_VERIFY_WITH_TIMEOUT(broadcastAckCount >= expectedNonFiniteIntervalAckCount, 1000);
             QCOMPARE(broadcastAckResult, static_cast<uint8_t>(MAV_RESULT_UNSUPPORTED));
-            QTest::qWait(1500);
+            QSignalSpy haltedAttitude(activeGimbal, &Gimbal::attitudeStatusFreshChanged);
+            QVERIFY(haltedAttitude.isValid());
+            QVERIFY(!haltedAttitude.wait(1500));
             QVERIFY(!activeGimbal->attitudeStatusFresh());
             QVERIFY(!secondGimbal->attitudeStatusFresh());
             QVERIFY(!legacyGimbal->attitudeStatusFresh());
@@ -952,8 +956,8 @@ void FlightStorageGimbalPageUITest::_testGimbalOwnershipDragAndReleaseFlow()
                 activeGimbal->absolutePitch()->rawValue().toDouble();
             const double secondPitchBeforeLegacyControl =
                 secondGimbal->absolutePitch()->rawValue().toDouble();
-            const double secondManagerPitchBeforeLegacyControl =
-                secondManagerGimbal->absolutePitch()->rawValue().toDouble();
+            QSignalSpy secondManagerAttitude(secondManagerGimbal, &Gimbal::attitudeStatusFreshChanged);
+            QVERIFY(secondManagerAttitude.isValid());
             vehicle->gimbalController()->sendPitchBodyYaw(-12.0f, 24.0f, false);
             QTRY_VERIFY_WITH_TIMEOUT(
                 std::abs(std::abs(legacyGimbal->absolutePitch()->rawValue().toDouble()) - 12.0) < 3.0,
@@ -962,10 +966,12 @@ void FlightStorageGimbalPageUITest::_testGimbalOwnershipDragAndReleaseFlow()
                              firstPitchBeforeLegacyControl) < 0.5);
             QVERIFY(std::abs(secondGimbal->absolutePitch()->rawValue().toDouble() -
                              secondPitchBeforeLegacyControl) < 0.5);
-            QVERIFY(std::abs(secondManagerGimbal->absolutePitch()->rawValue().toDouble() -
-                             secondManagerPitchBeforeLegacyControl) < 0.5);
+            QTRY_VERIFY_WITH_TIMEOUT(!secondManagerAttitude.isEmpty(), 3000);
+            // The uncommanded manager-2 device follows the mock's ±10 degree pitch sweep.
+            QVERIFY(std::abs(secondManagerGimbal->absolutePitch()->rawValue().toDouble()) <= 10.5);
             QVERIFY(!activeGimbal->gimbalHaveControl());
             QVERIFY(!secondGimbal->gimbalHaveControl());
+            QVERIFY(!secondManagerGimbal->gimbalHaveControl());
             QVERIFY(clickButton(QStringLiteral("flightGimbal_releaseControl")));
             QTRY_COMPARE_WITH_TIMEOUT(ownership->property("text").toString(),
                                       QStringLiteral("未取得控制权"), 6000);

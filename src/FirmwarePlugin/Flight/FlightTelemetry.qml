@@ -4680,9 +4680,10 @@ SetupPage {
                         text: qsTr("暂无传感器状态")
                     }
                     Repeater {
-                        model: root._sensorStatuses
+                        model: root._sensorStatuses.length
                         delegate: Rectangle {
-                            required property var modelData
+                            required property int index
+                            readonly property var modelData: root._sensorStatuses[index] ?? ({})
                             objectName: "flightTelemetry_sensorInstanceCard_" + modelData.sensorInstanceId
                             Layout.fillWidth: true
                             implicitHeight: sensorInstanceContent.implicitHeight + root._dashboardMetricTileInset * 2
@@ -4950,9 +4951,10 @@ SetupPage {
                         font.weight: ScreenTools.strongFontWeight
                     }
                     Repeater {
-                        model: root._prearmChecks
+                        model: root._prearmChecks.length
                         delegate: Rectangle {
-                            required property var modelData
+                            required property int index
+                            readonly property var modelData: root._prearmChecks[index] ?? ({})
                             objectName: "flightTelemetry_prearmCheckCard_" + modelData.checkId
                             Layout.fillWidth: true
                             implicitHeight: prearmCheckGrid.implicitHeight + root._dashboardMetricTileInset * 2
@@ -5053,9 +5055,10 @@ SetupPage {
                         text: qsTr("暂无任务资源状态")
                     }
                     Repeater {
-                        model: root._resourceStatuses
+                        model: root._resourceStatuses.length
                         delegate: Rectangle {
-                            required property var modelData
+                            required property int index
+                            readonly property var modelData: root._resourceStatuses[index] ?? ({})
                             objectName: "flightTelemetry_resourceTaskCard_" + modelData.taskId
                             Layout.fillWidth: true
                             implicitHeight: resourceTaskContent.implicitHeight + root._dashboardMetricTileInset * 2
