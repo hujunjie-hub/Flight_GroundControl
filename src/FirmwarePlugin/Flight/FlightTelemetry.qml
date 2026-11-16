@@ -3704,6 +3704,9 @@ SetupPage {
                     titleText: qsTr("时间同步状态")
                     statusFamily: "timeAvailable"
                     GridLayout {
+                        id: navigationTimeMetricsGrid
+                        readonly property real groupWidth: columns === 2
+                            ? Math.max(0, Math.floor((width - columnSpacing) / 2)) : width
                         objectName: "flightTelemetry_navigationTimeMetricsGrid"
                         Layout.fillWidth: true
                         columns: root.availableWidth >= root._navigationTimeTwoColumnMinimumWidth ? 2 : 1
@@ -3711,6 +3714,9 @@ SetupPage {
                         rowSpacing: root._navigationTimeRowSpacing
                         TelemetryGroup {
                             objectName: "flightTelemetry_navigationClockGroup"
+                            Layout.minimumWidth: 0
+                            Layout.preferredWidth: navigationTimeMetricsGrid.groupWidth
+                            Layout.maximumWidth: navigationTimeMetricsGrid.groupWidth
                             titleText: qsTr("时钟纪律")
                             accentColor: "#49C7E7"
                             MetricReadout {
@@ -3740,6 +3746,9 @@ SetupPage {
                         }
                         TelemetryGroup {
                             objectName: "flightTelemetry_navigationUtcGroup"
+                            Layout.minimumWidth: 0
+                            Layout.preferredWidth: navigationTimeMetricsGrid.groupWidth
+                            Layout.maximumWidth: navigationTimeMetricsGrid.groupWidth
                             titleText: qsTr("UTC 参考")
                             accentColor: "#4FA7BD"
                             MetricReadout {
@@ -4218,24 +4227,11 @@ SetupPage {
                                             font.weight: ScreenTools.strongFontWeight
                                             elide: Text.ElideRight
                                         }
-                                        Rectangle {
-                                            id: qualityTrack
-                                            readonly property var qualityPermille: root._linkInstanceQualityPermille(modelData)
-                                            objectName: "flightTelemetry_linkQualityTrack_" + modelData.linkInstanceId
+                                        LinkQualityBar {
+                                            linkInstanceId: modelData.linkInstanceId ?? 0
+                                            qualityPermille: root._linkInstanceQualityPermille(modelData)
                                             Layout.fillWidth: true
                                             Layout.preferredHeight: root._rcLinkQualityBarHeight
-                                            radius: height / 2
-                                            visible: qualityTrack.qualityPermille !== null
-                                            color: "#123B45"
-                                            border.color: "#1B5360"
-                                            Rectangle {
-                                                objectName: "flightTelemetry_linkQualityFill_" + modelData.linkInstanceId
-                                                width: qualityTrack.qualityPermille === null
-                                                       ? 0 : qualityTrack.width * qualityTrack.qualityPermille / 1000
-                                                height: parent.height
-                                                radius: parent.radius
-                                                color: "#35D4E5"
-                                            }
                                         }
                                     }
                                 }
@@ -5669,6 +5665,27 @@ SetupPage {
             Layout.alignment: Qt.AlignLeft | Qt.AlignVCenter
             statusText: metric.statusText
             statusColor: metric.statusColor
+        }
+    }
+
+    component LinkQualityBar: Rectangle {
+        id: track
+        required property int linkInstanceId
+        required property var qualityPermille
+        objectName: "flightTelemetry_linkQualityTrack_" + track.linkInstanceId
+        visible: track.qualityPermille !== null
+        radius: height / 2
+        color: "#123B45"
+        border.color: "#1B5360"
+
+        Rectangle {
+            objectName: "flightTelemetry_linkQualityFill_" + track.linkInstanceId
+            anchors.left: track.left
+            anchors.top: track.top
+            anchors.bottom: track.bottom
+            width: track.width * (track.qualityPermille ?? 0) / 1000
+            radius: track.radius
+            color: "#35D4E5"
         }
     }
 
