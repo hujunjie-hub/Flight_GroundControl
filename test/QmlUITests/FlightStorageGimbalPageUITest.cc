@@ -805,7 +805,7 @@ void FlightStorageGimbalPageUITest::_testGimbalOwnershipDragAndReleaseFlow()
             QVERIFY(sendBroadcastMessageInterval(MAVLINK_MSG_ID_GIMBAL_DEVICE_ATTITUDE_STATUS, NAN));
             QTRY_VERIFY_WITH_TIMEOUT(broadcastAckCount >= expectedNonFiniteIntervalAckCount, 1000);
             QCOMPARE(broadcastAckResult, static_cast<uint8_t>(MAV_RESULT_UNSUPPORTED));
-            QSignalSpy haltedAttitude(activeGimbal, &Gimbal::attitudeStatusFreshChanged);
+            QSignalSpy haltedAttitude(activeGimbal, &Gimbal::attitudeStatusFreshnessChanged);
             QVERIFY(haltedAttitude.isValid());
             QVERIFY(!haltedAttitude.wait(1500));
             QVERIFY(!activeGimbal->attitudeStatusFresh());
@@ -956,7 +956,7 @@ void FlightStorageGimbalPageUITest::_testGimbalOwnershipDragAndReleaseFlow()
                 activeGimbal->absolutePitch()->rawValue().toDouble();
             const double secondPitchBeforeLegacyControl =
                 secondGimbal->absolutePitch()->rawValue().toDouble();
-            QSignalSpy secondManagerAttitude(secondManagerGimbal, &Gimbal::attitudeStatusFreshChanged);
+            QSignalSpy secondManagerAttitude(secondManagerGimbal, &Gimbal::attitudeStatusFreshnessChanged);
             QVERIFY(secondManagerAttitude.isValid());
             vehicle->gimbalController()->sendPitchBodyYaw(-12.0f, 24.0f, false);
             QTRY_VERIFY_WITH_TIMEOUT(
