@@ -192,5 +192,6 @@ Qt*-linux*.tar.*
 .python-version
 !tools/.python-version
 
-# Local Flight_GroundControl validation logs, reports, and archives (never commit)
-/work/validation/
+# Local Flight_GroundControl scratch space: validation logs, reports, archives and
+# build/probe artifacts (never commit)
+/work/

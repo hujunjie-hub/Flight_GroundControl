@@ -223,6 +223,10 @@ void ToolbarIndicatorUITest::_testLegacySensorStatusStaleOnCommLoss()
     ignoreLogMessage("ComponentInformation.RequestMetaDataTypeStateMachine", QtWarningMsg,
                      QRegularExpression(QStringLiteral(
                          "COMP_METADATA_TYPE_GENERAL : failed to load metadata \\(primary and fallback\\)")));
+    // 本测试会主动切断链路：在途请求（如 AVAILABLE_MODES 枚举）重试耗尽后放弃是预期行为，
+    // 与其它断链测试一致地忽略该告警。
+    ignoreLogMessage("Vehicle.MavCommandQueue", QtWarningMsg,
+                     QRegularExpression(QStringLiteral("Giving up sending command after max retries:")));
 
     runWithMockLink(
         [] { return MockLink::startGenericMockLink(); },

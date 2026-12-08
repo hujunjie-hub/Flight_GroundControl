@@ -24,7 +24,9 @@ public:
     bool isCapable(const Vehicle *vehicle, FirmwareCapabilities capabilities) const override;
     FactGroup *createFactGroup(Vehicle *vehicle) const override;
     QList<MAV_CMD> supportedMissionCommands(QGCMAVLinkTypes::VehicleClass_t vehicleClass) const override;
-    QString missionUploadError(const Vehicle *vehicle, const QList<MissionItem *> &items) const override;
+    QString missionUploadError(const Vehicle *vehicle, const QList<MissionItem *> &items,
+                               bool requiresObstacleAvoidance = false) const override;
+    MAV_CMD missionAvoidanceWaypointCommand() const override { return MAV_CMD_WAYPOINT_USER_1; }
     double defaultMissionAltitude(double configuredAltitude) const override;
     AutoPilotPlugin *autopilotPlugin(Vehicle *vehicle) const override;
     bool supportsFirmwareUpgrade(const Vehicle *vehicle) const override;

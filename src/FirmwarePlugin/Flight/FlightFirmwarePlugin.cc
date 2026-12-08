@@ -448,10 +448,21 @@ QList<MAV_CMD> FlightFirmwarePlugin::supportedMissionCommands(QGCMAVLinkTypes::V
     };
 }
 
-QString FlightFirmwarePlugin::missionUploadError(const Vehicle *vehicle, const QList<MissionItem *> &items) const
+QString FlightFirmwarePlugin::missionUploadError(const Vehicle *vehicle, const QList<MissionItem *> &items,
+                                                 bool requiresObstacleAvoidance) const
 {
-    if (!isSilVehicle(vehicle)) {
-        return tr("Plan upload is unavailable on the Flight bench firmware. Connect Flight SIL to upload a plan.");
+    const bool usesSignedWaypoints = requiresObstacleAvoidance || !isSilVehicle(vehicle);
+    if (usesSignedWaypoints) {
+        const auto *signing = vehicle ? vehicle->signingController() : nullptr;
+        if (!signing || signing->signingStatus().state != SigningStatus::State::On) {
+            return tr("Flight plan upload requires a confirmed MAVLink signing connection.");
+        }
+        if (vehicle->armed()) {
+            return tr("Disarm the vehicle before uploading a Flight plan.");
+        }
+        if (items.isEmpty()) {
+            return tr("Flight missions require 1 to 32 waypoints.");
+        }
     }
     if (items.isEmpty()) {
         return {};
@@ -462,6 +473,9 @@ QString FlightFirmwarePlugin::missionUploadError(const Vehicle *vehicle, const Q
     for (qsizetype i = 0; i < items.size(); ++i) {
         const MissionItem &item = *items[i];
         const MAV_CMD command = item.command();
+        if (usesSignedWaypoints && command != MAV_CMD_NAV_WAYPOINT) {
+            return tr("Signed Flight missions support relative-altitude waypoints only. Check mission item %1.").arg(i + 1);
+        }
         const bool relative = item.frame() == MAV_FRAME_GLOBAL_RELATIVE_ALT || item.frame() == MAV_FRAME_GLOBAL_RELATIVE_ALT_INT;
         const bool validAltitude = std::isfinite(item.param7()) && item.param7() > 0.0 && item.param7() <= 10.0;
         const QGeoCoordinate coordinate(item.param5(), item.param6());

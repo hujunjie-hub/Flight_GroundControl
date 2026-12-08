@@ -110,6 +110,9 @@ void MissionController::_init(void)
 // Called when new mission items have completed downloading from Vehicle
 void MissionController::_newMissionItemsAvailableFromVehicle(bool removeAllRequested)
 {
+    if (!_managerVehicle) {
+        return;
+    }
     qCDebug(MissionControllerLog) << "_newMissionItemsAvailableFromVehicle flyView:count" << _flyView << _missionManager->missionItems().count();
 
     // Fly view always reloads on _loadComplete
@@ -139,11 +142,18 @@ void MissionController::_newMissionItemsAvailableFromVehicle(bool removeAllReque
             i = 1;
         }
 
+        const MAV_CMD avoidanceCommand = _managerVehicle->firmwarePlugin()->missionAvoidanceWaypointCommand();
+        bool downloadedAvoidance = false;
         bool weHaveItemsFromVehicle = false;
         for (; i < newMissionItems.count(); i++) {
             weHaveItemsFromVehicle = true;
             const MissionItem* missionItem = newMissionItems[i];
-            SimpleMissionItem* simpleItem = new SimpleMissionItem(_masterController, _flyView, *missionItem);
+            MissionItem editableItem(*missionItem);
+            if (avoidanceCommand != MAV_CMD_ENUM_END && editableItem.command() == avoidanceCommand) {
+                editableItem.setCommand(MAV_CMD_NAV_WAYPOINT);
+                downloadedAvoidance = true;
+            }
+            SimpleMissionItem* simpleItem = new SimpleMissionItem(_masterController, _flyView, editableItem);
             if (TakeoffMissionItem::isTakeoffCommand(static_cast<MAV_CMD>(simpleItem->command()))) {
                 // This needs to be a TakeoffMissionItem
                 _takeoffMissionItem = new TakeoffMissionItem(*missionItem, _masterController, _flyView, _settingsItem, false /* forLoad */);
@@ -159,6 +169,7 @@ void MissionController::_newMissionItemsAvailableFromVehicle(bool removeAllReque
 
         MissionController::_scanForAdditionalSettings(_visualItems, _masterController);
 
+        setRequiresObstacleAvoidance(downloadedAvoidance);
         _initAllVisualItems();
 
         emit newItemsFromVehicle();
@@ -193,7 +204,7 @@ void MissionController::sendToVehicle(void)
             QmlObjectListModel emptyModel;
             sendItemsToVehicle(_managerVehicle, &emptyModel);
         } else {
-            sendItemsToVehicle(_managerVehicle, _visualItems);
+            sendItemsToVehicle(_managerVehicle, _visualItems, _requiresObstacleAvoidance);
         }
         setDirty(false);
     }
@@ -242,12 +253,27 @@ void MissionController::addMissionToKML(KMLPlanDomDocument& planKML)
     deleteParent->deleteLater();
 }
 
-void MissionController::sendItemsToVehicle(Vehicle* vehicle, QmlObjectListModel* visualMissionItems)
+void MissionController::sendItemsToVehicle(Vehicle* vehicle, QmlObjectListModel* visualMissionItems,
+                                          bool requiresObstacleAvoidance)
 {
     if (vehicle) {
         QList<MissionItem*> rgMissionItems;
 
         _convertToMissionItems(visualMissionItems, rgMissionItems, vehicle);
+
+        if (requiresObstacleAvoidance) {
+            const MAV_CMD command = vehicle->firmwarePlugin()->missionAvoidanceWaypointCommand();
+            if (command == MAV_CMD_ENUM_END) {
+                qDeleteAll(rgMissionItems);
+                return;
+            }
+            const qsizetype first = vehicle->firmwarePlugin()->sendHomePositionToVehicle() ? 0 : 1;
+            for (qsizetype i = first; i < rgMissionItems.size(); ++i) {
+                if (rgMissionItems[i]->command() == MAV_CMD_NAV_WAYPOINT) {
+                    rgMissionItems[i]->setCommand(command);
+                }
+            }
+        }
 
         // PlanManager takes control of MissionItems so no need to delete
         vehicle->missionManager()->writeMissionItems(rgMissionItems);
@@ -589,6 +615,7 @@ void MissionController::_setupNewVisualItems(QmlObjectListModel* newItems)
 void MissionController::removeAll(void)
 {
     _setupNewVisualItems();
+    setRequiresObstacleAvoidance(false);
     _initAllVisualItems();
     setDirty(true);
     _resetMissionFlightStatus();
@@ -606,6 +633,7 @@ bool MissionController::_loadJsonMissionFileV2(const QJsonObject& json, QmlObjec
         { _jsonCruiseSpeedKey,              QJsonValue::Double, false },
         { _jsonHoverSpeedKey,               QJsonValue::Double, false },
         { _jsonGlobalPlanAltitudeModeKey,   QJsonValue::Double, false },
+        { kRequiresObstacleAvoidanceKey,   QJsonValue::Bool,   false },
     };
     if (!JsonParsing::validateKeys(json, rootKeyInfoList, errorString)) {
         return false;
@@ -838,6 +866,7 @@ bool MissionController::load(const QJsonObject& json, QString& errorString)
         errorString = errorMessage.arg(errorStr);
         return false;
     }
+    setRequiresObstacleAvoidance(json.value(kRequiresObstacleAvoidanceKey).toBool());
     _initLoadedVisualItems(loadedVisualItems);
 
     return true;
@@ -858,6 +887,7 @@ bool MissionController::loadTextFile(QFile& file, QString& errorString)
         return false;
     }
 
+    setRequiresObstacleAvoidance(false);
     _initLoadedVisualItems(loadedVisualItems);
 
     return true;
@@ -894,6 +924,9 @@ void MissionController::save(QJsonObject& json)
     json[_jsonCruiseSpeedKey]               = _controllerVehicle->defaultCruiseSpeed();
     json[_jsonHoverSpeedKey]                = _controllerVehicle->defaultHoverSpeed();
     json[_jsonGlobalPlanAltitudeModeKey]    = _globalAltFrame;
+    if (_requiresObstacleAvoidance) {
+        json[kRequiresObstacleAvoidanceKey] = true;
+    }
 
     // Save the visual items
 
@@ -2415,16 +2448,31 @@ MissionController::SendToVehiclePreCheckState MissionController::sendToVehiclePr
 
 QString MissionController::missionUploadError() const
 {
+    if (!_managerVehicle) {
+        return tr("Connect a vehicle before uploading a plan.");
+    }
     QObject temporaryItems;
     QList<MissionItem *> items;
     FirmwarePlugin *plugin = _managerVehicle->firmwarePlugin();
+    if (_requiresObstacleAvoidance && plugin->missionAvoidanceWaypointCommand() == MAV_CMD_ENUM_END) {
+        return tr("The connected vehicle does not support missions that require Flight obstacle avoidance.");
+    }
     if (_visualItems->count() > 1) {
         _convertToMissionItems(_visualItems, items, &temporaryItems);
         if (!items.isEmpty() && !plugin->sendHomePositionToVehicle()) {
             items.removeFirst();
         }
     }
-    return plugin->missionUploadError(_managerVehicle, items);
+    return plugin->missionUploadError(_managerVehicle, items, _requiresObstacleAvoidance);
+}
+
+void MissionController::setRequiresObstacleAvoidance(bool required)
+{
+    if (_requiresObstacleAvoidance != required) {
+        _requiresObstacleAvoidance = required;
+        setDirty(true);
+        emit requiresObstacleAvoidanceChanged();
+    }
 }
 
 QGroundControlQmlGlobal::AltitudeFrame MissionController::globalAltitudeFrame(void)

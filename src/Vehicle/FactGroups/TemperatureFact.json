@@ -1,28 +1,48 @@
 {
-    "version":      1,
-    "fileType":  "FactMetaData",
-    "QGC.MetaData.Facts":
-[
-{
-    "name":             "temperature1",
-    "shortDesc": "Temperature (1)",
-    "type":             "double",
-    "decimalPlaces":    2,
-    "units":            "C"
-},
-{
-    "name":             "temperature2",
-    "shortDesc": "Temperature (2)",
-    "type":             "double",
-    "decimalPlaces":    2,
-    "units":            "C"
-},
-{
-    "name":             "temperature3",
-    "shortDesc": "Temperature (3)",
-    "type":             "double",
-    "decimalPlaces":    2,
-    "units":            "C"
-}
-]
+    "version": 1,
+    "fileType": "FactMetaData",
+    "QGC.MetaData.Facts": [
+        {
+            "name": "temperature1",
+            "shortDesc": "Temperature (1)",
+            "type": "double",
+            "decimalPlaces": 2,
+            "units": "C"
+        },
+        {
+            "name": "temperature2",
+            "shortDesc": "Temperature (2)",
+            "type": "double",
+            "decimalPlaces": 2,
+            "units": "C"
+        },
+        {
+            "name": "temperature3",
+            "shortDesc": "Temperature (3)",
+            "type": "double",
+            "decimalPlaces": 2,
+            "units": "C"
+        },
+        {
+            "name": "pressure1",
+            "shortDesc": "Pressure (1)",
+            "type": "double",
+            "decimalPlaces": 2,
+            "units": "hPa"
+        },
+        {
+            "name": "pressure2",
+            "shortDesc": "Pressure (2)",
+            "type": "double",
+            "decimalPlaces": 2,
+            "units": "hPa"
+        },
+        {
+            "name": "pressure3",
+            "shortDesc": "Pressure (3)",
+            "type": "double",
+            "decimalPlaces": 2,
+            "units": "hPa"
+        }
+    ]
 }

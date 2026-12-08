@@ -132,42 +132,18 @@ def _contract_violations(path: Path, content: str) -> list[Violation]:
             "FlightTelemetry must use semantic ScreenTools tokens instead of inline font-size multipliers",
         )
         require('typographyRole: "hero"' in content, "FlightTelemetry hero values must use the shared hero role")
-        require('readonly property string labelFontFamily: ScreenTools.normalFontFamily' in content,
-                "FlightTelemetry Canvas labels must use the application font family")
-        require('readonly property real labelFontPointSize: ScreenTools.microFontPointSize' in content,
-                "FlightTelemetry Canvas labels must use the semantic micro point-size token")
-        require('ctx.font = "bold " + topologyCanvas.labelFontPointSize + "pt' in content,
-                "FlightTelemetry Canvas text must use a semantic point size")
         require('"sans-serif"' not in content,
                 "FlightTelemetry must not hard-code the Canvas fallback font family")
-        require('readonly property real densityScale: root._overviewTopologyDensityScale' in content and
-                'readonly property real geometryScale:' in content and
-                'ScreenTools.defaultFontPixelHeight / 16.0' in content,
-                "FlightTelemetry topology geometry must use ScreenTools density scaling")
-        require('Layout.preferredHeight: preferredCanvasHeight' in content,
+        require('objectName: "flightTelemetry_heroFlight"' in content and
+                'objectName: "flightTelemetry_topologyCanvas"' in content and
+                'Layout.fillHeight: true' in content,
+                "FlightTelemetry overview must use the responsive aircraft status and topology panels")
+        require('ScreenTools.defaultFontPixelHeight * 14' in content and
+                'Math.max(260, ScreenTools.defaultFontPixelHeight * 14)' in content,
                 "FlightTelemetry topology Canvas height must follow the ScreenTools-scaled height token")
-        require('topologyNodeContent.implicitHeight + 2 * contentVerticalInset' in content and
-                'anchors.topMargin: parent.contentVerticalInset' in content,
-                "FlightTelemetry topology node cards must use scaled insets and content-driven height")
-        require('readonly property real _overviewFlightFailsafeMinimumHeight:' in content and
-                'heroFailsafeContent.implicitHeight + 2 * contentVerticalInset' in content and
-                'heroAuthorityContent.implicitHeight + 2 * contentVerticalInset' in content,
-                "FlightTelemetry left flight safety rows must use ScreenTools-scaled content geometry")
-        require('flightTelemetry_heroArmStateBadge' in content and
-                'armStateText.implicitWidth + horizontalInset * 2' in content and
-                'root._overviewFlightStatusStripeWidth' in content,
-                "FlightTelemetry left flight safety badge and status stripe must use ScreenTools density tokens")
-        require('columnSpacing: root._overviewAlarmSeverityGridColumnSpacing' in content and
-                'severityChipContent.implicitHeight + 2 * contentVerticalInset' in content and
-                'alarmEmptyContent.implicitHeight + 2 * contentVerticalInset' in content,
-                "FlightTelemetry alarm severity chips and empty state must use ScreenTools-scaled content geometry")
-        require('eventContent.implicitHeight + 2 * contentVerticalInset' in content and
-                'root._overviewAlarmPrimaryLeftInset' in content and
-                'root._overviewEventHistoryGridColumnSpacing' in content,
-                "FlightTelemetry alarm cards and history rows must use ScreenTools-scaled content geometry")
         require('readonly property real _dashboardVerticalDensityScale: ScreenTools.defaultFontPixelHeight / 16.0' in content and
                 'readonly property real _dashboardHorizontalDensityScale: ScreenTools.defaultFontPixelWidth / 8.0' in content and
-                '(_compactDashboardVertical ? 42 : 46) * _dashboardVerticalDensityScale' in content and
+                '(_compactDashboardVertical ? (_ultraCompactDashboardVertical ? 38 : 42) : 46) * _dashboardVerticalDensityScale' in content and
                 '20 * _dashboardVerticalDensityScale' in content and
                 '3 * _dashboardVerticalDensityScale' in content and
                 'Layout.preferredWidth: root._dashboardTabIconSize' in content and
@@ -184,8 +160,8 @@ def _contract_violations(path: Path, content: str) -> list[Violation]:
                 'width: root._dashboardPanelAccentStripeWidth' in content and
                 'Layout.preferredHeight: root._dashboardPanelDividerHeight' in content,
                 "FlightTelemetry hero and detail panel frame geometry must scale with ScreenTools")
-        require('readonly property real _dashboardTrendGridSpacing: (_compactDashboardVertical ? 8 : 10) * _dashboardVerticalDensityScale' in content and
-                'readonly property real _dashboardTrendCanvasMinimumHeight: 64 * _dashboardVerticalDensityScale' in content and
+        require('readonly property real _dashboardTrendGridSpacing: (_compactDashboardVertical ? (_ultraCompactDashboardVertical ? 7 : 8) : 10) * _dashboardVerticalDensityScale' in content and
+                'readonly property real _dashboardTrendCanvasMinimumHeight: (_compactDashboardVertical ? (_ultraCompactDashboardVertical ? 42 : 60) : 64) * _dashboardVerticalDensityScale' in content and
                 'Layout.preferredHeight: root._dashboardTrendCanvasMinimumHeight' in content and
                 'readonly property real contentInset: root._dashboardTrendInset' in content and
                 'readonly property real contentSpacing: root._dashboardTrendSpacing' in content,
@@ -200,8 +176,10 @@ def _contract_violations(path: Path, content: str) -> list[Violation]:
                 'readonly property real contentSpacing: root._dashboardMetricReadoutSpacing' in content and
                 'spacing: metric.contentSpacing' in content,
                 "FlightTelemetry overview navigation KPI readout spacing must scale with ScreenTools")
-
-
+        require('Math.max(140, ScreenTools.defaultFontPixelHeight * 7.8)' in content,
+                "FlightTelemetry status rings must keep a ScreenTools-scaled minimum height")
+        require('Math.max(128, ScreenTools.defaultFontPixelWidth * 10.5)' in content,
+                "FlightTelemetry topology nodes must keep ScreenTools-scaled width")
 
     elif name == "FlightRadio.qml":
         require('typographyRole: "title"' in content, "FlightRadio page title must use the shared title role")

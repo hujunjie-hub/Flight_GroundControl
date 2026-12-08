@@ -33,3 +33,9 @@ Flight 的 `task_gcs.c` 在 Host SIL 中已运行。缺失的是虚拟电台输�
 - `FlightModeIndicator.qml` presents unsupported Altitude Hold as a visible disabled entry when the Flight telemetry mode list does not advertise it.
 - `ToolbarIndicatorUITest` now checks panel membership/order, battery color boundaries and critical-state priority, and continues exercising indicator drawers. The exact-head Windows run `43571983530` for main `77563b1` was later CANCELLED by a subsequent documentation-only push (not a test failure). The current SPEC synchronization does not change product code; its exact-head CI status must be checked live. Do not claim the current HEAD has passed until its run completes.
 - This UI work does not change the UDP SIL evidence above: native Flight UDP output still failed to publish the 13 FCU families in the recorded run; the local forwarding patch was not merged into Flight.
+
+## 2026-11-16 本地 SIL 接线状态
+
+Flight `main` 本地工作区在 Host SIL 的虚拟数传和地面站 UDP 适配器之间加入 FCU 诊断报文转发；保留既有 MAVLink 消息定义、地面链路序号和日志记录，未修改板端固件或公共契约。转发覆盖 `FCU_OPERATION_STATUS` 至 `FCU_BUILD_INFO` 中已登记的 13 种消息。上述 2026-11-14 原始记录及其结论仍对应当时源码。
+
+本地编译了 Windows Host SIL，并以 Ground 模式连接地面站。人工查看诊断总览时，飞控、传感器、导航、遥控和链路域由等待变为已接收；该结果仅证明当前本机仿真连接已有数据流，不代表所有字段、断流恢复、H723 实机或飞行放行已验证。SIL 的标准 GPS 和电池数值包含仿真数据；未发布的链路指标和无效 UTC 不能据此推断为正常。按本次用户要求未运行测试套件。

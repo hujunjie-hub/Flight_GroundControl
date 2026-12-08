@@ -32,20 +32,23 @@ qt_add_resources(${CMAKE_PROJECT_NAME} flight_parameter_metadata
 qt_add_resources(${CMAKE_PROJECT_NAME} flight_configure_pages
     PREFIX "/qml/QGroundControl/FirmwarePlugin/Flight"
     FILES
-        FlightGimbal.qml
-        FlightModesPage.qml
         FlightPlaceholder.qml
-        FlightRadio.qml
-        FlightSafety.qml
-        FlightSensors.qml
-        FlightStorage.qml
         FlightSummary.qml
-        FlightTelemetry.qml
 )
 
 qt_add_resources(${CMAKE_PROJECT_NAME} flight_section_icons
     PREFIX "/qmlimages"
     FILES
         FlightStorageIcon.png
+)
+
+# Isometric digital-twin render generated from the Flight vehicle model by
+# tools/render_quad_twin.py. URL: /qmlimages/Airframe/QuadRotorX_iso.png
+set_source_files_properties("${CMAKE_SOURCE_DIR}/resources/qmlimages/Airframe/QuadRotorX_iso.png"
+    PROPERTIES QT_RESOURCE_ALIAS "QuadRotorX_iso.png")
+qt_add_resources(${CMAKE_PROJECT_NAME} flight_airframe_twin
+    PREFIX "/qmlimages/Airframe"
+    FILES
+        "${CMAKE_SOURCE_DIR}/resources/qmlimages/Airframe/QuadRotorX_iso.png"
 )
 

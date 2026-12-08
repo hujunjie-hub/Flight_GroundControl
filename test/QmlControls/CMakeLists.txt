@@ -8,6 +8,8 @@ target_sources(${CMAKE_PROJECT_NAME}
         ObjectItemModelBaseTest.h
         ObjectListModelBaseTest.cc
         ObjectListModelBaseTest.h
+        QGCFileDialogControllerTest.cc
+        QGCFileDialogControllerTest.h
         QmlObjectListModelTest.cc
         QmlObjectListModelTest.h
         QmlObjectTreeModelTest.cc
@@ -19,5 +21,6 @@ target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_
 
 add_qgc_test(ObjectItemModelBaseTest LABELS Unit)
 add_qgc_test(ObjectListModelBaseTest LABELS Unit)
+add_qgc_test(QGCFileDialogControllerTest LABELS Unit)
 add_qgc_test(QmlObjectListModelTest LABELS Unit)
 add_qgc_test(QmlObjectTreeModelTest LABELS Unit)

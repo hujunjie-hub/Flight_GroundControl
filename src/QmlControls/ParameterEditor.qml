@@ -23,12 +23,13 @@ Item {
     property real   _margins:           ScreenTools.defaultFontPixelHeight / 2
     readonly property bool _compactHeader: parameterCenterSafeMode &&
                                            width < ScreenTools.defaultFontPixelWidth * 82
-    readonly property bool _showGroupNavigation: !_searchFilter &&
+    readonly property bool _showGroupNavigation: !parameterCenterSafeMode && !_searchFilter &&
                                                   !(parameterCenterSafeMode &&
                                                     width < ScreenTools.defaultFontPixelWidth * 52)
     property bool externalCategoryNavigation: false
     // Flight's parameter-center safe mode routes every write through the guarded tuning controller.
     property bool parameterCenterSafeMode: false
+    property string tuningTargetValue: ""
     property string selectedModelProfileId: ""
     signal parameterWriteConfirmed(int componentId, string parameterName, var previousValue, var confirmedValue)
 
@@ -43,6 +44,7 @@ Item {
         }
     }
 
+    readonly property string selectedGroupName: controller.currentGroup ? controller.currentGroup.name : ""
     readonly property var selectedFact: controller.selectedFact
     readonly property string selectedParameterName: controller.selectedParameterName
     readonly property bool tuningBusy: controller.tuningBusy
@@ -70,6 +72,7 @@ Item {
         return false
     }
 
+    function selectParameterByName(parameterName) { return controller.selectParameterByName(parameterName) }
     function selectCategoryByName(categoryName) {
         controller.categoryFilter = categoryName
         searchText.text = ""
@@ -237,6 +240,7 @@ Item {
 
     GridLayout {
         id:             header
+        visible:        !parameterCenterSafeMode
         anchors.left:   parent.left
         anchors.right:  parent.right
         columns:        _compactHeader ? 2 : 6
@@ -294,6 +298,7 @@ Item {
 
     QGCTabBar {
         id:             tabBar
+        visible:        !parameterCenterSafeMode
         anchors.left:   parent.left
         anchors.right:  parent.right
         anchors.top:        header.bottom
@@ -358,7 +363,7 @@ Item {
                         model: (externalCategoryNavigation ? object == controller.currentCategory : categoryHeader.checked) ? object.groups : 0
 
                         QGCButton {
-                            width:          ScreenTools.defaultFontPixelWidth * 25
+                            width:          parameterCenterSafeMode ? groupScroll.width : ScreenTools.defaultFontPixelWidth * 25
                             text:           object.name
                             height:         _rowHeight
                             checked:        object == controller.currentGroup
@@ -378,6 +383,7 @@ Item {
 
     HorizontalHeaderView {
         id:                 headerView
+        visible:            !parameterCenterSafeMode
         anchors.left:       tableView.left
         anchors.right:      tableView.right
         anchors.top:        tabBar.bottom
@@ -443,8 +449,132 @@ Item {
         }
     }
 
+    // Flight's workbench uses the same Fact model, but shows the selected target and
+    // metadata in a compact row. Writes remain exclusively in the guarded tuning panel.
+    ColumnLayout {
+        id: flightParameterTable
+        objectName: "parameterCenter_factTable"
+        visible: parameterCenterSafeMode
+        anchors.left: _showGroupNavigation ? groupScroll.right : parent.left
+        anchors.leftMargin: _showGroupNavigation ? ScreenTools.defaultFontPixelWidth : 0
+        anchors.right: parent.right
+        anchors.top: parameterCenterSafeMode ? parent.top : tabBar.bottom
+        anchors.topMargin: parameterCenterSafeMode ? 0 : _margins
+        anchors.bottom: parent.bottom
+        spacing: 0
+        readonly property real checkWidth: Math.max(28, ScreenTools.defaultFontPixelHeight * 1.8)
+        readonly property real contentWidth: Math.max(0, width - checkWidth)
+        readonly property var fractions: [0.27, 0.13, 0.13, 0.08, 0.25, 0.14]
+
+        QGCFlickable {
+            Layout.fillWidth: true
+            Layout.preferredHeight: ScreenTools.defaultFontPixelHeight * 2.2
+            visible: controller.currentCategory && controller.currentCategory.groups.count > 1
+            contentWidth: parameterGroupsRow.width
+            flickableDirection: Flickable.HorizontalFlick
+            clip: true
+            Row {
+                id: parameterGroupsRow
+                spacing: 4
+                Repeater {
+                    model: controller.currentCategory ? controller.currentCategory.groups : null
+                    QGCButton {
+                        text: object.name
+                        checked: object === controller.currentGroup
+                        height: ScreenTools.defaultFontPixelHeight * 2.2
+                        onClicked: controller.currentGroup = object
+                    }
+                }
+            }
+        }
+
+        Rectangle {
+            Layout.fillWidth: true
+            implicitHeight: Math.max(28, ScreenTools.defaultFontPixelHeight * 1.8)
+            color: "#123640"
+            border.color: "#19636E"
+            Row {
+                anchors.fill: parent
+                QGCLabel { width: flightParameterTable.checkWidth; height: parent.height; text: "" }
+                Repeater {
+                    model: [qsTr("参数名称"), qsTr("当前值"), qsTr("调优目标值"), qsTr("单位"), qsTr("范围"), qsTr("状态")]
+                    QGCLabel {
+                        required property int index
+                        required property string modelData
+                        width: flightParameterTable.contentWidth * flightParameterTable.fractions[index]
+                        height: parent.height
+                        text: modelData
+                        color: "#DBEDF0"
+                        font.pointSize: ScreenTools.microFontPointSize
+                        font.weight: ScreenTools.strongFontWeight
+                        verticalAlignment: Text.AlignVCenter
+                        horizontalAlignment: Text.AlignHCenter
+                        elide: Text.ElideRight
+                    }
+                }
+            }
+        }
+        ListView {
+            id: flightParameterRows
+            objectName: "parameterCenter_factRows"
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            clip: true
+            model: controller.parameters
+            ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+            delegate: Rectangle {
+                id: flightParameterRow
+                required property var fact
+                required property int index
+                readonly property bool selected: controller.selectedParameterName === fact.name
+                width: flightParameterRows.width
+                height: Math.max(34, ScreenTools.defaultFontPixelHeight * 2.2)
+                color: selected ? "#07515B" : index % 2 ? "#061F28" : "#082A33"
+                border.width: selected ? 1 : 0
+                border.color: "#16D9D6"
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: controller.selectParameterFact(flightParameterRow.fact)
+                }
+                Row {
+                    anchors.fill: parent
+                    QGCCheckBox {
+                        width: flightParameterTable.checkWidth
+                        height: parent.height
+                        checked: flightParameterRow.selected
+                        onClicked: controller.selectParameterFact(flightParameterRow.fact)
+                    }
+                    Repeater {
+                        model: [
+                            flightParameterRow.fact.name,
+                            flightParameterRow.fact.valueString,
+                            flightParameterRow.selected && _root.tuningTargetValue !== "" ? _root.tuningTargetValue : flightParameterRow.fact.valueString,
+                            flightParameterRow.fact.units || "—",
+                            "[" + flightParameterRow.fact.min + ", " + flightParameterRow.fact.max + "]",
+                            flightParameterRow.selected ? qsTr("已选") : (flightParameterRow.fact.readOnly ? qsTr("只读") : qsTr("已加载"))
+                        ]
+                        QGCLabel {
+                            required property int index
+                            required property var modelData
+                            width: flightParameterTable.contentWidth * flightParameterTable.fractions[index]
+                            height: parent.height
+                            text: modelData
+                            color: index === 5 && flightParameterRow.selected ? "#32E3CF" : "#DCECEF"
+                            font.pointSize: ScreenTools.microFontPointSize
+                            verticalAlignment: Text.AlignVCenter
+                            horizontalAlignment: index === 0 ? Text.AlignLeft : Text.AlignHCenter
+                            elide: Text.ElideRight
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     TableView {
         id:                 tableView
+        visible:            !parameterCenterSafeMode
         anchors.leftMargin: ScreenTools.defaultFontPixelWidth
         anchors.top:        headerView.bottom
         anchors.bottom:     parent.bottom

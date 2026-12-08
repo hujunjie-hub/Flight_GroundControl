@@ -20,7 +20,8 @@ QGC_LOGGING_CATEGORY(ScreenToolsControllerLog, "QMLControls.ScreenToolsControlle
 ScreenToolsController::ScreenToolsController(QObject *parent)
     : QObject(parent)
 {
-    // qCDebug(ScreenToolsControllerLog) << Q_FUNC_INFO << this;
+    connect(SettingsManager::instance()->appSettings()->qLocaleLanguage(), &Fact::rawValueChanged,
+            this, &ScreenToolsController::normalFontFamilyChanged);
 }
 
 ScreenToolsController::~ScreenToolsController()

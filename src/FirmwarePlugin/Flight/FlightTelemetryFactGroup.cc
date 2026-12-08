@@ -5,6 +5,7 @@
 #include <cmath>
 #include <limits>
 
+#include "ParameterManager.h"
 #include "Vehicle.h"
 #include "VehicleLinkManager.h"
 
@@ -21,6 +22,7 @@ FlightTelemetryFactGroup::FlightTelemetryFactGroup(QObject *parent)
     _receiveClock.start();
 
     if (auto *vehicle = qobject_cast<Vehicle *>(parent)) {
+        _attachParameterManager(vehicle);
         if (vehicle->vehicleLinkManager()) {
             (void) connect(vehicle->vehicleLinkManager(),
                            &VehicleLinkManager::communicationLostChanged,
@@ -101,6 +103,17 @@ FlightTelemetryFactGroup::FlightTelemetryFactGroup(QObject *parent)
         &_sensorRejectCount,
         &_sensorHealthState,
         &_sensorAction,
+        &_sensorMetricsValidityMask,
+        &_sensorImuAttitudeErrorDeg,
+        &_sensorGyroBiasStabilityDps,
+        &_sensorMagInterferenceGauss,
+        &_sensorBaroDriftMPerMin,
+        &_sensorVibrationRmsG,
+        &_gnssVisibilityMask,
+        &_gnssGpsSats,
+        &_gnssBeidouSats,
+        &_gnssGalileoSats,
+        &_gnssOtherSats,
         &_controlTimeBootUs,
         &_controlBootId,
         &_controlProfileId,
@@ -302,6 +315,89 @@ QVariantMap FlightTelemetryFactGroup::familyStale() const
     }
     return stale;
 }
+
+QVariantMap FlightTelemetryFactGroup::firmwareParameters() const
+{
+    return _firmwareParameters;
+}
+
+/// The Flight parameter catalog exposes RC setup, vehicle-model geometry and the
+/// live controller tuning subset over the normal parameter protocol. Only the
+/// read-only firmware configuration the big screen reflects is mirrored here;
+/// calibration results are owned by the calibration commands and are mirrored
+/// separately so the big screen can show their confirmed values.
+static bool isBigScreenFirmwareParameter(const QString &name)
+{
+    return name.startsWith(QStringLiteral("RC_")) || name.startsWith(QStringLiteral("CAL_")) ||
+           name.startsWith(QStringLiteral("VEH_"));
+}
+
+void FlightTelemetryFactGroup::_attachParameterManager(Vehicle *vehicle)
+{
+    if (!vehicle || _parameterManager) {
+        return;
+    }
+    ParameterManager *manager = vehicle->parameterManager();
+    if (!manager) {
+        return;
+    }
+    _parameterManager = manager;
+    _parameterManagerGuard = manager;
+
+    const auto attachKnownParameters = [this]() {
+        if (!_parameterManager) {
+            return;
+        }
+        bool added = false;
+        const QStringList names = _parameterManager->parameterNames(ParameterManager::defaultComponentId);
+        for (const QString &name : names) {
+            if (!isBigScreenFirmwareParameter(name) || _firmwareParameterNames.contains(name)) {
+                continue;
+            }
+            if (!_parameterManager->parameterExists(ParameterManager::defaultComponentId, name)) {
+                continue;
+            }
+            if (Fact *fact = _parameterManager->getParameter(ParameterManager::defaultComponentId, name)) {
+                (void) connect(fact, &Fact::rawValueChanged, this,
+                               [this]() { _refreshFirmwareParameters(); });
+                _firmwareParameterNames.insert(name);
+                added = true;
+            }
+        }
+        if (added) {
+            _refreshFirmwareParameters();
+        }
+    };
+
+    (void) connect(manager, &ParameterManager::parametersReadyChanged, this, attachKnownParameters);
+    (void) connect(manager, &ParameterManager::factAdded, this,
+                   [attachKnownParameters](int, Fact *) { attachKnownParameters(); });
+    attachKnownParameters();
+}
+
+void FlightTelemetryFactGroup::_refreshFirmwareParameters()
+{
+    if (!_parameterManager) {
+        return;
+    }
+    QVariantMap values;
+    for (const QString &name : std::as_const(_firmwareParameterNames)) {
+        if (!_parameterManager->parameterExists(ParameterManager::defaultComponentId, name)) {
+            continue;
+        }
+        Fact *fact = _parameterManager->getParameter(ParameterManager::defaultComponentId, name);
+        if (!fact) {
+            continue;
+        }
+        values.insert(name, fact->rawValue());
+    }
+    if (values == _firmwareParameters) {
+        return;
+    }
+    _firmwareParameters = values;
+    emit firmwareParametersChanged();
+}
+
 void FlightTelemetryFactGroup::setFamilyStaleThresholdMs(int ms)
 {
     const int clamped = qMax(0, ms);
@@ -523,6 +619,9 @@ void FlightTelemetryFactGroup::handleMessage(Vehicle *vehicle, const mavlink_mes
     if (!vehicle || message.sysid != vehicle->id() || message.compid != vehicle->compId()) {
         return;
     }
+    // The group is normally created with the Vehicle as parent; keep the firmware
+    // parameter mirror attached for tests and late-created vehicles.
+    _attachParameterManager(vehicle);
 
     switch (message.msgid) {
     case MAVLINK_MSG_ID_FCU_OPERATION_STATUS: {
@@ -625,6 +724,42 @@ void FlightTelemetryFactGroup::handleMessage(Vehicle *vehicle, const mavlink_mes
         _sensorHealthByInstance.insert(value.sensor_instance_id, sensorStatus);
         emit sensorHealthStatusesChanged();
 
+        _sensorHealthAvailable.setRawValue(true);
+        _setTelemetryAvailable(true);
+        break;
+    }
+    case MAVLINK_MSG_ID_FCU_SENSOR_METRICS: {
+        mavlink_fcu_sensor_metrics_t value{};
+        mavlink_msg_fcu_sensor_metrics_decode(&message, &value);
+        constexpr quint32 validMetricBits = 0x3FU;
+        constexpr quint8 validVisibilityBits = 0x0FU;
+        if (value.time_boot_us == 0 ||
+            (value.validity_mask & ~validMetricBits) != 0 ||
+            (value.gnss_visibility_mask & ~validVisibilityBits) != 0 ||
+            !std::isfinite(value.imu_attitude_error_deg) || value.imu_attitude_error_deg < 0.0F ||
+            !std::isfinite(value.gyro_bias_stability_dps) || value.gyro_bias_stability_dps < 0.0F ||
+            !std::isfinite(value.mag_interference_gauss) || value.mag_interference_gauss < 0.0F ||
+            !std::isfinite(value.baro_drift_m_per_min) || value.baro_drift_m_per_min < 0.0F ||
+            !std::isfinite(value.vibration_rms_g) || value.vibration_rms_g < 0.0F ||
+            value.gps_sats > 64 || value.beidou_sats > 64 ||
+            value.galileo_sats > 64 || value.other_sats > 64 ||
+            !_acceptTelemetryProfile(value.boot_id, value.profile_id) ||
+            !_acceptTelemetryMessage(value.boot_id, value.time_boot_us, _lastSensorMetricsTimeBootUs)) {
+            return;
+        }
+        _commitTelemetryProfile(value.profile_id);
+        _markFamilyReceived(QStringLiteral("sensorHealth"));
+        _sensorMetricsValidityMask.setRawValue(value.validity_mask);
+        _sensorImuAttitudeErrorDeg.setRawValue(value.imu_attitude_error_deg);
+        _sensorGyroBiasStabilityDps.setRawValue(value.gyro_bias_stability_dps);
+        _sensorMagInterferenceGauss.setRawValue(value.mag_interference_gauss);
+        _sensorBaroDriftMPerMin.setRawValue(value.baro_drift_m_per_min);
+        _sensorVibrationRmsG.setRawValue(value.vibration_rms_g);
+        _gnssVisibilityMask.setRawValue(value.gnss_visibility_mask);
+        _gnssGpsSats.setRawValue(value.gps_sats);
+        _gnssBeidouSats.setRawValue(value.beidou_sats);
+        _gnssGalileoSats.setRawValue(value.galileo_sats);
+        _gnssOtherSats.setRawValue(value.other_sats);
         _sensorHealthAvailable.setRawValue(true);
         _setTelemetryAvailable(true);
         break;

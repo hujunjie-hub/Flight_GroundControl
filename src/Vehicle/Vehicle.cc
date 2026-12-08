@@ -17,6 +17,7 @@
 #include "VehicleLocalPositionSetpointFactGroup.h"
 #include "VehicleRPMFactGroup.h"
 #include "VehicleSetpointFactGroup.h"
+#include "VehicleMemoryFactGroup.h"
 #include "VehicleTemperatureFactGroup.h"
 #include "VehicleVibrationFactGroup.h"
 #include "VehicleWindFactGroup.h"
@@ -320,6 +321,7 @@ void Vehicle::_commonInit(LinkInterface* link)
     _windFactGroup                  = new VehicleWindFactGroup(this);
     _vibrationFactGroup             = new VehicleVibrationFactGroup(this);
     _temperatureFactGroup           = new VehicleTemperatureFactGroup(this);
+    _memoryFactGroup                = new VehicleMemoryFactGroup(this);
     _clockFactGroup                 = new VehicleClockFactGroup(this);
     _setpointFactGroup              = new VehicleSetpointFactGroup(this);
     _distanceSensorFactGroup        = new VehicleDistanceSensorFactGroup(this);
@@ -354,6 +356,7 @@ void Vehicle::_commonInit(LinkInterface* link)
     _addFactGroup(_windFactGroup,              _windFactGroupName);
     _addFactGroup(_vibrationFactGroup,         _vibrationFactGroupName);
     _addFactGroup(_temperatureFactGroup,       _temperatureFactGroupName);
+    _addFactGroup(_memoryFactGroup,            _memoryFactGroupName);
     _addFactGroup(_clockFactGroup,             _clockFactGroupName);
     _addFactGroup(_setpointFactGroup,          _setpointFactGroupName);
     _addFactGroup(_distanceSensorFactGroup,    _distanceSensorFactGroupName);
@@ -427,6 +430,7 @@ FactGroup* Vehicle::gpsAggregateFactGroup()         { return _gpsAggregateFactGr
 FactGroup* Vehicle::windFactGroup()                 { return _windFactGroup; }
 FactGroup* Vehicle::vibrationFactGroup()            { return _vibrationFactGroup; }
 FactGroup* Vehicle::temperatureFactGroup()          { return _temperatureFactGroup; }
+FactGroup* Vehicle::memoryFactGroup()               { return _memoryFactGroup; }
 FactGroup* Vehicle::clockFactGroup()                { return _clockFactGroup; }
 FactGroup* Vehicle::setpointFactGroup()             { return _setpointFactGroup; }
 FactGroup* Vehicle::distanceSensorFactGroup()       { return _distanceSensorFactGroup; }
@@ -551,6 +555,14 @@ void Vehicle::_mavlinkMessageReceived(LinkInterface* link, mavlink_message_t mes
 
     // We give the link manager first whack since it it reponsible for adding new links
     _vehicleLinkManager->mavlinkMessageReceived(link, message);
+
+    // Keep firmware identity in sync with every AUTOPILOT_VERSION frame. The initial
+    // connect request owns capabilities negotiation, but the identity itself must not
+    // depend on that request/ack handshake completing: a lost COMMAND_ACK would otherwise
+    // hide the firmware git hash and disable registered model profiles.
+    if (message.msgid == MAVLINK_MSG_ID_AUTOPILOT_VERSION) {
+        _handleAutopilotVersionIdentity(message);
+    }
 
     //-- Check link status
     _messagesReceived++;
@@ -773,6 +785,40 @@ void Vehicle::_mavlinkMessageReceived(LinkInterface* link, mavlink_message_t mes
     // This must be emitted after the vehicle processes the message. This way the vehicle state is up to date when anyone else
     // does processing.
     emit mavlinkMessageReceived(message);
+}
+
+void Vehicle::_handleAutopilotVersionIdentity(const mavlink_message_t &message)
+{
+    mavlink_autopilot_version_t autopilotVersion{};
+    mavlink_msg_autopilot_version_decode(&message, &autopilotVersion);
+
+    if (autopilotVersion.flight_sw_version != 0) {
+        const int majorVersion = (autopilotVersion.flight_sw_version >> (8 * 3)) & 0xFF;
+        const int minorVersion = (autopilotVersion.flight_sw_version >> (8 * 2)) & 0xFF;
+        const int patchVersion = (autopilotVersion.flight_sw_version >> (8 * 1)) & 0xFF;
+        const auto versionType =
+            static_cast<FIRMWARE_VERSION_TYPE>((autopilotVersion.flight_sw_version >> (8 * 0)) & 0xFF);
+        setFirmwareVersion(majorVersion, minorVersion, patchVersion, versionType);
+    }
+
+    QString gitHash;
+    if (px4Firmware()) {
+        for (int index = 7; index >= 0; --index) {
+            gitHash.append(QStringLiteral("%1").arg(autopilotVersion.flight_custom_version[index],
+                                                     2, 16, QLatin1Char('0')));
+        }
+    } else {
+        char nullStr[9];
+        strncpy(nullStr, reinterpret_cast<const char *>(autopilotVersion.flight_custom_version), 8);
+        nullStr[8] = 0;
+        gitHash = QString::fromLatin1(nullStr);
+    }
+
+    if (_gitHash != gitHash) {
+        _gitHash = gitHash;
+        emit gitHashChanged(_gitHash);
+    }
+
 }
 
 void Vehicle::_handleCameraFeedback(const mavlink_message_t& message)

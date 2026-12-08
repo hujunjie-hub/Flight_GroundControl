@@ -1,0 +1,12 @@
+{
+    "version": 1,
+    "fileType": "FactMetaData",
+    "QGC.MetaData.Facts": [
+        {
+            "name": "memFreeBytes",
+            "shortDesc": "Free Heap",
+            "type": "uint32",
+            "units": "bytes"
+        }
+    ]
+}

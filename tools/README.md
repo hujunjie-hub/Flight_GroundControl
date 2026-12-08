@@ -394,6 +394,23 @@ pip install pymavlink
 
 See [simulation/README.md](simulation/README.md) for details.
 
+### Flight 固件 SIL + 大屏联调
+
+固件项目 `D:\STM32Project\Flight` 的 Host SIL 通过 UDP 发布 `FCU_*` 遥测。以下脚本在固件仓库的
+`build/validation/sim/<name>/` 与 `work/<name>/` 下自动挑选最新的 `sil_flight.exe`，
+启动 SIL 与 Windows Release 地面站，并直接打开 Flight 大屏控制台：
+
+```powershell
+pwsh tools/flight/Start-FlightBigScreen.ps1
+pwsh tools/flight/Start-FlightBigScreen.ps1 -UdpPort 14676 -Scenario Ground
+pwsh tools/flight/Start-FlightBigScreen.ps1 -SilPath <sil_flight.exe>
+pwsh tools/flight/Start-FlightBigScreen.ps1 -NoBigScreen     # 只联机，进入普通飞行视图
+pwsh tools/flight/Start-FlightBigScreen.ps1 -StopSil         # 结束 SIL
+```
+
+大屏内按 `Esc` 返回飞行视图。协议对齐与数据语义门控见
+[Flight 大屏控制台复刻规范](../spec/Flight-大屏控制台-复刻规范.md) 第 5 节。
+
 ## Translation Tools
 
 Scripts in `translations/` manage internationalization.

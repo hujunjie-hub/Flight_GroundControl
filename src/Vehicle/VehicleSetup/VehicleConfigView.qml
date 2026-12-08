@@ -236,7 +236,11 @@ Rectangle {
             _selectedComponentIndex = -1
             _selectedSectionIndex = -1
             if (_fullParameterVehicleAvailable) {
-                panelLoader.setSource("qrc:/qml/QGroundControl/VehicleSetup/SetupParameterEditor.qml")
+                if (_flightLayout) {
+                    panelLoader.setSource("qrc:/qml/QGroundControl/FlightBigScreen/pages/ParametersPage.qml")
+                } else {
+                    panelLoader.setSourceComponent(standardParametersComponent)
+                }
             } else {
                 // Keep the entry reachable while the link is still downloading
                 // parameters, when the vehicle is disconnected, or when the
@@ -367,6 +371,12 @@ Rectangle {
     }
 
     Component {
+        id: standardParametersComponent
+
+        ParameterEditor { }
+    }
+
+    Component {
         id: parametersUnavailableComponent
 
         Rectangle {
@@ -432,12 +442,56 @@ Rectangle {
     }
 
     Rectangle {
-        anchors.left: parent.left
-        anchors.top: parent.top
-        anchors.bottom: parent.bottom
-        width: leftPanel.x + leftPanel.width + _flightSidebarDividerInset
-        color: _flightLayout ? "#061F27" : "#253330"
-        visible: _flightLayout && !_parameterCenterFullPage
+        id:               flightSidebarBackdrop
+        anchors.left:     parent.left
+        anchors.top:      parent.top
+        anchors.bottom:   parent.bottom
+        width:            leftPanel.x + leftPanel.width + _flightSidebarDividerInset
+        color:            _flightLayout ? "#061F27" : "#253330"
+        visible:          _flightLayout && !_parameterCenterFullPage
+
+        gradient: Gradient {
+            orientation: Gradient.Horizontal
+            GradientStop { position: 0.0; color: "#041A21" }
+            GradientStop { position: 0.7; color: "#06232B" }
+            GradientStop { position: 1.0; color: "#07272F" }
+        }
+
+        // Static circuit-like texture keeps the navigation rail from reading as a flat block.
+        Canvas {
+            anchors.fill: parent
+            visible:      vehicleConfigView._flightLayout
+            opacity:      0.55
+            onWidthChanged: requestPaint()
+            onHeightChanged: requestPaint()
+            onPaint: {
+                const ctx = getContext("2d")
+                if (!ctx) return
+                ctx.clearRect(0, 0, width, height)
+                ctx.strokeStyle = "rgba(18, 168, 182, 0.10)"
+                ctx.lineWidth = 1
+                const step = Math.max(28, ScreenTools.defaultFontPixelHeight * 1.6)
+                for (let y = step; y < height; y += step) {
+                    ctx.beginPath()
+                    ctx.moveTo(0, y)
+                    ctx.lineTo(width, y)
+                    ctx.stroke()
+                }
+                const diagonal = Math.max(24, ScreenTools.defaultFontPixelWidth * 3)
+                for (let x = -height; x < width + height; x += diagonal * 2) {
+                    ctx.beginPath()
+                    ctx.moveTo(x, 0)
+                    ctx.lineTo(x + height * 0.45, height)
+                    ctx.stroke()
+                }
+                const glow = ctx.createLinearGradient(0, 0, 0, height)
+                glow.addColorStop(0, "rgba(18, 186, 198, 0.10)")
+                glow.addColorStop(0.35, "rgba(18, 186, 198, 0.02)")
+                glow.addColorStop(1, "rgba(18, 186, 198, 0.06)")
+                ctx.fillStyle = glow
+                ctx.fillRect(0, 0, width, height)
+            }
+        }
     }
 
     ColumnLayout {
@@ -699,7 +753,7 @@ Rectangle {
                     text:               _flightLayout ? qsTr("Firmware") : qsTr("Flight Firmware")
                     Layout.fillWidth:   true
                     checked:            vehicleConfigView._selectedSpecial === "flightFirmware"
-                    onClicked:          showPanel("flightFirmware", "qrc:/qml/QGroundControl/VehicleSetup/FlightFirmwareInstall.qml")
+                    onClicked:          showPanel("flightFirmware", "qrc:/qml/QGroundControl/FlightBigScreen/pages/FirmwarePage.qml")
                 }
             }
         }

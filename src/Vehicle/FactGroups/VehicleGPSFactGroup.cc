@@ -4,6 +4,7 @@
 #include "QGCLoggingCategory.h"
 #include "development/mavlink_msg_gnss_integrity.h"
 
+#include <QtCore/QDateTime>
 #include <QtPositioning/QGeoCoordinate>
 
 VehicleGPSFactGroup::VehicleGPSFactGroup(QObject *parent)
@@ -59,6 +60,9 @@ void VehicleGPSFactGroup::handleMessage(Vehicle *vehicle, const mavlink_message_
         break;
     case MAVLINK_MSG_ID_GNSS_INTEGRITY:
         _handleGnssIntegrity(message);
+        break;
+    case MAVLINK_MSG_ID_GPS_STATUS:
+        _handleGpsStatus(message);
         break;
     default:
         break;
@@ -131,4 +135,26 @@ void VehicleGPSFactGroup::_handleGnssIntegrity(const mavlink_message_t& message)
     postProcessingQuality()->setRawValue(gnssIntegrity.post_processing_quality);
 
     emit gnssIntegrityReceived();
+}
+
+void VehicleGPSFactGroup::_handleGpsStatus(const mavlink_message_t &message)
+{
+    mavlink_gps_status_t status{};
+    mavlink_msg_gps_status_decode(&message, &status);
+
+    QVariantList satellites;
+    const unsigned visible = qMin<unsigned>(status.satellites_visible, 20u);
+    satellites.reserve(static_cast<int>(visible));
+    for (unsigned index = 0; index < visible; ++index) {
+        QVariantMap satellite;
+        satellite.insert(QStringLiteral("prn"), status.satellite_prn[index]);
+        satellite.insert(QStringLiteral("used"), status.satellite_used[index] != 0);
+        satellite.insert(QStringLiteral("elevation"), status.satellite_elevation[index]);
+        satellite.insert(QStringLiteral("azimuth"), status.satellite_azimuth[index]);
+        satellite.insert(QStringLiteral("snr"), status.satellite_snr[index]);
+        satellites.append(satellite);
+    }
+    _satellites = satellites;
+    _satelliteSampleTimeMs = QDateTime::currentMSecsSinceEpoch();
+    emit satellitesChanged();
 }

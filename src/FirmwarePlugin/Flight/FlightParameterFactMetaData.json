@@ -1426,6 +1426,2471 @@
       "sourceFile": "SIL runtime",
       "sourcePath": "simulation.telemetry_hz",
       "sourceKind": "scalar"
+    },
+    {
+      "name": "CAL_ACC_OK",
+      "type": "float",
+      "group": "传感器校准",
+      "shortDescription": "加速度校准有效",
+      "longDescription": "1 表示本次上电已完成加速度六面校准。",
+      "units": "flag",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0,
+      "decimalPlaces": 4,
+      "domain": "INS",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "READ_ONLY",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": true,
+      "sourceFile": "calibration.yaml",
+      "sourcePath": "parameters.10.value",
+      "sourceKind": "stored"
+    },
+    {
+      "name": "CAL_ACC_SX",
+      "type": "float",
+      "group": "传感器校准",
+      "shortDescription": "加速度比例 X",
+      "longDescription": "加速度计 X 轴比例修正。1.0 表示不修正。",
+      "units": "scale",
+      "min": 0.8,
+      "max": 1.2,
+      "default": 1.0,
+      "decimalPlaces": 4,
+      "domain": "INS",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "READ_ONLY",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": true,
+      "sourceFile": "calibration.yaml",
+      "sourcePath": "parameters.7.value",
+      "sourceKind": "stored"
+    },
+    {
+      "name": "CAL_ACC_SY",
+      "type": "float",
+      "group": "传感器校准",
+      "shortDescription": "加速度比例 Y",
+      "longDescription": "加速度计 Y 轴比例修正。1.0 表示不修正。",
+      "units": "scale",
+      "min": 0.8,
+      "max": 1.2,
+      "default": 1.0,
+      "decimalPlaces": 4,
+      "domain": "INS",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "READ_ONLY",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": true,
+      "sourceFile": "calibration.yaml",
+      "sourcePath": "parameters.8.value",
+      "sourceKind": "stored"
+    },
+    {
+      "name": "CAL_ACC_SZ",
+      "type": "float",
+      "group": "传感器校准",
+      "shortDescription": "加速度比例 Z",
+      "longDescription": "加速度计 Z 轴比例修正。1.0 表示不修正。",
+      "units": "scale",
+      "min": 0.8,
+      "max": 1.2,
+      "default": 1.0,
+      "decimalPlaces": 4,
+      "domain": "INS",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "READ_ONLY",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": true,
+      "sourceFile": "calibration.yaml",
+      "sourcePath": "parameters.9.value",
+      "sourceKind": "stored"
+    },
+    {
+      "name": "CAL_ACC_X",
+      "type": "float",
+      "group": "传感器校准",
+      "shortDescription": "加速度零偏 X",
+      "longDescription": "加速度计零偏，机体 X 轴。六面校准写入。",
+      "units": "m/s²",
+      "min": -5.0,
+      "max": 5.0,
+      "default": 0.0,
+      "decimalPlaces": 4,
+      "domain": "INS",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "READ_ONLY",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": true,
+      "sourceFile": "calibration.yaml",
+      "sourcePath": "parameters.4.value",
+      "sourceKind": "stored"
+    },
+    {
+      "name": "CAL_ACC_Y",
+      "type": "float",
+      "group": "传感器校准",
+      "shortDescription": "加速度零偏 Y",
+      "longDescription": "加速度计零偏，机体 Y 轴。六面校准写入。",
+      "units": "m/s²",
+      "min": -5.0,
+      "max": 5.0,
+      "default": 0.0,
+      "decimalPlaces": 4,
+      "domain": "INS",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "READ_ONLY",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": true,
+      "sourceFile": "calibration.yaml",
+      "sourcePath": "parameters.5.value",
+      "sourceKind": "stored"
+    },
+    {
+      "name": "CAL_ACC_Z",
+      "type": "float",
+      "group": "传感器校准",
+      "shortDescription": "加速度零偏 Z",
+      "longDescription": "加速度计零偏，机体 Z 轴。六面校准写入。",
+      "units": "m/s²",
+      "min": -5.0,
+      "max": 5.0,
+      "default": 0.0,
+      "decimalPlaces": 4,
+      "domain": "INS",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "READ_ONLY",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": true,
+      "sourceFile": "calibration.yaml",
+      "sourcePath": "parameters.6.value",
+      "sourceKind": "stored"
+    },
+    {
+      "name": "CAL_BARO_P0",
+      "type": "float",
+      "group": "传感器校准",
+      "shortDescription": "气压基准压力",
+      "longDescription": "气压高度零点使用的海平面压力。地面气压校准写入。",
+      "units": "Pa",
+      "min": 80000.0,
+      "max": 110000.0,
+      "default": 101325.0,
+      "decimalPlaces": 2,
+      "domain": "INS",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "READ_ONLY",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": true,
+      "sourceFile": "calibration.yaml",
+      "sourcePath": "parameters.21.value",
+      "sourceKind": "stored"
+    },
+    {
+      "name": "CAL_GYRO_OK",
+      "type": "float",
+      "group": "传感器校准",
+      "shortDescription": "陀螺校准有效",
+      "longDescription": "1 表示本次上电已完成陀螺零偏校准。",
+      "units": "flag",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0,
+      "decimalPlaces": 4,
+      "domain": "INS",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "READ_ONLY",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": true,
+      "sourceFile": "calibration.yaml",
+      "sourcePath": "parameters.3.value",
+      "sourceKind": "stored"
+    },
+    {
+      "name": "CAL_GYRO_X",
+      "type": "float",
+      "group": "传感器校准",
+      "shortDescription": "陀螺零偏 X",
+      "longDescription": "静止时角速度零偏，绕机体 X 轴。由陀螺校准写入。",
+      "units": "dps",
+      "min": -20.0,
+      "max": 20.0,
+      "default": 0.0,
+      "decimalPlaces": 3,
+      "domain": "INS",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "READ_ONLY",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": true,
+      "sourceFile": "calibration.yaml",
+      "sourcePath": "parameters.0.value",
+      "sourceKind": "stored"
+    },
+    {
+      "name": "CAL_GYRO_Y",
+      "type": "float",
+      "group": "传感器校准",
+      "shortDescription": "陀螺零偏 Y",
+      "longDescription": "静止时角速度零偏，绕机体 Y 轴。由陀螺校准写入。",
+      "units": "dps",
+      "min": -20.0,
+      "max": 20.0,
+      "default": 0.0,
+      "decimalPlaces": 3,
+      "domain": "INS",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "READ_ONLY",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": true,
+      "sourceFile": "calibration.yaml",
+      "sourcePath": "parameters.1.value",
+      "sourceKind": "stored"
+    },
+    {
+      "name": "CAL_GYRO_Z",
+      "type": "float",
+      "group": "传感器校准",
+      "shortDescription": "陀螺零偏 Z",
+      "longDescription": "静止时角速度零偏，绕机体 Z 轴。由陀螺校准写入。",
+      "units": "dps",
+      "min": -20.0,
+      "max": 20.0,
+      "default": 0.0,
+      "decimalPlaces": 3,
+      "domain": "INS",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "READ_ONLY",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": true,
+      "sourceFile": "calibration.yaml",
+      "sourcePath": "parameters.2.value",
+      "sourceKind": "stored"
+    },
+    {
+      "name": "CAL_LVL_OK",
+      "type": "float",
+      "group": "传感器校准",
+      "shortDescription": "水平校准有效",
+      "longDescription": "1 表示本次上电已完成水平校准。",
+      "units": "flag",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0,
+      "decimalPlaces": 4,
+      "domain": "INS",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "READ_ONLY",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": true,
+      "sourceFile": "calibration.yaml",
+      "sourcePath": "parameters.20.value",
+      "sourceKind": "stored"
+    },
+    {
+      "name": "CAL_LVL_PITCH",
+      "type": "float",
+      "group": "传感器校准",
+      "shortDescription": "水平校准俯仰",
+      "longDescription": "载体水平放置时姿态应显示的俯仰角修正量。",
+      "units": "deg",
+      "min": -10.0,
+      "max": 10.0,
+      "default": 0.0,
+      "decimalPlaces": 3,
+      "domain": "INS",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "READ_ONLY",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": true,
+      "sourceFile": "calibration.yaml",
+      "sourcePath": "parameters.19.value",
+      "sourceKind": "stored"
+    },
+    {
+      "name": "CAL_LVL_ROLL",
+      "type": "float",
+      "group": "传感器校准",
+      "shortDescription": "水平校准滚转",
+      "longDescription": "载体水平放置时姿态应显示的滚转角修正量。",
+      "units": "deg",
+      "min": -10.0,
+      "max": 10.0,
+      "default": 0.0,
+      "decimalPlaces": 3,
+      "domain": "INS",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "READ_ONLY",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": true,
+      "sourceFile": "calibration.yaml",
+      "sourcePath": "parameters.18.value",
+      "sourceKind": "stored"
+    },
+    {
+      "name": "CAL_MAG_OK",
+      "type": "float",
+      "group": "传感器校准",
+      "shortDescription": "磁罗盘校准有效",
+      "longDescription": "1 表示本次上电已完成磁罗盘校准。",
+      "units": "flag",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0,
+      "decimalPlaces": 4,
+      "domain": "INS",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "READ_ONLY",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": true,
+      "sourceFile": "calibration.yaml",
+      "sourcePath": "parameters.17.value",
+      "sourceKind": "stored"
+    },
+    {
+      "name": "CAL_MAG_SX",
+      "type": "float",
+      "group": "传感器校准",
+      "shortDescription": "磁力计软铁 X",
+      "longDescription": "磁力计 X 轴软铁比例。1.0 表示不修正。",
+      "units": "scale",
+      "min": 0.5,
+      "max": 2.0,
+      "default": 1.0,
+      "decimalPlaces": 4,
+      "domain": "INS",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "READ_ONLY",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": true,
+      "sourceFile": "calibration.yaml",
+      "sourcePath": "parameters.14.value",
+      "sourceKind": "stored"
+    },
+    {
+      "name": "CAL_MAG_SY",
+      "type": "float",
+      "group": "传感器校准",
+      "shortDescription": "磁力计软铁 Y",
+      "longDescription": "磁力计 Y 轴软铁比例。1.0 表示不修正。",
+      "units": "scale",
+      "min": 0.5,
+      "max": 2.0,
+      "default": 1.0,
+      "decimalPlaces": 4,
+      "domain": "INS",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "READ_ONLY",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": true,
+      "sourceFile": "calibration.yaml",
+      "sourcePath": "parameters.15.value",
+      "sourceKind": "stored"
+    },
+    {
+      "name": "CAL_MAG_SZ",
+      "type": "float",
+      "group": "传感器校准",
+      "shortDescription": "磁力计软铁 Z",
+      "longDescription": "磁力计 Z 轴软铁比例。1.0 表示不修正。",
+      "units": "scale",
+      "min": 0.5,
+      "max": 2.0,
+      "default": 1.0,
+      "decimalPlaces": 4,
+      "domain": "INS",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "READ_ONLY",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": true,
+      "sourceFile": "calibration.yaml",
+      "sourcePath": "parameters.16.value",
+      "sourceKind": "stored"
+    },
+    {
+      "name": "CAL_MAG_X",
+      "type": "float",
+      "group": "传感器校准",
+      "shortDescription": "磁力计硬铁 X",
+      "longDescription": "磁力计硬铁偏移，机体 X 轴。磁罗盘校准写入。",
+      "units": "µT",
+      "min": -500.0,
+      "max": 500.0,
+      "default": 0.0,
+      "decimalPlaces": 3,
+      "domain": "INS",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "READ_ONLY",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": true,
+      "sourceFile": "calibration.yaml",
+      "sourcePath": "parameters.11.value",
+      "sourceKind": "stored"
+    },
+    {
+      "name": "CAL_MAG_Y",
+      "type": "float",
+      "group": "传感器校准",
+      "shortDescription": "磁力计硬铁 Y",
+      "longDescription": "磁力计硬铁偏移，机体 Y 轴。磁罗盘校准写入。",
+      "units": "µT",
+      "min": -500.0,
+      "max": 500.0,
+      "default": 0.0,
+      "decimalPlaces": 3,
+      "domain": "INS",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "READ_ONLY",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": true,
+      "sourceFile": "calibration.yaml",
+      "sourcePath": "parameters.12.value",
+      "sourceKind": "stored"
+    },
+    {
+      "name": "CAL_MAG_Z",
+      "type": "float",
+      "group": "传感器校准",
+      "shortDescription": "磁力计硬铁 Z",
+      "longDescription": "磁力计硬铁偏移，机体 Z 轴。磁罗盘校准写入。",
+      "units": "µT",
+      "min": -500.0,
+      "max": 500.0,
+      "default": 0.0,
+      "decimalPlaces": 3,
+      "domain": "INS",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "READ_ONLY",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": true,
+      "sourceFile": "calibration.yaml",
+      "sourcePath": "parameters.13.value",
+      "sourceKind": "stored"
+    },
+    {
+      "name": "RC_AUX_10",
+      "type": "float",
+      "group": "遥控飞行模式",
+      "shortDescription": "辅助开关 10",
+      "longDescription": "高档触发，0 无，1 角速度，2 姿态，3 定高，4 定点。",
+      "units": "",
+      "min": 0.0,
+      "max": 4.0,
+      "default": 0.0,
+      "decimalPlaces": 4,
+      "domain": "FMS",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "calibration.yaml",
+      "sourcePath": "parameters.50.value",
+      "sourceKind": "stored"
+    },
+    {
+      "name": "RC_AUX_11",
+      "type": "float",
+      "group": "遥控飞行模式",
+      "shortDescription": "辅助开关 11",
+      "longDescription": "高档触发，0 无，1 角速度，2 姿态，3 定高，4 定点。",
+      "units": "",
+      "min": 0.0,
+      "max": 4.0,
+      "default": 0.0,
+      "decimalPlaces": 4,
+      "domain": "FMS",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "calibration.yaml",
+      "sourcePath": "parameters.51.value",
+      "sourceKind": "stored"
+    },
+    {
+      "name": "RC_AUX_12",
+      "type": "float",
+      "group": "遥控飞行模式",
+      "shortDescription": "辅助开关 12",
+      "longDescription": "高档触发，0 无，1 角速度，2 姿态，3 定高，4 定点。",
+      "units": "",
+      "min": 0.0,
+      "max": 4.0,
+      "default": 0.0,
+      "decimalPlaces": 4,
+      "domain": "FMS",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "calibration.yaml",
+      "sourcePath": "parameters.52.value",
+      "sourceKind": "stored"
+    },
+    {
+      "name": "RC_AUX_13",
+      "type": "float",
+      "group": "遥控飞行模式",
+      "shortDescription": "辅助开关 13",
+      "longDescription": "高档触发，0 无，1 角速度，2 姿态，3 定高，4 定点。",
+      "units": "",
+      "min": 0.0,
+      "max": 4.0,
+      "default": 0.0,
+      "decimalPlaces": 4,
+      "domain": "FMS",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "calibration.yaml",
+      "sourcePath": "parameters.53.value",
+      "sourceKind": "stored"
+    },
+    {
+      "name": "RC_AUX_14",
+      "type": "float",
+      "group": "遥控飞行模式",
+      "shortDescription": "辅助开关 14",
+      "longDescription": "高档触发，0 无，1 角速度，2 姿态，3 定高，4 定点。",
+      "units": "",
+      "min": 0.0,
+      "max": 4.0,
+      "default": 0.0,
+      "decimalPlaces": 4,
+      "domain": "FMS",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "calibration.yaml",
+      "sourcePath": "parameters.54.value",
+      "sourceKind": "stored"
+    },
+    {
+      "name": "RC_AUX_15",
+      "type": "float",
+      "group": "遥控飞行模式",
+      "shortDescription": "辅助开关 15",
+      "longDescription": "高档触发，0 无，1 角速度，2 姿态，3 定高，4 定点。",
+      "units": "",
+      "min": 0.0,
+      "max": 4.0,
+      "default": 0.0,
+      "decimalPlaces": 4,
+      "domain": "FMS",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "calibration.yaml",
+      "sourcePath": "parameters.55.value",
+      "sourceKind": "stored"
+    },
+    {
+      "name": "RC_AUX_16",
+      "type": "float",
+      "group": "遥控飞行模式",
+      "shortDescription": "辅助开关 16",
+      "longDescription": "高档触发，0 无，1 角速度，2 姿态，3 定高，4 定点。",
+      "units": "",
+      "min": 0.0,
+      "max": 4.0,
+      "default": 0.0,
+      "decimalPlaces": 4,
+      "domain": "FMS",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "calibration.yaml",
+      "sourcePath": "parameters.56.value",
+      "sourceKind": "stored"
+    },
+    {
+      "name": "RC_AUX_6",
+      "type": "float",
+      "group": "遥控飞行模式",
+      "shortDescription": "辅助开关 6",
+      "longDescription": "高档触发，0 无，1 角速度，2 姿态，3 定高，4 定点。",
+      "units": "",
+      "min": 0.0,
+      "max": 4.0,
+      "default": 0.0,
+      "decimalPlaces": 4,
+      "domain": "FMS",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "calibration.yaml",
+      "sourcePath": "parameters.46.value",
+      "sourceKind": "stored"
+    },
+    {
+      "name": "RC_AUX_7",
+      "type": "float",
+      "group": "遥控飞行模式",
+      "shortDescription": "辅助开关 7",
+      "longDescription": "高档触发，0 无，1 角速度，2 姿态，3 定高，4 定点。",
+      "units": "",
+      "min": 0.0,
+      "max": 4.0,
+      "default": 0.0,
+      "decimalPlaces": 4,
+      "domain": "FMS",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "calibration.yaml",
+      "sourcePath": "parameters.47.value",
+      "sourceKind": "stored"
+    },
+    {
+      "name": "RC_AUX_8",
+      "type": "float",
+      "group": "遥控飞行模式",
+      "shortDescription": "辅助开关 8",
+      "longDescription": "高档触发，0 无，1 角速度，2 姿态，3 定高，4 定点。",
+      "units": "",
+      "min": 0.0,
+      "max": 4.0,
+      "default": 0.0,
+      "decimalPlaces": 4,
+      "domain": "FMS",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "calibration.yaml",
+      "sourcePath": "parameters.48.value",
+      "sourceKind": "stored"
+    },
+    {
+      "name": "RC_AUX_9",
+      "type": "float",
+      "group": "遥控飞行模式",
+      "shortDescription": "辅助开关 9",
+      "longDescription": "高档触发，0 无，1 角速度，2 姿态，3 定高，4 定点。",
+      "units": "",
+      "min": 0.0,
+      "max": 4.0,
+      "default": 0.0,
+      "decimalPlaces": 4,
+      "domain": "FMS",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "calibration.yaml",
+      "sourcePath": "parameters.49.value",
+      "sourceKind": "stored"
+    },
+    {
+      "name": "RC_CAL_OK",
+      "type": "float",
+      "group": "遥控校准",
+      "shortDescription": "遥控校准有效",
+      "longDescription": "1 表示本次上电已完成遥控行程校准。",
+      "units": "flag",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0,
+      "decimalPlaces": 4,
+      "domain": "FMS",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "READ_ONLY",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": true,
+      "sourceFile": "calibration.yaml",
+      "sourcePath": "parameters.38.value",
+      "sourceKind": "stored"
+    },
+    {
+      "name": "RC_MAX_1",
+      "type": "float",
+      "group": "遥控校准",
+      "shortDescription": "遥控通道 1 最大值",
+      "longDescription": "横滚通道行程最大值（CRSF 原始计数）。",
+      "units": "raw",
+      "min": 0.0,
+      "max": 2047.0,
+      "default": 1811.0,
+      "decimalPlaces": 2,
+      "domain": "FMS",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "READ_ONLY",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": true,
+      "sourceFile": "calibration.yaml",
+      "sourcePath": "parameters.23.value",
+      "sourceKind": "stored"
+    },
+    {
+      "name": "RC_MAX_2",
+      "type": "float",
+      "group": "遥控校准",
+      "shortDescription": "遥控通道 2 最大值",
+      "longDescription": "俯仰通道行程最大值（CRSF 原始计数）。",
+      "units": "raw",
+      "min": 0.0,
+      "max": 2047.0,
+      "default": 1811.0,
+      "decimalPlaces": 2,
+      "domain": "FMS",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "READ_ONLY",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": true,
+      "sourceFile": "calibration.yaml",
+      "sourcePath": "parameters.26.value",
+      "sourceKind": "stored"
+    },
+    {
+      "name": "RC_MAX_3",
+      "type": "float",
+      "group": "遥控校准",
+      "shortDescription": "遥控通道 3 最大值",
+      "longDescription": "油门通道行程最大值（CRSF 原始计数）。",
+      "units": "raw",
+      "min": 0.0,
+      "max": 2047.0,
+      "default": 1811.0,
+      "decimalPlaces": 2,
+      "domain": "FMS",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "READ_ONLY",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": true,
+      "sourceFile": "calibration.yaml",
+      "sourcePath": "parameters.29.value",
+      "sourceKind": "stored"
+    },
+    {
+      "name": "RC_MAX_4",
+      "type": "float",
+      "group": "遥控校准",
+      "shortDescription": "遥控通道 4 最大值",
+      "longDescription": "偏航通道行程最大值（CRSF 原始计数）。",
+      "units": "raw",
+      "min": 0.0,
+      "max": 2047.0,
+      "default": 1811.0,
+      "decimalPlaces": 2,
+      "domain": "FMS",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "READ_ONLY",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": true,
+      "sourceFile": "calibration.yaml",
+      "sourcePath": "parameters.32.value",
+      "sourceKind": "stored"
+    },
+    {
+      "name": "RC_MIN_1",
+      "type": "float",
+      "group": "遥控校准",
+      "shortDescription": "遥控通道 1 最小值",
+      "longDescription": "横滚通道行程最小值（CRSF 原始计数）。",
+      "units": "raw",
+      "min": 0.0,
+      "max": 2047.0,
+      "default": 172.0,
+      "decimalPlaces": 2,
+      "domain": "FMS",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "READ_ONLY",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": true,
+      "sourceFile": "calibration.yaml",
+      "sourcePath": "parameters.22.value",
+      "sourceKind": "stored"
+    },
+    {
+      "name": "RC_MIN_2",
+      "type": "float",
+      "group": "遥控校准",
+      "shortDescription": "遥控通道 2 最小值",
+      "longDescription": "俯仰通道行程最小值（CRSF 原始计数）。",
+      "units": "raw",
+      "min": 0.0,
+      "max": 2047.0,
+      "default": 172.0,
+      "decimalPlaces": 2,
+      "domain": "FMS",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "READ_ONLY",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": true,
+      "sourceFile": "calibration.yaml",
+      "sourcePath": "parameters.25.value",
+      "sourceKind": "stored"
+    },
+    {
+      "name": "RC_MIN_3",
+      "type": "float",
+      "group": "遥控校准",
+      "shortDescription": "遥控通道 3 最小值",
+      "longDescription": "油门通道行程最小值（CRSF 原始计数）。",
+      "units": "raw",
+      "min": 0.0,
+      "max": 2047.0,
+      "default": 172.0,
+      "decimalPlaces": 2,
+      "domain": "FMS",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "READ_ONLY",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": true,
+      "sourceFile": "calibration.yaml",
+      "sourcePath": "parameters.28.value",
+      "sourceKind": "stored"
+    },
+    {
+      "name": "RC_MIN_4",
+      "type": "float",
+      "group": "遥控校准",
+      "shortDescription": "遥控通道 4 最小值",
+      "longDescription": "偏航通道行程最小值（CRSF 原始计数）。",
+      "units": "raw",
+      "min": 0.0,
+      "max": 2047.0,
+      "default": 172.0,
+      "decimalPlaces": 2,
+      "domain": "FMS",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "READ_ONLY",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": true,
+      "sourceFile": "calibration.yaml",
+      "sourcePath": "parameters.31.value",
+      "sourceKind": "stored"
+    },
+    {
+      "name": "RC_MODE_1",
+      "type": "float",
+      "group": "遥控飞行模式",
+      "shortDescription": "飞行模式档位 1",
+      "longDescription": "0 保持当前模式，1 角速度，2 姿态，3 定高，4 定点。",
+      "units": "",
+      "min": 0.0,
+      "max": 4.0,
+      "default": 0.0,
+      "decimalPlaces": 4,
+      "domain": "FMS",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "calibration.yaml",
+      "sourcePath": "parameters.40.value",
+      "sourceKind": "stored"
+    },
+    {
+      "name": "RC_MODE_2",
+      "type": "float",
+      "group": "遥控飞行模式",
+      "shortDescription": "飞行模式档位 2",
+      "longDescription": "0 保持当前模式，1 角速度，2 姿态，3 定高，4 定点。",
+      "units": "",
+      "min": 0.0,
+      "max": 4.0,
+      "default": 0.0,
+      "decimalPlaces": 4,
+      "domain": "FMS",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "calibration.yaml",
+      "sourcePath": "parameters.41.value",
+      "sourceKind": "stored"
+    },
+    {
+      "name": "RC_MODE_3",
+      "type": "float",
+      "group": "遥控飞行模式",
+      "shortDescription": "飞行模式档位 3",
+      "longDescription": "0 保持当前模式，1 角速度，2 姿态，3 定高，4 定点。",
+      "units": "",
+      "min": 0.0,
+      "max": 4.0,
+      "default": 0.0,
+      "decimalPlaces": 4,
+      "domain": "FMS",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "calibration.yaml",
+      "sourcePath": "parameters.42.value",
+      "sourceKind": "stored"
+    },
+    {
+      "name": "RC_MODE_4",
+      "type": "float",
+      "group": "遥控飞行模式",
+      "shortDescription": "飞行模式档位 4",
+      "longDescription": "0 保持当前模式，1 角速度，2 姿态，3 定高，4 定点。",
+      "units": "",
+      "min": 0.0,
+      "max": 4.0,
+      "default": 0.0,
+      "decimalPlaces": 4,
+      "domain": "FMS",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "calibration.yaml",
+      "sourcePath": "parameters.43.value",
+      "sourceKind": "stored"
+    },
+    {
+      "name": "RC_MODE_5",
+      "type": "float",
+      "group": "遥控飞行模式",
+      "shortDescription": "飞行模式档位 5",
+      "longDescription": "0 保持当前模式，1 角速度，2 姿态，3 定高，4 定点。",
+      "units": "",
+      "min": 0.0,
+      "max": 4.0,
+      "default": 0.0,
+      "decimalPlaces": 4,
+      "domain": "FMS",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "calibration.yaml",
+      "sourcePath": "parameters.44.value",
+      "sourceKind": "stored"
+    },
+    {
+      "name": "RC_MODE_6",
+      "type": "float",
+      "group": "遥控飞行模式",
+      "shortDescription": "飞行模式档位 6",
+      "longDescription": "0 保持当前模式，1 角速度，2 姿态，3 定高，4 定点。",
+      "units": "",
+      "min": 0.0,
+      "max": 4.0,
+      "default": 0.0,
+      "decimalPlaces": 4,
+      "domain": "FMS",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "calibration.yaml",
+      "sourcePath": "parameters.45.value",
+      "sourceKind": "stored"
+    },
+    {
+      "name": "RC_MODE_CH",
+      "type": "float",
+      "group": "遥控飞行模式",
+      "shortDescription": "飞行模式开关通道",
+      "longDescription": "0 停用，5 到 16 选择辅助通道。",
+      "units": "channel",
+      "min": 0.0,
+      "max": 16.0,
+      "default": 0.0,
+      "decimalPlaces": 3,
+      "domain": "FMS",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "calibration.yaml",
+      "sourcePath": "parameters.39.value",
+      "sourceKind": "stored"
+    },
+    {
+      "name": "RC_REV_1",
+      "type": "float",
+      "group": "遥控校准",
+      "shortDescription": "遥控通道 1 反向",
+      "longDescription": "1 表示横滚通道反向。",
+      "units": "flag",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0,
+      "decimalPlaces": 4,
+      "domain": "FMS",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "calibration.yaml",
+      "sourcePath": "parameters.34.value",
+      "sourceKind": "stored"
+    },
+    {
+      "name": "RC_REV_2",
+      "type": "float",
+      "group": "遥控校准",
+      "shortDescription": "遥控通道 2 反向",
+      "longDescription": "1 表示俯仰通道反向。",
+      "units": "flag",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0,
+      "decimalPlaces": 4,
+      "domain": "FMS",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "calibration.yaml",
+      "sourcePath": "parameters.35.value",
+      "sourceKind": "stored"
+    },
+    {
+      "name": "RC_REV_3",
+      "type": "float",
+      "group": "遥控校准",
+      "shortDescription": "遥控通道 3 反向",
+      "longDescription": "1 表示油门通道反向。",
+      "units": "flag",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0,
+      "decimalPlaces": 4,
+      "domain": "FMS",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "calibration.yaml",
+      "sourcePath": "parameters.36.value",
+      "sourceKind": "stored"
+    },
+    {
+      "name": "RC_REV_4",
+      "type": "float",
+      "group": "遥控校准",
+      "shortDescription": "遥控通道 4 反向",
+      "longDescription": "1 表示偏航通道反向。",
+      "units": "flag",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0,
+      "decimalPlaces": 4,
+      "domain": "FMS",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "calibration.yaml",
+      "sourcePath": "parameters.37.value",
+      "sourceKind": "stored"
+    },
+    {
+      "name": "RC_TRIM_1",
+      "type": "float",
+      "group": "遥控校准",
+      "shortDescription": "遥控通道 1 中位",
+      "longDescription": "横滚通道回中值（CRSF 原始计数）。",
+      "units": "raw",
+      "min": 0.0,
+      "max": 2047.0,
+      "default": 992.0,
+      "decimalPlaces": 2,
+      "domain": "FMS",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "READ_ONLY",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": true,
+      "sourceFile": "calibration.yaml",
+      "sourcePath": "parameters.24.value",
+      "sourceKind": "stored"
+    },
+    {
+      "name": "RC_TRIM_2",
+      "type": "float",
+      "group": "遥控校准",
+      "shortDescription": "遥控通道 2 中位",
+      "longDescription": "俯仰通道回中值（CRSF 原始计数）。",
+      "units": "raw",
+      "min": 0.0,
+      "max": 2047.0,
+      "default": 992.0,
+      "decimalPlaces": 2,
+      "domain": "FMS",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "READ_ONLY",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": true,
+      "sourceFile": "calibration.yaml",
+      "sourcePath": "parameters.27.value",
+      "sourceKind": "stored"
+    },
+    {
+      "name": "RC_TRIM_3",
+      "type": "float",
+      "group": "遥控校准",
+      "shortDescription": "遥控通道 3 中位",
+      "longDescription": "油门通道低位值（CRSF 原始计数）。",
+      "units": "raw",
+      "min": 0.0,
+      "max": 2047.0,
+      "default": 172.0,
+      "decimalPlaces": 2,
+      "domain": "FMS",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "READ_ONLY",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": true,
+      "sourceFile": "calibration.yaml",
+      "sourcePath": "parameters.30.value",
+      "sourceKind": "stored"
+    },
+    {
+      "name": "RC_TRIM_4",
+      "type": "float",
+      "group": "遥控校准",
+      "shortDescription": "遥控通道 4 中位",
+      "longDescription": "偏航通道回中值（CRSF 原始计数）。",
+      "units": "raw",
+      "min": 0.0,
+      "max": 2047.0,
+      "default": 992.0,
+      "decimalPlaces": 2,
+      "domain": "FMS",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "READ_ONLY",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": true,
+      "sourceFile": "calibration.yaml",
+      "sourcePath": "parameters.33.value",
+      "sourceKind": "stored"
+    },
+    {
+      "name": "VEH_IXX",
+      "type": "float",
+      "group": "机体模型",
+      "shortDescription": "转动惯量 IXX",
+      "longDescription": "机体惯性张量的上三角元素（行优先，FRD 机体系）；必须保持对称正定，否则参数写入会被拒绝。",
+      "units": "kg·m²",
+      "min": 0.001,
+      "max": 5.0,
+      "default": 0.025,
+      "decimalPlaces": 4,
+      "domain": "VEHICLE_MODEL",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "vehicle_model.yaml",
+      "sourcePath": "inertia_frd_kgm2.0.0",
+      "sourceKind": "matrix"
+    },
+    {
+      "name": "VEH_IXY",
+      "type": "float",
+      "group": "机体模型",
+      "shortDescription": "转动惯量 IXY",
+      "longDescription": "机体惯性张量的上三角元素（行优先，FRD 机体系）；必须保持对称正定，否则参数写入会被拒绝。",
+      "units": "kg·m²",
+      "min": -1.0,
+      "max": 1.0,
+      "default": 0.0,
+      "decimalPlaces": 4,
+      "domain": "VEHICLE_MODEL",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "vehicle_model.yaml",
+      "sourcePath": "inertia_frd_kgm2.0.1",
+      "sourceKind": "matrix"
+    },
+    {
+      "name": "VEH_IXZ",
+      "type": "float",
+      "group": "机体模型",
+      "shortDescription": "转动惯量 IXZ",
+      "longDescription": "机体惯性张量的上三角元素（行优先，FRD 机体系）；必须保持对称正定，否则参数写入会被拒绝。",
+      "units": "kg·m²",
+      "min": -1.0,
+      "max": 1.0,
+      "default": 0.0,
+      "decimalPlaces": 4,
+      "domain": "VEHICLE_MODEL",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "vehicle_model.yaml",
+      "sourcePath": "inertia_frd_kgm2.0.2",
+      "sourceKind": "matrix"
+    },
+    {
+      "name": "VEH_IYY",
+      "type": "float",
+      "group": "机体模型",
+      "shortDescription": "转动惯量 IYY",
+      "longDescription": "机体惯性张量的上三角元素（行优先，FRD 机体系）；必须保持对称正定，否则参数写入会被拒绝。",
+      "units": "kg·m²",
+      "min": 0.001,
+      "max": 5.0,
+      "default": 0.025,
+      "decimalPlaces": 4,
+      "domain": "VEHICLE_MODEL",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "vehicle_model.yaml",
+      "sourcePath": "inertia_frd_kgm2.1.1",
+      "sourceKind": "matrix"
+    },
+    {
+      "name": "VEH_IYZ",
+      "type": "float",
+      "group": "机体模型",
+      "shortDescription": "转动惯量 IYZ",
+      "longDescription": "机体惯性张量的上三角元素（行优先，FRD 机体系）；必须保持对称正定，否则参数写入会被拒绝。",
+      "units": "kg·m²",
+      "min": -1.0,
+      "max": 1.0,
+      "default": 0.0,
+      "decimalPlaces": 4,
+      "domain": "VEHICLE_MODEL",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "vehicle_model.yaml",
+      "sourcePath": "inertia_frd_kgm2.1.2",
+      "sourceKind": "matrix"
+    },
+    {
+      "name": "VEH_IZZ",
+      "type": "float",
+      "group": "机体模型",
+      "shortDescription": "转动惯量 IZZ",
+      "longDescription": "机体惯性张量的上三角元素（行优先，FRD 机体系）；必须保持对称正定，否则参数写入会被拒绝。",
+      "units": "kg·m²",
+      "min": 0.001,
+      "max": 5.0,
+      "default": 0.04,
+      "decimalPlaces": 4,
+      "domain": "VEHICLE_MODEL",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "vehicle_model.yaml",
+      "sourcePath": "inertia_frd_kgm2.2.2",
+      "sourceKind": "matrix"
+    },
+    {
+      "name": "VEH_M0_X",
+      "type": "float",
+      "group": "机体模型",
+      "shortDescription": "电机 1 位置 X（前）",
+      "longDescription": "电机安装位置，机体系 FRD，相对重心。四个电机位置共同决定控制分配矩阵。",
+      "units": "m",
+      "min": -1.0,
+      "max": 1.0,
+      "default": 0.18,
+      "decimalPlaces": 4,
+      "domain": "VEHICLE_MODEL",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "vehicle_model.yaml",
+      "sourcePath": "motor_position_frd_m.0.0",
+      "sourceKind": "matrix"
+    },
+    {
+      "name": "VEH_M0_Y",
+      "type": "float",
+      "group": "机体模型",
+      "shortDescription": "电机 1 位置 Y（右）",
+      "longDescription": "电机安装位置，机体系 FRD，相对重心。四个电机位置共同决定控制分配矩阵。",
+      "units": "m",
+      "min": -1.0,
+      "max": 1.0,
+      "default": -0.18,
+      "decimalPlaces": 4,
+      "domain": "VEHICLE_MODEL",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "vehicle_model.yaml",
+      "sourcePath": "motor_position_frd_m.0.1",
+      "sourceKind": "matrix"
+    },
+    {
+      "name": "VEH_M0_YAW",
+      "type": "float",
+      "group": "机体模型",
+      "shortDescription": "电机 1 反扭矩系数",
+      "longDescription": "螺旋桨反扭矩与推力的比值，符号表示旋向；参与偏航控制分配。",
+      "units": "m",
+      "min": -0.2,
+      "max": 0.2,
+      "default": -0.02,
+      "decimalPlaces": 4,
+      "domain": "VEHICLE_MODEL",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "vehicle_model.yaml",
+      "sourcePath": "motor_yaw_torque_ratio_m.0",
+      "sourceKind": "vector"
+    },
+    {
+      "name": "VEH_M0_Z",
+      "type": "float",
+      "group": "机体模型",
+      "shortDescription": "电机 1 位置 Z（下）",
+      "longDescription": "电机安装位置，机体系 FRD，相对重心。四个电机位置共同决定控制分配矩阵。",
+      "units": "m",
+      "min": -1.0,
+      "max": 1.0,
+      "default": 0.0,
+      "decimalPlaces": 4,
+      "domain": "VEHICLE_MODEL",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "vehicle_model.yaml",
+      "sourcePath": "motor_position_frd_m.0.2",
+      "sourceKind": "matrix"
+    },
+    {
+      "name": "VEH_M1_X",
+      "type": "float",
+      "group": "机体模型",
+      "shortDescription": "电机 2 位置 X（前）",
+      "longDescription": "电机安装位置，机体系 FRD，相对重心。四个电机位置共同决定控制分配矩阵。",
+      "units": "m",
+      "min": -1.0,
+      "max": 1.0,
+      "default": 0.18,
+      "decimalPlaces": 4,
+      "domain": "VEHICLE_MODEL",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "vehicle_model.yaml",
+      "sourcePath": "motor_position_frd_m.1.0",
+      "sourceKind": "matrix"
+    },
+    {
+      "name": "VEH_M1_Y",
+      "type": "float",
+      "group": "机体模型",
+      "shortDescription": "电机 2 位置 Y（右）",
+      "longDescription": "电机安装位置，机体系 FRD，相对重心。四个电机位置共同决定控制分配矩阵。",
+      "units": "m",
+      "min": -1.0,
+      "max": 1.0,
+      "default": 0.18,
+      "decimalPlaces": 4,
+      "domain": "VEHICLE_MODEL",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "vehicle_model.yaml",
+      "sourcePath": "motor_position_frd_m.1.1",
+      "sourceKind": "matrix"
+    },
+    {
+      "name": "VEH_M1_YAW",
+      "type": "float",
+      "group": "机体模型",
+      "shortDescription": "电机 2 反扭矩系数",
+      "longDescription": "螺旋桨反扭矩与推力的比值，符号表示旋向；参与偏航控制分配。",
+      "units": "m",
+      "min": -0.2,
+      "max": 0.2,
+      "default": 0.02,
+      "decimalPlaces": 4,
+      "domain": "VEHICLE_MODEL",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "vehicle_model.yaml",
+      "sourcePath": "motor_yaw_torque_ratio_m.1",
+      "sourceKind": "vector"
+    },
+    {
+      "name": "VEH_M1_Z",
+      "type": "float",
+      "group": "机体模型",
+      "shortDescription": "电机 2 位置 Z（下）",
+      "longDescription": "电机安装位置，机体系 FRD，相对重心。四个电机位置共同决定控制分配矩阵。",
+      "units": "m",
+      "min": -1.0,
+      "max": 1.0,
+      "default": 0.0,
+      "decimalPlaces": 4,
+      "domain": "VEHICLE_MODEL",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "vehicle_model.yaml",
+      "sourcePath": "motor_position_frd_m.1.2",
+      "sourceKind": "matrix"
+    },
+    {
+      "name": "VEH_M2_X",
+      "type": "float",
+      "group": "机体模型",
+      "shortDescription": "电机 3 位置 X（前）",
+      "longDescription": "电机安装位置，机体系 FRD，相对重心。四个电机位置共同决定控制分配矩阵。",
+      "units": "m",
+      "min": -1.0,
+      "max": 1.0,
+      "default": -0.18,
+      "decimalPlaces": 4,
+      "domain": "VEHICLE_MODEL",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "vehicle_model.yaml",
+      "sourcePath": "motor_position_frd_m.2.0",
+      "sourceKind": "matrix"
+    },
+    {
+      "name": "VEH_M2_Y",
+      "type": "float",
+      "group": "机体模型",
+      "shortDescription": "电机 3 位置 Y（右）",
+      "longDescription": "电机安装位置，机体系 FRD，相对重心。四个电机位置共同决定控制分配矩阵。",
+      "units": "m",
+      "min": -1.0,
+      "max": 1.0,
+      "default": 0.18,
+      "decimalPlaces": 4,
+      "domain": "VEHICLE_MODEL",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "vehicle_model.yaml",
+      "sourcePath": "motor_position_frd_m.2.1",
+      "sourceKind": "matrix"
+    },
+    {
+      "name": "VEH_M2_YAW",
+      "type": "float",
+      "group": "机体模型",
+      "shortDescription": "电机 3 反扭矩系数",
+      "longDescription": "螺旋桨反扭矩与推力的比值，符号表示旋向；参与偏航控制分配。",
+      "units": "m",
+      "min": -0.2,
+      "max": 0.2,
+      "default": -0.02,
+      "decimalPlaces": 4,
+      "domain": "VEHICLE_MODEL",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "vehicle_model.yaml",
+      "sourcePath": "motor_yaw_torque_ratio_m.2",
+      "sourceKind": "vector"
+    },
+    {
+      "name": "VEH_M2_Z",
+      "type": "float",
+      "group": "机体模型",
+      "shortDescription": "电机 3 位置 Z（下）",
+      "longDescription": "电机安装位置，机体系 FRD，相对重心。四个电机位置共同决定控制分配矩阵。",
+      "units": "m",
+      "min": -1.0,
+      "max": 1.0,
+      "default": 0.0,
+      "decimalPlaces": 4,
+      "domain": "VEHICLE_MODEL",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "vehicle_model.yaml",
+      "sourcePath": "motor_position_frd_m.2.2",
+      "sourceKind": "matrix"
+    },
+    {
+      "name": "VEH_M3_X",
+      "type": "float",
+      "group": "机体模型",
+      "shortDescription": "电机 4 位置 X（前）",
+      "longDescription": "电机安装位置，机体系 FRD，相对重心。四个电机位置共同决定控制分配矩阵。",
+      "units": "m",
+      "min": -1.0,
+      "max": 1.0,
+      "default": -0.18,
+      "decimalPlaces": 4,
+      "domain": "VEHICLE_MODEL",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "vehicle_model.yaml",
+      "sourcePath": "motor_position_frd_m.3.0",
+      "sourceKind": "matrix"
+    },
+    {
+      "name": "VEH_M3_Y",
+      "type": "float",
+      "group": "机体模型",
+      "shortDescription": "电机 4 位置 Y（右）",
+      "longDescription": "电机安装位置，机体系 FRD，相对重心。四个电机位置共同决定控制分配矩阵。",
+      "units": "m",
+      "min": -1.0,
+      "max": 1.0,
+      "default": -0.18,
+      "decimalPlaces": 4,
+      "domain": "VEHICLE_MODEL",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "vehicle_model.yaml",
+      "sourcePath": "motor_position_frd_m.3.1",
+      "sourceKind": "matrix"
+    },
+    {
+      "name": "VEH_M3_YAW",
+      "type": "float",
+      "group": "机体模型",
+      "shortDescription": "电机 4 反扭矩系数",
+      "longDescription": "螺旋桨反扭矩与推力的比值，符号表示旋向；参与偏航控制分配。",
+      "units": "m",
+      "min": -0.2,
+      "max": 0.2,
+      "default": 0.02,
+      "decimalPlaces": 4,
+      "domain": "VEHICLE_MODEL",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "vehicle_model.yaml",
+      "sourcePath": "motor_yaw_torque_ratio_m.3",
+      "sourceKind": "vector"
+    },
+    {
+      "name": "VEH_M3_Z",
+      "type": "float",
+      "group": "机体模型",
+      "shortDescription": "电机 4 位置 Z（下）",
+      "longDescription": "电机安装位置，机体系 FRD，相对重心。四个电机位置共同决定控制分配矩阵。",
+      "units": "m",
+      "min": -1.0,
+      "max": 1.0,
+      "default": 0.0,
+      "decimalPlaces": 4,
+      "domain": "VEHICLE_MODEL",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "vehicle_model.yaml",
+      "sourcePath": "motor_position_frd_m.3.2",
+      "sourceKind": "matrix"
+    },
+    {
+      "name": "SAF_RC_LOST_MS",
+      "type": "float",
+      "group": "安全保护",
+      "shortDescription": "遥控丢失超时",
+      "longDescription": "遥控信号丢失超过该时间后进入失控保护处理。",
+      "units": "ms",
+      "min": 50.0,
+      "max": 2000.0,
+      "default": 300.0,
+      "decimalPlaces": 1,
+      "domain": "FMS",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "safety.yaml",
+      "sourcePath": "safety.saf_rc_lost_ms",
+      "sourceKind": "scalar"
+    },
+    {
+      "name": "SAF_RC_BACK_MS",
+      "type": "float",
+      "group": "安全保护",
+      "shortDescription": "遥控恢复确认",
+      "longDescription": "遥控信号恢复后需要持续有效该时间才退出失控保护。",
+      "units": "ms",
+      "min": 0.0,
+      "max": 5000.0,
+      "default": 300.0,
+      "decimalPlaces": 0,
+      "domain": "FMS",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "safety.yaml",
+      "sourcePath": "safety.saf_rc_back_ms",
+      "sourceKind": "scalar"
+    },
+    {
+      "name": "SAF_NAV_ENT_MS",
+      "type": "float",
+      "group": "安全保护",
+      "shortDescription": "导航重新进入确认",
+      "longDescription": "导航精度恢复后持续满足门限该时间才重新进入导航模式。",
+      "units": "ms",
+      "min": 0.0,
+      "max": 5000.0,
+      "default": 200.0,
+      "decimalPlaces": 0,
+      "domain": "FMS",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "safety.yaml",
+      "sourcePath": "safety.saf_nav_ent_ms",
+      "sourceKind": "scalar"
+    },
+    {
+      "name": "SAF_ATT_STD_RAD",
+      "type": "float",
+      "group": "安全保护",
+      "shortDescription": "姿态标准差门限",
+      "longDescription": "姿态估计 1σ 标准差上限；超过后判定导航姿态不可信。",
+      "units": "rad",
+      "min": 0.01,
+      "max": 1.0,
+      "default": 0.15,
+      "decimalPlaces": 2,
+      "domain": "FMS",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "safety.yaml",
+      "sourcePath": "safety.saf_att_std_rad",
+      "sourceKind": "scalar"
+    },
+    {
+      "name": "SAF_POS_STD_M",
+      "type": "float",
+      "group": "安全保护",
+      "shortDescription": "水平位置标准差门限",
+      "longDescription": "水平位置估计 1σ 标准差上限；超过后判定导航位置不可信。",
+      "units": "m",
+      "min": 0.1,
+      "max": 10.0,
+      "default": 1.0,
+      "decimalPlaces": 2,
+      "domain": "FMS",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "safety.yaml",
+      "sourcePath": "safety.saf_pos_std_m",
+      "sourceKind": "scalar"
+    },
+    {
+      "name": "SAF_GEOFENCE",
+      "type": "float",
+      "group": "安全保护",
+      "shortDescription": "强制地理围栏",
+      "longDescription": "1 = 未配置围栏时拒绝解锁；需要先在飞控中装订围栏。",
+      "units": "",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0,
+      "decimalPlaces": 3,
+      "domain": "FMS",
+      "modelProfiles": [
+        "QUAD_X4"
+      ],
+      "vehicleFamily": "MULTIROTOR",
+      "modelVariants": [
+        "QUAD_X4"
+      ],
+      "controlLaw": "MPC_OUTER_SO3_ATTITUDE_RATE_PID",
+      "tuningPolicy": "GROUND_ADJUSTABLE",
+      "updatePolicy": "FIRMWARE_CONFIRMATION",
+      "dependencies": [],
+      "validationRules": [],
+      "readOnly": false,
+      "sourceFile": "safety.yaml",
+      "sourcePath": "safety.saf_geofence",
+      "sourceKind": "scalar"
     }
   ]
 }

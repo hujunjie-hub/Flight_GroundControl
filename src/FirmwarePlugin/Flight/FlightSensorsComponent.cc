@@ -12,7 +12,7 @@ bool canCalibrateVehicle(Vehicle *vehicle)
 }
 
 constexpr const char *kSensorsQml =
-    "qrc:/qml/QGroundControl/FirmwarePlugin/Flight/FlightSensors.qml";
+    "qrc:/qml/QGroundControl/FlightBigScreen/pages/SensorCalibrationPage.qml";
 } // namespace
 
 FlightSensorsComponent::FlightSensorsComponent(Vehicle *vehicle, AutoPilotPlugin *autopilot,

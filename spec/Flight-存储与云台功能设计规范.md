@@ -1,5 +1,7 @@
 # Flight 存储与云台配置页设计规范
 
+> **说明（2026-11-21）**：本文档描述的 `FlightStorage.qml` / `FlightGimbal.qml` 页面已随 2026-11-21 大屏重建删除；云台与存储现合并在 `src/FlightBigScreen/pages/DevicePage.qml`（见 [Flight-大屏控制台-复刻规范](Flight-大屏控制台-复刻规范.md)）。
+
 - 版本：2.2
 - 日期：2026-11-15
 - 适用固件：Flight

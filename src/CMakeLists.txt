@@ -42,6 +42,7 @@ add_subdirectory(Comms)
 add_subdirectory(FactSystem)
 add_subdirectory(FirmwarePlugin)
 add_subdirectory(FlyView)
+add_subdirectory(FlightBigScreen)
 add_subdirectory(FlightMap)
 add_subdirectory(FollowMe)
 add_subdirectory(Gimbal)
@@ -137,6 +138,7 @@ target_link_libraries(${CMAKE_PROJECT_NAME}
         FactControlsModule
         FirstRunPromptDialogsModule
         FlyViewModule
+        FlightBigScreenModule
         FlightMapModule
         PlanViewModule
         QGroundControlControlsModule

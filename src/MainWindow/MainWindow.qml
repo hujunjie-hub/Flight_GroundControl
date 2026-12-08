@@ -9,6 +9,7 @@ import QGroundControl.Controls
 import QGroundControl.FactControls
 import QGroundControl.FlyView
 import QGroundControl.FlightMap
+import QGroundControl.FlightBigScreen
 import QGroundControl.PlanView
 import QGroundControl.Toolbar
 
@@ -29,8 +30,20 @@ ApplicationWindow {
     rightPadding:  0
 
     Component.onCompleted: {
+        // Publish the objects the Flight big-screen console needs (the console is
+        // loaded from a separate component context, where the `mainWindow` id is not
+        // visible).
+        FlightConsoleBridge.appWindow = mainWindow
+        FlightConsoleBridge.missionController = flyView.planController.missionController
+
         // Start the sequence of first run prompt(s)
         firstRunPromptManager.nextPrompt()
+
+        // `--bigscreen-show` 在启动时就让 Loader 处于 active，属性变化处理器不会触发，
+        // 这里补一次全屏切换（Qt.callLater 等窗口完成初次显示）。
+        Qt.callLater(function() {
+            mainWindow._updateBigScreenWindowMode(flightBigScreenLoader.active)
+        })
     }
 
     /// Saves main window position and size and re-opens it in the same position and size next time
@@ -140,6 +153,8 @@ ApplicationWindow {
     }
 
     function showFlyView() {
+        // 从大屏控制台退出时同时解除 CLI 启动的显示，确保 Loader 卸载、窗口恢复。
+        mainWindow._bigScreenShowMode = false
         flyView.visible = true
         planView.visible = false
         toolDrawer.visible = false
@@ -163,11 +178,16 @@ ApplicationWindow {
 
     function showVehicleConfigParametersPage() {
         showVehicleConfig()
-        toolDrawerLoader.item.showParametersPanel()
+        if (toolDrawerLoader.item) {
+            toolDrawerLoader.item.showParametersPanel()
+        }
     }
 
     function showKnownVehicleComponentConfigPage(knownVehicleComponent) {
         showVehicleConfig()
+        if (!toolDrawerLoader.item) {
+            return
+        }
         let vehicleComponent = globals.activeVehicle.autopilotPlugin.findKnownVehicleComponent(knownVehicleComponent)
         if (vehicleComponent) {
             toolDrawerLoader.item.showVehicleComponentPanel(vehicleComponent)
@@ -175,8 +195,8 @@ ApplicationWindow {
     }
 
     function showSettingsTool(settingsPage = "") {
-        showTool(qsTr("Application Settings"), "qrc:/qml/QGroundControl/Controls/AppSettings.qml", "/res/QGCLogoWhite")
-        if (settingsPage !== "") {
+        showTool(qsTr("Application Settings"), "qrc:/qml/QGroundControl/Controls/AppSettings.qml", "/res/QGCLogoWhite.svg")
+        if (settingsPage !== "" && toolDrawerLoader.item) {
             toolDrawerLoader.item.showSettingsPage(settingsPage)
         }
     }
@@ -416,7 +436,7 @@ ApplicationWindow {
 
         property var backIcon
         property string toolTitle
-        property alias toolSource:  toolDrawerLoader.source
+        property string toolSource:          ""
         property var toolIcon
         readonly property bool flightConfig: globals.activeVehicle &&
                                              globals.activeVehicle.supports.flightConfigurationLayout &&
@@ -432,26 +452,17 @@ ApplicationWindow {
         DeadMouseArea {
             anchors.fill: parent
         }
-
         Rectangle {
             id:             toolDrawerToolbar
             objectName:     "mainView_flightConfigToolbar"
             anchors.left:   parent.left
             anchors.right:  parent.right
             anchors.top:    parent.top
-            height:         toolDrawer.flightConfig && !ScreenTools.isMobile
-                                 ? Math.max(56, ScreenTools.defaultFontPixelHeight * 5.6)
-                                 : ScreenTools.toolbarHeight
-            color:          toolDrawer.flightConfig ? "#031A20" : qgcPal.toolbarBackground
-
-            Loader {
-                anchors.fill: parent
-                active: toolDrawer.visible && toolDrawer.flightConfig
-                sourceComponent: FlyViewToolBar {
-                    configuring: true
-                    parameterCenter: toolDrawerLoader.item && toolDrawerLoader.item._parameterCenterFullPage
-                }
-            }
+            // Flight vehicles use the full-window big-screen console instead of the
+            // stock configure toolbar; everything else keeps the regular toolbar.
+            height:         toolDrawer.flightConfig ? 0 : ScreenTools.toolbarHeight
+            color:          qgcPal.toolbarBackground
+            visible:        !toolDrawer.flightConfig
 
             Rectangle {
                 anchors.left: parent.left
@@ -493,6 +504,113 @@ ApplicationWindow {
             anchors.right:  parent.right
             anchors.top:    toolDrawerToolbar.bottom
             anchors.bottom: parent.bottom
+            // Flight vehicles are rendered by the big-screen console below; do not
+            // instantiate the legacy configure view for them.
+            source:         toolDrawer.flightConfig ? "" : toolDrawer.toolSource
+        }
+    }
+
+    // Flight 无人机地面控制系统大屏：Flight 机型打开配置视图时以全屏控制台替代旧配置页。
+    // `--bigscreen-capture` 是本地视觉回归钩子，启动即渲染大屏各页并退出。
+    readonly property bool _bigScreenCaptureMode: {
+        const args = Qt.application.arguments
+        for (let index = 0; index < args.length; ++index) {
+            if (args[index].indexOf("--bigscreen-capture") === 0) {
+                return true
+            }
+        }
+        return false
+    }
+
+    /// `--bigscreen-show` opens the board console directly (operator shortcut).
+    /// `--bigscreen-show` 启动时直接打开大屏；退出大屏（顶部「退出」/Esc）后置为 false，
+    /// 让 Loader 卸载控制台并把窗口恢复为普通窗口（否则 CLI 常量会让大屏永远退不出去）。
+    property bool _bigScreenShowMode: _bigScreenShowArg
+    readonly property bool _bigScreenShowArg: {
+        const args = Qt.application.arguments
+        for (let index = 0; index < args.length; ++index) {
+            if (args[index] === "--bigscreen-show") {
+                return true
+            }
+        }
+        return false
+    }
+
+    /// `--bigscreen-capture-viewport WxH` renders the console at an explicit logical
+    /// viewport size so screen adaptation (16:10 / 21:9 / 4:3, small windows) can be
+    /// captured offscreen. Only meaningful together with `--bigscreen-capture`.
+    readonly property var _bigScreenCaptureViewport: {
+        const args = Qt.application.arguments
+        for (let index = 0; index < args.length; ++index) {
+            let value = ""
+            if (args[index].indexOf("--bigscreen-capture-viewport=") === 0) {
+                value = args[index].substring("--bigscreen-capture-viewport=".length)
+            } else if (args[index] === "--bigscreen-capture-viewport" && index + 1 < args.length) {
+                value = args[index + 1]
+            }
+            if (value !== "") {
+                const parts = value.split("x")
+                if (parts.length === 2) {
+                    const viewportWidth = Number(parts[0])
+                    const viewportHeight = Number(parts[1])
+                    if (Number.isFinite(viewportWidth) && Number.isFinite(viewportHeight) &&
+                            viewportWidth > 0 && viewportHeight > 0) {
+                        return Qt.size(Math.round(viewportWidth), Math.round(viewportHeight))
+                    }
+                }
+            }
+        }
+        return Qt.size(0, 0)
+    }
+
+    /// 大屏控制台本身是全屏控制台：进入真正的全屏（无标题栏、覆盖任务栏），
+    /// 退出（Esc 返回飞行视图）时恢复进入前的窗口状态。本地离屏捕获不改变窗口。
+    property int _bigScreenPreviousVisibility: Window.Windowed
+    property bool _bigScreenFullScreenActive: false
+
+    function _updateBigScreenWindowMode(active) {
+        if (mainWindow._bigScreenCaptureMode)
+            return
+        if (active && !mainWindow._bigScreenFullScreenActive) {
+            // 记录进入前的窗口状态；若当时就是全屏则退回到普通窗口，保证退出时一定有标题栏。
+            const previous = mainWindow.visibility
+            mainWindow._bigScreenPreviousVisibility = (previous === Window.FullScreen) ? Window.Windowed : previous
+            mainWindow._bigScreenFullScreenActive = true
+            mainWindow.visibility = Window.FullScreen
+        } else if (!active && mainWindow._bigScreenFullScreenActive) {
+            mainWindow._bigScreenFullScreenActive = false
+            mainWindow.visibility = mainWindow._bigScreenPreviousVisibility
+            if (mainWindow.visibility === Window.FullScreen)
+                mainWindow.visibility = Window.Windowed
+            Qt.callLater(function() { mainWindow.requestActivate() })
+        }
+    }
+
+    Loader {
+        id:             flightBigScreenLoader
+        objectName:     "mainView_flightBigScreen"
+        anchors.fill:   parent
+        z:              QGroundControl.zOrderTopMost
+        active:         (toolDrawer.visible && toolDrawer.flightConfig) || mainWindow._bigScreenCaptureMode ||
+                        mainWindow._bigScreenShowMode
+        visible:        active
+        asynchronous:   false
+        source:         "qrc:/qml/QGroundControl/FlightBigScreen/FlightBigScreen.qml"
+
+        onActiveChanged: mainWindow._updateBigScreenWindowMode(active)
+
+        // Offscreen viewport capture: size the console exactly like the target window so
+        // the fit/letterbox math runs against the requested screen size.
+        onLoaded: {
+            const viewport = mainWindow._bigScreenCaptureViewport
+            if (!mainWindow._bigScreenCaptureMode || viewport.width <= 0 || viewport.height <= 0) {
+                return
+            }
+            flightBigScreenLoader.anchors.fill = undefined
+            flightBigScreenLoader.x = 0
+            flightBigScreenLoader.y = 0
+            flightBigScreenLoader.width = viewport.width
+            flightBigScreenLoader.height = viewport.height
         }
     }
 

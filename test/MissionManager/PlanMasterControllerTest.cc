@@ -14,6 +14,7 @@
 #include <QtCore/QDateTime>
 #include <QtCore/QDir>
 #include <QtCore/QFile>
+#include <QtCore/QJsonDocument>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QTemporaryDir>
 #include <QtTest/QSignalSpy>
@@ -40,6 +41,61 @@ void PlanMasterControllerTest::_testMissionPlannerFileLoad()
 {
     _masterController->loadFromFile(":/unittest/MissionPlanner.waypoints");
     QCOMPARE(_masterController->missionController()->visualItems()->count(), 6);
+}
+
+void PlanMasterControllerTest::_testRequiredObstacleAvoidancePlanRoundTrip()
+{
+    _masterController->loadFromFile(":/unittest/MissionPlanner.waypoints");
+    auto* mission = _masterController->missionController();
+    QVERIFY(!mission->requiresObstacleAvoidance());
+    QCOMPARE(_masterController->saveToJson().object().value("version").toInt(), 1);
+
+    mission->setRequiresObstacleAvoidance(true);
+    const QJsonObject protectedPlan = _masterController->saveToJson().object();
+    QCOMPARE(protectedPlan.value("version").toInt(), 2);
+    QVERIFY(protectedPlan.value("mission").toObject().value(MissionController::kRequiresObstacleAvoidanceKey).toBool());
+
+    QTemporaryDir tempDir;
+    QVERIFY(tempDir.isValid());
+    const QString path = tempDir.filePath(QStringLiteral("avoidance.plan"));
+    QVERIFY(_masterController->saveToFile(path));
+    _masterController->removeAll();
+    QVERIFY(!mission->requiresObstacleAvoidance());
+    _masterController->loadFromFile(path);
+    QVERIFY(mission->requiresObstacleAvoidance());
+    QCOMPARE(mission->visualItems()->count(), 6);
+
+    _masterController->loadFromFile(":/unittest/MissionPlanner.waypoints");
+    QVERIFY(!mission->requiresObstacleAvoidance());
+}
+
+void PlanMasterControllerTest::_testRequiredObstacleAvoidanceMissionRoundTrip()
+{
+    // Generic MockLink has no component metadata fixture.
+    ignoreLogMessage("ComponentInformation.RequestMetaDataTypeStateMachine", QtWarningMsg,
+                     QRegularExpression("COMP_METADATA_TYPE_GENERAL : failed to load metadata"));
+    _connectMockLink(MAV_AUTOPILOT_GENERIC);
+    QTRY_VERIFY_WITH_TIMEOUT(_vehicle->initialPlanRequestComplete(), 10000);
+    _masterController->removeAll();
+
+    auto* controller = _masterController->missionController();
+    auto* manager = _vehicle->missionManager();
+    QVERIFY(controller->insertSimpleMissionItem(QGeoCoordinate(47.4, 8.5, 4.0), -1));
+    QCOMPARE(controller->visualItems()->count(), 2);
+
+    // MockLink exercises the normal mission transfer. The firmware tests cover signing admission.
+    QSignalSpy uploaded(manager, &MissionManager::sendComplete);
+    MissionController::sendItemsToVehicle(_vehicle, controller->visualItems(), true);
+    QTRY_COMPARE_WITH_TIMEOUT(uploaded.count(), 1, 10000);
+    QCOMPARE(uploaded.at(0).at(0).toBool(), false);
+    QCOMPARE(manager->missionItems().count(), 1);
+    QCOMPARE(manager->missionItems().at(0)->command(), MAV_CMD_WAYPOINT_USER_1);
+
+    controller->loadFromVehicle();
+    QTRY_VERIFY_WITH_TIMEOUT(controller->requiresObstacleAvoidance(), 10000);
+    QCOMPARE(controller->visualItems()->count(), 2);
+    QCOMPARE(static_cast<MAV_CMD>(controller->visualItems()->value<SimpleMissionItem*>(1)->command()),
+             MAV_CMD_NAV_WAYPOINT);
 }
 
 void PlanMasterControllerTest::_testTakeoffTextFileLoad()

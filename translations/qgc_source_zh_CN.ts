@@ -14674,6 +14674,10 @@ VTOL</translation>
     <context>
         <name>MissionDefaultsEditor</name>
         <message>
+            <source>Require obstacle avoidance firmware</source>
+            <translation>要求固件支持避障</translation>
+        </message>
+        <message>
             <location filename="../src/PlanView/MissionDefaultsEditor.qml" line="59"/>
             <source>Alt Frame</source>
             <translation>高度基准</translation>

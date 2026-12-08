@@ -49,6 +49,7 @@ class VehicleLocalPositionFactGroup;
 class VehicleLocalPositionSetpointFactGroup;
 class VehicleRPMFactGroup;
 class VehicleSetpointFactGroup;
+class VehicleMemoryFactGroup;
 class VehicleTemperatureFactGroup;
 class VehicleVibrationFactGroup;
 class VehicleWindFactGroup;
@@ -242,6 +243,7 @@ public:
     Q_PROPERTY(FactGroup*           wind            READ windFactGroup              CONSTANT)
     Q_PROPERTY(FactGroup*           vibration       READ vibrationFactGroup         CONSTANT)
     Q_PROPERTY(FactGroup*           temperature     READ temperatureFactGroup       CONSTANT)
+    Q_PROPERTY(FactGroup*           memory          READ memoryFactGroup            CONSTANT)
     Q_PROPERTY(FactGroup*           clock           READ clockFactGroup             CONSTANT)
     Q_PROPERTY(FactGroup*           setpoint        READ setpointFactGroup          CONSTANT)
     Q_PROPERTY(FactGroup*           estimatorStatus READ estimatorStatusFactGroup   CONSTANT)
@@ -556,6 +558,7 @@ public:
     FactGroup* windFactGroup                ();
     FactGroup* vibrationFactGroup           ();
     FactGroup* temperatureFactGroup         ();
+    FactGroup* memoryFactGroup              ();
     FactGroup* clockFactGroup               ();
     FactGroup* setpointFactGroup            ();
     FactGroup* distanceSensorFactGroup      ();
@@ -865,6 +868,7 @@ private:
     void _activeVehicleChanged          (Vehicle* newActiveVehicle);
     void _handlePing                    (LinkInterface* link, mavlink_message_t& message);
     void _handleHomePosition            (mavlink_message_t& message);
+    void _handleAutopilotVersionIdentity(const mavlink_message_t& message);
     void _handleHeartbeat               (mavlink_message_t& message);
     void _handleCurrentMode             (mavlink_message_t& message);
     void _handleRCChannels              (mavlink_message_t& message);
@@ -1081,6 +1085,7 @@ public:
     const QString _windFactGroupName =               QStringLiteral("wind");
     const QString _vibrationFactGroupName =          QStringLiteral("vibration");
     const QString _temperatureFactGroupName =        QStringLiteral("temperature");
+const QString _memoryFactGroupName =             QStringLiteral("memory");
     const QString _clockFactGroupName =              QStringLiteral("clock");
     const QString _setpointFactGroupName =           QStringLiteral("setpoint");
     const QString _distanceSensorFactGroupName =     QStringLiteral("distanceSensor");
@@ -1102,6 +1107,7 @@ public:
     VehicleWindFactGroup*               _windFactGroup              = nullptr;
     VehicleVibrationFactGroup*          _vibrationFactGroup         = nullptr;
     VehicleTemperatureFactGroup*        _temperatureFactGroup       = nullptr;
+VehicleMemoryFactGroup*             _memoryFactGroup            = nullptr;
     VehicleClockFactGroup*              _clockFactGroup             = nullptr;
     VehicleSetpointFactGroup*           _setpointFactGroup          = nullptr;
     VehicleDistanceSensorFactGroup*     _distanceSensorFactGroup    = nullptr;

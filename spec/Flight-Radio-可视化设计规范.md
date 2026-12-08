@@ -1,5 +1,7 @@
 # 遥控器双摇杆实时监视设计规范
 
+> **说明（2026-11-21）**：本文档描述的 `FlightRadio.qml` 双摇杆页已随 2026-11-21 大屏重建删除；遥控器页现实现于 `src/FlightBigScreen/pages/RadioPage.qml`（见 [Flight-大屏控制台-复刻规范](Flight-大屏控制台-复刻规范.md)）。
+
 - 版本：1.5
 - 日期：2026-11-14
 - 状态：按用户反馈调整为简洁双摇杆示意图，等待 Windows x64 Release 本地验收

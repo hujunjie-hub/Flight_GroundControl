@@ -4,6 +4,8 @@
 #include "AppSettings.h"
 
 #include <QtCore/QDir>
+#include <QtCore/QFile>
+#include <QtCore/QFileInfo>
 
 #ifdef Q_OS_ANDROID
 #include <QtCore/QPointer>
@@ -123,6 +125,42 @@ QString QGCFileDialogController::fullyQualifiedFilename(const QString& directory
 void QGCFileDialogController::deleteFile(const QString &filename)
 {
     QFile::remove(filename);
+}
+
+QString QGCFileDialogController::readTextFile(const QString &filename)
+{
+    QFile file(filename);
+    if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        qCWarning(QGCFileDialogControllerLog) << "readTextFile failed" << filename << file.errorString();
+        return QString();
+    }
+    return QString::fromUtf8(file.readAll());
+}
+
+bool QGCFileDialogController::writeTextFile(const QString &filename, const QString &text)
+{
+    const QFileInfo fileInfo(filename);
+    const QDir parentDir = fileInfo.absoluteDir();
+    if (!parentDir.exists() && !QDir().mkpath(parentDir.absolutePath())) {
+        qCWarning(QGCFileDialogControllerLog) << "writeTextFile could not create folder" << parentDir.absolutePath();
+        return false;
+    }
+
+    QFile file(filename);
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+        qCWarning(QGCFileDialogControllerLog) << "writeTextFile failed" << filename << file.errorString();
+        return false;
+    }
+    const QByteArray data = text.toUtf8();
+    if (file.write(data) != data.size()) {
+        qCWarning(QGCFileDialogControllerLog) << "writeTextFile short write" << filename << file.errorString();
+        return false;
+    }
+    if (!file.flush() || file.error() != QFileDevice::NoError) {
+        qCWarning(QGCFileDialogControllerLog) << "writeTextFile flush failed" << filename << file.errorString();
+        return false;
+    }
+    return true;
 }
 
 QString QGCFileDialogController::fullFolderPathToShortMobilePath(const QString &fullFolderPath)

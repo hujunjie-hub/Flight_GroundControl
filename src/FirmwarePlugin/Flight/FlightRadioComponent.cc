@@ -13,7 +13,7 @@ bool canCalibrateVehicle(Vehicle *vehicle)
 }
 
 constexpr const char *kRadioQml =
-    "qrc:/qml/QGroundControl/FirmwarePlugin/Flight/FlightRadio.qml";
+    "qrc:/qml/QGroundControl/FlightBigScreen/pages/RadioPage.qml";
 constexpr int kRadioCalKind = 6;
 } // namespace
 

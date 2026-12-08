@@ -300,3 +300,46 @@ with the corresponding bit rather than interpreting a zero as a valid value.
 - The group exposes numeric enum values and raw masks. Human-readable labels
   and dashboard severity styling belong in the QML presentation layer.
 - The group does not issue commands or modify any Flight state.
+
+## Big-screen console data mapping (2026-12-06)
+
+The current dashboard is `src/FlightBigScreen/` (13 pages / five modules, 1672 x 941
+design canvas). Older pages `FlightTelemetry.qml`, `FlightSensors.qml`,
+`FlightRadio.qml`, `FlightStorage.qml`, `FlightGimbal.qml` and the old diagnostics
+specification are retired; they are kept in Git history only.
+
+Every dynamic value on the console is bound to one of these sources:
+
+| Console area | Source |
+| --- | --- |
+| Flight state, arm state, mode, failsafe level, mission state | `FCU_OPERATION_STATUS` Facts |
+| Attitude gauge, altitude, ground/climb speed, distance to home | standard `ATTITUDE`, `GLOBAL_POSITION_INT`, `VFR_HUD`, `HOME_POSITION` via Vehicle Facts |
+| Battery percent/voltage/current | `BATTERY_STATUS` / `SYS_STATUS` via Vehicle battery Facts |
+| GPS fix/satellites/HDOP | `GPS_RAW_INT` / `GPS_STATUS` via Vehicle GPS Facts |
+| System health 5 rows | FCU family availability + monotonic `familyStale` (never wall clock) |
+| Alert list | `FCU_EVENT` (`recentEvents`, bounded 64, GCS receive order) |
+| Link chips | `FCU_LINK_STATUS.linkStatuses`, validity bits 8/9/10 gate RSSI/LQ/loss |
+| Storage card | `FCU_STORAGE_STATUS` (validity bit0 SD, bit1 NOR; state 1 ready / 2 degraded / 3 unavailable) plus boot-relative time and receive age |
+| Calibration cards | `FlightSensorsComponent` session state (STATUSTEXT FCAL) and `FCU_SENSOR_METRICS` validity-gated metrics |
+| RC monitor / channel binding | `RC_CHANNELS` via `FlightRadioComponent.rcMonitor`; binding/reverse/mode channel from `firmwareParameters` (`RC_MODE_CH`, `RC_AUX_6..16`, `RC_REV_1..4`) |
+| Mode mapping | `firmwareParameters.RC_MODE_1..6` with the six PWM thresholds from the firmware `comm_rc_mapped_mode` logic |
+| Parameter center | `ParameterEditorController` over the firmware parameter protocol (49 exposed tuning entries) |
+| Mission route/progress | FlyView `MissionController` plan + `FCU_OPERATION_STATUS.mission_state` |
+
+`FlightTelemetryFactGroup.firmwareParameters` is a read-only `QVariantMap` mirror of the
+firmware parameter Facts registered for the active vehicle (names beginning with `RC_`
+or `CAL_`). It is populated from `ParameterManager` and emits
+`firmwareParametersChanged` on every mirrored Fact change. The console never writes
+through this channel; configuration writes remain the Parameter Center workflow.
+
+Fields with no firmware source must stay explicitly absent: link RSSI/loss (no
+`RADIO_STATUS`/RSSI source in the current firmware configuration), safety
+thresholds/geofence/RTH configuration (no FCU message or exposed parameter),
+storage capacity/write rate/record count (not measured), gimbal (unsupported), and
+all `.qml` text that predates the current firmware contract.
+
+The Host SIL at `D:\STM32Project\Flight\work\ground-sil-20261205` relays only the real
+firmware `FCU_*` frames; its standard MAVLink traffic is synthesized from the same
+firmware runtime snapshots by `ground_station.c` (including a latched SIL launch
+home), so a screenshot of the live console demonstrates firmware-driven values for
+the FCU families and simulated standard telemetry, not H723 hardware evidence.

@@ -7,10 +7,16 @@ VehicleTemperatureFactGroup::VehicleTemperatureFactGroup(QObject *parent)
     _addFact(&_temperature1Fact);
     _addFact(&_temperature2Fact);
     _addFact(&_temperature3Fact);
+    _addFact(&_pressure1Fact);
+    _addFact(&_pressure2Fact);
+    _addFact(&_pressure3Fact);
 
     _temperature1Fact.setRawValue(qQNaN());
     _temperature2Fact.setRawValue(qQNaN());
     _temperature3Fact.setRawValue(qQNaN());
+    _pressure1Fact.setRawValue(qQNaN());
+    _pressure2Fact.setRawValue(qQNaN());
+    _pressure3Fact.setRawValue(qQNaN());
 }
 
 void VehicleTemperatureFactGroup::handleMessage(Vehicle *vehicle, const mavlink_message_t &message)
@@ -64,6 +70,7 @@ void VehicleTemperatureFactGroup::_handleScaledPressure(const mavlink_message_t 
     mavlink_msg_scaled_pressure_decode(&message, &pressure);
 
     temperature1()->setRawValue(pressure.temperature / 100.0);
+    pressure1()->setRawValue(pressure.press_abs);
 
     _setTelemetryAvailable(true);
 }
@@ -74,6 +81,7 @@ void VehicleTemperatureFactGroup::_handleScaledPressure2(const mavlink_message_t
     mavlink_msg_scaled_pressure2_decode(&message, &pressure);
 
     temperature2()->setRawValue(pressure.temperature / 100.0);
+    pressure2()->setRawValue(pressure.press_abs);
 
     _setTelemetryAvailable(true);
 }
@@ -84,6 +92,7 @@ void VehicleTemperatureFactGroup::_handleScaledPressure3(const mavlink_message_t
     mavlink_msg_scaled_pressure3_decode(&message, &pressure);
 
     temperature3()->setRawValue(pressure.temperature / 100.0);
+    pressure3()->setRawValue(pressure.press_abs);
 
     _setTelemetryAvailable(true);
 }

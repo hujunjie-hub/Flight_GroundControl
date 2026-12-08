@@ -106,6 +106,16 @@ QGCApplication::QGCApplication(int& argc, char* argv[], const QGCCommandLinePars
 
     // Set settings format
     QSettings::setDefaultFormat(QSettings::IniFormat);
+    if (_runningUnitTests || _simpleBootTest) {
+        // Keep test settings and the parameter cache beside the test's temporary files.
+        _testSettingsDir.emplace(QDir::temp().filePath(QStringLiteral("qgc-settings-XXXXXX")));
+        if (!_testSettingsDir->isValid()) {
+            qFatal("Could not create temporary test settings directory: %s",
+                   qPrintable(_testSettingsDir->errorString()));
+        }
+        QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, _testSettingsDir->path());
+        QSettings::setPath(QSettings::IniFormat, QSettings::SystemScope, _testSettingsDir->path());
+    }
     QSettings settings;
     qCDebug(QGCApplicationLog) << "Settings location" << settings.fileName()
                                << "Is writable?:" << settings.isWritable();
@@ -179,7 +189,8 @@ QGCApplication::QGCApplication(int& argc, char* argv[], const QGCCommandLinePars
 
 void QGCApplication::setLanguage()
 {
-    _locale = QLocale::system();
+    // The test suite uses source-language strings regardless of the host's UI language.
+    _locale = _runningUnitTests ? QLocale(QLocale::English, QLocale::UnitedStates) : QLocale::system();
     qCDebug(QGCApplicationLog) << "System reported locale:" << _locale << "; Name" << _locale.name()
                                << "; Preffered (used in maps): "
                                << (QLocale::system().uiLanguages().length() > 0 ? QLocale::system().uiLanguages()[0]
@@ -203,8 +214,10 @@ void QGCApplication::setLanguage()
     removeTranslator(JsonParsing::translator());
     removeTranslator(&_qgcTranslatorSourceCode);
     removeTranslator(&_qgcTranslatorQtLibs);
-    if (_locale.name() != "en_US") {
+    if (_runningUnitTests || _locale.name() != "en_US") {
         QLocale::setDefault(_locale);
+    }
+    if (_locale.name() != "en_US") {
         if (_qgcTranslatorQtLibs.load("qt_" + _locale.name(), QLibraryInfo::path(QLibraryInfo::TranslationsPath))) {
             installTranslator(&_qgcTranslatorQtLibs);
         } else {
@@ -252,10 +265,15 @@ void QGCApplication::init()
     }
 
     // Set the application-wide default so raw Qt Quick Text items inherit the same UI family.
-    QFont defaultFont = QGuiApplication::font();
-    defaultFont.setFamily(ScreenToolsController::normalFontFamily());
-    defaultFont.setHintingPreference(QFont::PreferDefaultHinting);
-    QGuiApplication::setFont(defaultFont);
+    const auto applyDefaultFont = [] {
+        QFont defaultFont = QGuiApplication::font();
+        defaultFont.setFamily(ScreenToolsController::normalFontFamily());
+        defaultFont.setHintingPreference(QFont::PreferDefaultHinting);
+        QGuiApplication::setFont(defaultFont);
+    };
+    applyDefaultFont();
+    connect(SettingsManager::instance()->appSettings()->qLocaleLanguage(), &Fact::rawValueChanged,
+            this, applyDefaultFont);
 
     if (_simpleBootTest) {
         // Since GStream builds are so problematic we initialize video during the simple boot test

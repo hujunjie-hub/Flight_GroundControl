@@ -441,7 +441,10 @@ void LinkManager::loadLinkConfigurationList()
 
 void LinkManager::_addUDPAutoConnectLink()
 {
-    if (!_autoConnectSettings->autoConnectUDP()->rawValue().toBool()) {
+    bool portParsed = false;
+    const int silPort = qEnvironmentVariableIntValue("FLIGHT_SIL_UDP_PORT", &portParsed);
+    const bool useSilPort = portParsed && silPort > 0 && silPort <= 65535;
+    if (!useSilPort && !_autoConnectSettings->autoConnectUDP()->rawValue().toBool()) {
         return;
     }
 
@@ -457,6 +460,9 @@ void LinkManager::_addUDPAutoConnectLink()
 
     qCDebug(LinkManagerLog) << "New auto-connect UDP port added";
     UDPConfiguration* const udpConfig = new UDPConfiguration(_defaultUDPLinkName);
+    if (useSilPort) {
+        udpConfig->setLocalPort(static_cast<quint16>(silPort));
+    }
     udpConfig->setDynamic(true);
     udpConfig->setAutoConnect(true);
     SharedLinkConfigurationPtr config = addConfiguration(udpConfig);

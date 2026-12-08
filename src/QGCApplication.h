@@ -4,10 +4,13 @@
 #include <QtCore/QLoggingCategory>
 #include <QtCore/QMap>
 #include <QtCore/QSet>
+#include <QtCore/QTemporaryDir>
 #include <QtCore/QTime>
 #include <QtCore/QTimer>
 #include <QtCore/QTranslator>
 #include <QtGui/QGuiApplication>
+
+#include <optional>
 
 namespace QGCCommandLineParser {
     struct CommandLineParseResult;
@@ -138,6 +141,7 @@ private:
     void _checkForNewVersion();
     bool _rebootMessageDebounced();
 
+    std::optional<QTemporaryDir> _testSettingsDir;
     bool _runningUnitTests = false;
     bool _simpleBootTest = false;
     bool _uiTestMode = false;    ///< true: QML UI test harness registered its engine via setQmlAppEngine()

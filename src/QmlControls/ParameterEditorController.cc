@@ -709,6 +709,15 @@ bool ParameterEditorController::canRestorePreviousValue() const
     return _hasPreviousValue && canApplySelectedValue();
 }
 
+bool ParameterEditorController::selectParameterByName(const QString &name)
+{
+    if (!_vehicle || name.isEmpty()) {
+        return false;
+    }
+    Fact *const fact = _vehicle->parameterManager()->getParameter(_vehicle->defaultComponentId(), name);
+    return fact ? selectParameterFact(fact) : false;
+}
+
 bool ParameterEditorController::selectParameterFact(QObject *factObject)
 {
     Fact *const fact = qobject_cast<Fact *>(factObject);
@@ -805,7 +814,10 @@ bool ParameterEditorController::applySelectedValue(const QVariant &cookedValue)
     const double appliedScale = appliedOk
         ? std::max(1.0, std::max(std::abs(targetValue), std::abs(appliedValue)))
         : 1.0;
-    if (!appliedOk || std::abs(appliedValue - targetValue) > 1e-9 * appliedScale) {
+    // Fact parameter values are stored as float; compare with a float-sized
+    // tolerance instead of double epsilon so ordinary decimal targets (0.9)
+    // are not reported as conversion failures after the write was queued.
+    if (!appliedOk || std::abs(appliedValue - targetValue) > 1e-6 * appliedScale) {
         _tuningBusy = false;
         _pendingParameterName.clear();
         _pendingComponentId = -1;

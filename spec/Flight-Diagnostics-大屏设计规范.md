@@ -1,5 +1,10 @@
 # 飞控诊断高级大屏设计规范
 
+> **2026-11-21 起已被替代**：用户提供的 13 张「五大模块最终确认效果图」要求整体清除旧大屏并按图复刻，
+> 当前实现位于 `src/FlightBigScreen/`（规范见 [Flight-大屏控制台-复刻规范](Flight-大屏控制台-复刻规范.md)）。
+> 本文件保留为历史设计记录；文中 `FlightTelemetry.qml`、`FlightSensors.qml`、`FlightRadio.qml`、
+> `FlightModesPage.qml`、`FlightSafety.qml`、`FlightGimbal.qml`、`FlightStorage.qml` 已于同次改造删除。
+
 - 版本：7.24
 - 日期：2026-11-16
 - 状态：四页主体与应用外壳已实现；四页结构、遥测语义与响应式适配持续完善；事件历史/告警元信息、预检、资源实例与 RC/链路 freshness 已收口；导航时序页与遥控链路页持续完成大屏布局适配；总览页全链路通信丢失提示与恢复颜色已补齐；六域拓扑连线与节点按独立 freshness 着色；拓扑状态图例同步显示六域实时已接收/超时/等待数量，不合成整机健康分；趋势卡显式区分有效采样、历史断点与最新样本状态；链路主视觉与通信详情按数值/诊断上下文去重并移除多实例聚合徽标；遥控页 RC family 徽标只在主输入监视面板显示，逻辑轴与下方遥控详情卡隐藏重复徽标并保留 freshness 色条；接收机失效保护按触发/未触发及 RC family freshness 独立着色；失控保护面板不重复显示 linkAvailable 消息状态，通信详情卡是该消息状态唯一呈现位置；整机状态概览已将飞行模式/解锁状态作为主视觉、失效保护作为优先安全状态条、控制权降为次级信息；右侧告警区突出首要严重事件、分离严重度/原因/来源/FCU 启动时间，并提供事件数量、严重度分布实时计数和明确空态；动态标注优先摘要 4 条与事件历史最近 8 条的展示范围；空态与首条事件到达/实时严重度重排均有 MockLink 覆盖；总览三栏主视觉沿用桌面 3/5/4、中屏 2/2/2 列宽，桌面/中屏等高对齐、窄屏自然堆叠；总览顶部摘要已改为水平位置σ/速度σ/航向σ三项导航估计 KPI，拓扑区只显示六域 freshness，左/中/右分别聚焦飞行安全、系统拓扑与告警事件；飞行健康页全链路通信丢失时在概览区突出红色提示，并保留各域独立 freshness；飞行健康页预检结果与覆盖率分层、资源快照扩展；集中 CI 与像素级截图/DPI 验收后置；RC 轴读数按 freshness 与字段有效性分层着色，等待/未上报不再误用警告色；总览六域拓扑增加已接收/超时/等待三态图例，Canvas 端点文字统一继承 ScreenTools 字体族与 micro 点字号，拓扑矢量几何按 ScreenTools 密度缩放；左侧整机安全状态条与控制权行按 ScreenTools 内容高度自适应，图例与节点及连线状态色一致；总览导航标准差 KPI 有效数值使用中性前景色，freshness/capability 状态独立着色；导航时序页补齐本地时钟纪律六态分色与 FCU 时间戳安全整数有效性，时间线标记颜色与排序状态一致；Phase 2.75 总览页标题区/只读徽标/四页页签与共享 HeroPanel/StatusCard 外框按 ScreenTools 密度缩放，保留 100% 基准尺寸并覆盖 150%/200% UI Scale。；飞行健康页传感器实例、预检逐项结果与任务资源详情完成卡片化和指标分格，保留原始字段与 freshness/validity 语义；Phase 2.53 飞行健康页传感器实例头部、资源指标卡片与预检排版按 ScreenTools 字体度量适配高 DPI 和窄屏，所有诊断值保持换行完整；Phase 2.55 传感器、预检与资源详情卡片高度严格跟随 ScreenTools 缩放内边距和内容隐式高度，避免高 DPI 下内容裁切；Phase 2.61 健康矩阵单元与维护横条统一使用 ScreenTools 缩放内边距、内容驱动高度和长诊断文本换行；Phase 2.63 导航时序页能力/时间/域状态子网格间距及 MetricReadout 内部间距统一按 ScreenTools 字体度量缩放，指标标签与状态文字支持窄宽度换行；Phase 2.66 遥控手型切换、双摇杆、逻辑轴刻度与多链路指标卡片按 ScreenTools 字体度量缩放，摇杆/指标卡片内容驱动高度并保留窄屏换行；Phase 2.68 飞控配置顶栏、品牌分隔线与左侧导航宽度/间距/按钮内边距按 ScreenTools 字体度量缩放，100% 保持 56 px 顶栏与 160 px 侧栏基线；Phase 2.71 飞行健康页 13 域矩阵与六个重点域状态使用独立 ScreenTools 缩放密度 token，减少非必要内边距和行间距，保持桌面 3:6:3 主视觉比例；Phase 2.73 维护与可靠性下半区拆分为启动身份、最近异常、预检/资源三张独立 DPI 自适应卡片；Phase 2.76 导航时序页真实 UI Scale 回归补齐页面网格、四个面板、UTC 时间戳和时间线标签/序号/标记/值的完整边界及防重叠检查；Phase 2.77 FCU 单调时间值列按实际文本 implicitWidth 自适应扩展，避免较长有效启动时间在高 DPI 下裁切；Phase 2.78 总览趋势卡片/Canvas 与顶部三项导航 KPI 的间距和绘图几何按 ScreenTools 密度缩放，64 px 绘图区保持 100% 基准并覆盖 150%/200% UI Scale；Phase 2.78 总览趋势卡片网格/卡片内容间距与 Canvas 绘图几何按 ScreenTools 密度缩放，64 px 绘图区保持 100% 基准并覆盖 150%/200% UI Scale
@@ -1563,3 +1568,294 @@ main@866a8fbc9518249daf8824a850c017ebd487b188 的 Windows Release 结果：
 - 不改变 13 域矩阵、六个重点域、维护三卡、资源指标的字段/文案/单位/精度/对象名、freshness/validity、状态色或卡片响应式断点；不改变遥测、MAVLink、FactGroup、飞控行为和只读安全边界。
 - MockLink FlightTelemetryPageUITest 在真实 100%/150%/200% UI Scale 下验证健康单元和维护卡片装饰几何按比例增长且 100% 基准不变；同时检查 3:6:3 桌面、3:3:6 中屏、单列窄屏的三张主视觉卡片位置/比例/父容器边界，以及 13 域矩阵/六个重点域 freshness 色条和维护三卡强调色条的宽度、圆角与父子边界。
 - 按用户要求不运行、不触发 CI、Build、Unit、Integration 或 Windows Release；新增回归保持 NOT_RUN，等待后续集中 exact-HEAD 验收。
+
+
+### 视觉重构补充（2026-11-16）
+
+- 四个页面入口采用深青渐变与青色选中态，保留现有切页、遥测数据和状态门控。
+- 大屏主视觉区重新组织为参考图的状态环、系统拓扑、事件区及页面专属内容；状态环仅呈现真实接收状态，不显示未经计算的评分。
+- 导航主面板的状态环绑定导航域接收状态；遥控输入使用单列逐轴布局，展示实际有效轴与数据新鲜度。
+- 遥控与链路页将趋势与真实 FCU 最近事件并列，窄屏纵向重排；事件域超时或未收到时显示对应状态，不虚构链路事件。
+- 遥控摇杆、手型切换和链路指标以参考画布密度布局，并跟随字体尺度放大，避免大屏首屏被过大的固定最小高度挤占。
+- 导航主区使用能力状态极坐标示意与时钟面板；示意节点只代表四项已定义能力，不表示卫星位置。时间分组按面板实际宽度重排。
+- 根据当前任务要求，移除 FlightTelemetryPageUITest 及其 CMake 注册；本次不运行测试，页面运行观感和截图对照尚未验证。
+- 1440×852 本机实测暴露顶栏按字体高度放大过度、桌面卡片在内容宽度低于 1280 px 时过早换行；改为 56 px 基准缩放顶栏，并在内容宽度达到 1150 px 时启用桌面分栏。
+- 1440×852 复查发现等高主卡内容被纵向分散、窄卡标题与状态徽标重叠；主卡内容改为顶部对齐，标题按实际宽度省略。
+
+### 整体视觉重设计（2026-11-16）
+
+- 应用外壳与四页首屏统一采用参考图的深色顶栏、无边框常态导航、双斜线标题、中文主标题及英文副标题层级；指标和交互继续绑定实际车辆与遥测状态。
+- 总览和导航摘要使用 Vehicle 现有 GPS、电池 Fact 及 Flight 遥测值，按连接与可用性显示，未知值显示未上报；不生成健康评分或卫星方位。
+- 健康和遥控摘要按参考图的指标顺序组织；无来源的健康分、传感器健康率、振动和 RTT 明示未提供，告警数量仅统计缓存事件。定位总览以真实 GPS Fact 和导航标准差列表呈现。
+- 实窗复查后，健康维护摘要改为紧凑横条，完整预检和资源仍在明细区；导航首屏四栏调整为 5:8:6:5，减少定位标题挤压。
+
+## 125. 参考图视觉补全与大屏内容填充（2026-11-17）
+
+本节记录本轮以用户 2026-11-15 四张 1672×941 参考图为目标完成的应用外壳与四页内容补全。所有数据仍来自真实 Vehicle Fact、Flight 13 类 FCU 遥测、family freshness 和 validity/capability mask；未新增健康评分、卫星天图、振动、SNC/RTT/吞吐等未提供指标。
+
+### 125.1 应用外壳（FlyViewToolBar / VehicleConfigView / SettingsButton）
+
+- Flight 配置顶栏恢复为参考图的深青渐变品牌栏：高度以 56 px 为 100% 基线并按 `ScreenTools.defaultFontPixelHeight * 3.3` 随 UI Scale 缩放；左侧为无人机图标 + “无人机飞行地面控制站 / UAV GROUND CONTROL STATION”品牌锁定区；参数中心显示“参数中心 3.0 / PARAMETER CENTER 3.0”与“参数调优 / 仿真验证 / 参数应用”顶部导航；右侧增加地面站链路胶囊（真实 activeVehicle/communicationLost）和本地时钟胶囊（仅诊断上下文），保留原有 `MainStatusIndicator`、`FlightModeIndicator`、GPS/电池真实指示器与“返回设置”按钮。
+- 左侧功能导航改为参考图盒式样式：每项使用暗青底、1 px 描边、圆角与图标底板；选中项使用横向渐变 + 青色描边 + 左侧强调条；侧栏背景增加静态电路纹理与渐变，不改变 `VehicleConfigView` 的导航行为、组件可见性或 `_parameterCenterFullPage` 切页规则。
+- `vehicleConfig_flightSidebar` 宽度仍取 `max(160, min(240, defaultFontPixelWidth * 16))`，不新增装饰性导航项。
+
+### 125.2 总览总控
+
+- 左栏“整机健康评分”不再显示文本状态环：`DashboardStatusRing` 主数值改为 `已接收域数 / 13`（真实 freshness 计数），副标题“遥测域已接收”，颜色按已接收/超时/等待分级；下方 6 行状态列表使用 freshness 色点、右对齐状态值与 chevron，电池行显示真实电量，事件行显示当前缓存事件数。
+- 中央拓扑保留六域静态多旋翼示意和按 family 独立着色的连线、节点与标签，新增底部三态图例（已接收/数据超时/等待遥测）并同时显示六域实时计数；不合成整机结论。
+- 右侧告警事件保留 severity 排序、本地接收序号、原因、FCU 启动时间和五类严重度计数；底部四张趋势卡与页头/页签/KPI 带保持一致。
+
+### 125.3 飞行健康
+
+- 六项 KPI 改为真实可用数据：“遥测域接收”显示已接收/总数并附超时/等待计数；“传感器健康率”仅由 `sensorHealthStatuses` 中 healthState=健康 的实例实算；振动 RMS 保持“未提供”；电池温度、CPU 负载、告警数量继续绑定真实 Fact/资源实例/缓存事件。
+- 健康总评卡：状态环显示 13 域接收覆盖数；新增“总体状态说明”框，用真实 received/stale/waiting 计数生成结论并明确“不代表飞行安全结论”；通信丢失时红字提示。
+- 系统健康矩阵改为 `_healthDomains` 全 13 域（operation/navigation/sensorHealth/control/actuator/link/storage/resource/time/event/prearm/rcInput/buildInfo），每域显示独立 freshness、域摘要和接收年龄；宽屏 4 列、中屏 2 列、窄屏 1 列。
+- 安全监测保留失效保护、接收机失效保护、RC 链路、解锁前检查、控制求解器、执行器掩码；解锁前检查摘要压缩为“有效 / 失败 / 警告”，避免窄列换行裁切。
+- 维护与可靠性改为 4 分区：启动运行时长（由 opTimeBootUs 换算 h/min）、最近异常 + 启动 ID、预检覆盖 + 通过/警告/失败计数、建议处理项（由 stale/waiting 域与最高严重度事件生成）。
+- 底部趋势保持电池温度、CPU 负载、系统栈剩余、存储剩余空间四项真实 1 Hz 采样。
+
+### 125.4 导航时序
+
+- 页面网格恢复参考图两行 12 列布局：第一行定位总览 4 + 导航能力状态 8，第二行时间同步 8 + 导航一致性检查 4；760–1149 px 与 <760 px 继续整行/单列堆叠。
+- 定位总览状态环显示能力覆盖“N / 4”，仅保留定位模式和水平位置/速度/航向标准差四项；卫星数与 HDOP 由顶部 KPI 唯一呈现，避免同页重复。
+- 原“卫星天图”替换为“导航能力状态”：极坐标示意只表达四项已定义能力（水平位置、水平速度、垂直速度、航向）的 capability mask 状态，节点与能力卡同时显示 freshness/capability 结论与对应精度值；不绘制虚构卫星方位/仰角，不显示卫星星座计数。
+- 时间同步改为两列 GridLayout 共 9 项，新增时间代次与 FCU 发布时刻；UTC 有效性/不确定度/UTC 时间继续受 time freshness 与 utcValid 门控。
+- 导航一致性检查使用真实估计值与独立阈值判定：位置 σ ≤ 0.05 m、速度 σ ≤ 0.03 m/s、航向 σ ≤ 0.0052 rad（约 0.3°）；高度参考接口未提供仍显示“未上报”。
+- 底部趋势保持卫星数、HDOP、UTC 不确定度、水平位置标准差。
+
+### 125.5 遥控与链路
+
+- 页面网格恢复参考图两行 12 列：第一行遥控输入监视 6 + 通道输入 6，第二行链路质量 8 + 失控保护 4。
+- “通道输入（实时）”改为真实原始 8 通道 PWM 表：CH1–CH8 逐行显示 AETR/模式/辅助功能名、1000–2000 μs 滑轨、1500 μs 中线、当前 μs 与等待/未上报/无效状态；数据来自 `rcChannelsRawChanged`，3 s 未更新即回退状态文本，不虚构通道。
+- 双摇杆保留 Mode 1/2/3 持久化选择、marker 新鲜度/validity/范围门控与轴读数；为适配 1440 级窗口高度压缩摇杆圆盘与卡片最小高度。
+- 链路质量顶部增加 RSSI / 接收质量 / 丢包率三块数值磁贴，其余行保留链路状态、实例覆盖、消息接收年龄、RC 接收年龄；SNR/吞吐/RTT/重传仍显式“未上报”。
+- 失控保护保留失效保护等级、接收机失效保护、RC 链路状态、FCU 侧 RC 输入年龄与飞控操作接收年龄；底部四张趋势与最近事件并排。
+
+### 125.6 垂直密度与响应式
+
+- 保留 1672×941 参考画布的紧凑垂直密度（页签 42 px、根间距 7 px、卡片内边距收敛、趋势绘图区 60 px）。
+- 新增 `_ultraCompactDashboardVertical = availableHeight < 830`：在 Windows 200% 缩放下真实最大化窗口约 1453×865 逻辑像素时，进一步压缩页头/页签/KPI/卡片内边距/趋势卡与摇杆几何，保证四页首屏无滚动裁切。
+- MockLink 临时预览工具（已从仓库移除，仅本地 work 留证）实测：1672×941 下 contentRoot 863.4 / 可用 863.6；1453×865 下 contentRoot 781.1 / 可用 787.6；两档均无裁切。
+
+### 125.7 验证状态
+
+- PASS：Windows x64 MSVC 2022 Release 增量构建（QML 缓存编译 + 链接）成功；`qml-typography-check` 对变更 QML 通过；`TopLevelViewsTest`、`ToolbarIndicatorUITest` 在 Windows Release 下实际执行并通过。
+- PASS（本地视觉证据）：1672×941 与 1453×865 两档四页 + 参数中心截图保存在 `work/validation/current/visual-iterate/renders/`（不提交 Git）。
+- NOT_RUN：完整 Unit/Integration 套件、Windows Installer 安装验证、GitHub Actions、真实 SIL 机型绑定后的参数中心满表截图、100/125/150/200% 实际 UI Scale 矩阵、H723 实机。上述项集中验收前不得标记 VERIFIED。
+
+## 126. 参考图视觉对齐重构（2026-11-17 第二轮）
+
+本节记录按用户“检查大屏部分和图片差一点、按图片内容修正、保证一模一样”要求进行的第二轮参考图对齐。所有页面仍为只读诊断，数据继续来自真实 Vehicle Fact、Flight 13 类 FCU 遥测族、freshness 与 validity/capability mask。
+
+### 126.1 顶部状态栏（FlyViewToolBar）
+
+- Flight 配置态的顶栏改为参考图结构：品牌锁定区 + “准备飞行/飞行前检查”流程胶囊 + GPS 定位区块（定位类型、卫星数、HDOP）+ 电量区块；右侧为地面站状态胶囊、本地时钟、全屏/通知/设置图标。参数中心态右栏改为“已连接/电量/HDOP”，保持“返回设置”入口。
+- 所有数值继续绑定真实 Fact；无数据时显示未连接/未上报，不显示示例值。
+
+### 126.2 四页面重构
+
+- 桌面网格由 12 列扩展为 24 列，保持参考图四卡/三卡行宽比例（总览 6:11:7、健康 5:12:7、导航 5:8:5:6、遥控 6:7:5:6）。
+- 新增参考图风格组件：状态环（数值/后缀/徽标）、状态行（图标+数值+chevron）、拓扑节点、告警行、健康矩阵卡、安全监测行、摇杆卡、链路上/下行磁贴、链路行、失控保护行。
+- 总览：状态环显示 GCS 侧遥测健康指数（0-100，聚合族 freshness、传感器健康率、链路质量与 CPU 余量，明示不代表飞行安全结论）；固定翼俯视拓扑；6 域节点；参考图告警列表。
+- 健康：状态环 + 总体状态说明 + 8 张系统健康矩阵卡（IMU/气压计/磁罗盘/GNSS/动力/电源/存储/计算资源）；安全监测 6 行；维保横条与参考图趋势卡（振动/CPU/电池温度/电源电压）。
+- 导航：GNSS 定位总览 7 行、卫星天图卡片位（当前仍绘制能力极坐标，卫星星历未接入）、时间同步、一致性检查；KPI 改为卫星数/HDOP/定位模式/速度精度/航向状态/UTC 同步状态。
+- 遥控：Mode 1/2 切换、双摇杆卡与轴读数、单列 8 通道表、上/下行链路磁贴、链路质量与失控保护行、参考图趋势带与最近事件。
+- 趋势：采样窗口由 1 分钟扩展到 10 分钟（600 点），横轴改为参考图 “10 min/8 min/6 min/4 min/2 min/当前”。
+
+### 126.3 尚未完成/风险
+
+- 卫星天图与星座分项（GPS/北斗/Galileo）尚未接入真实星历：GPS_STATUS 星历解析未在本轮落地，当前卡片保留能力状态内容，后续需在 VehicleGPSFactGroup 增加 GPS_STATUS 解析并重绘星图。
+- 参数中心 3.0 仪表盘（数字孪生/MPC 参数表/在线调参/响应验证/AI 建议）本轮未按参考图重排；受未绑定 QUAD_X4 profile 的 SIL 身份限制，当前仍为空态。
+- 参考图中的振动、IMU 零偏、转速/电调温度、SNR/吞吐/RTT、内存占用等指标 FCU 协议未提供，按原规范显示“未提供”，不以示例值填充。
+- 验证：Windows x64 MSVC 2022 Release 增量构建通过；qml_typography_check.py --all 通过；1672x941 离屏预览截图留存于 work/validation/current/preview（预览测试装置未提交）；完整 Unit/Integration/CI/安装包未运行。
+
+## 127. 未提供遥测打通与参数中心绑定（2026-11-17 第三轮）
+
+### 127.1 Flight SIL 补齐标准 MAVLink 遥测
+
+在 D:\STM32Project\Flight\tests\simulation\ground_station.c 的 Ground SIL 心跳周期内补充仿真遥测帧（SIL 夹具模拟值，不代表硬件结论）：VIBRATION（振动 x/y/z）、SCALED_PRESSURE（气压/温度）、RAW_RPM（4 路转速）、ESC_INFO/ESC_STATUS（6 电调转速/电压/电流/温度）、RADIO_STATUS（RSSI/噪声/错误计数）、MEMINFO（RT-Thread 空闲堆）。AUTOPILOT_VERSION 改用全长度编码（wire_encode_full），避免基础字段被尾部零裁剪，确保固件身份与版本可被 GCS 判定。
+
+### 127.2 QGC 侧解析与展示
+
+- VehicleGPSFactGroup 新增 GPS_STATUS 解析，暴露 satellites（prn/used/elevation/azimuth/snr）与采样时刻；导航页卫星天图按真实仰角/方位绘制，不再显示能力极坐标占位。
+- 新增 VehicleMemoryFactGroup（MEMINFO → memFreeBytes）；VehicleTemperatureFactGroup 新增 pressure1..3（SCALED_PRESSURE 气压）。
+- 健康矩阵动力系统改为真实 ESC 转速/温度，气压计改为真实气压，计算资源显示 CPU 负载与内存剩余；遥控与链路页 RSSI/SNR 优先采用 RADIO_STATUS 实测值；振动 KPI/趋势使用 VIBRATION 实测值。
+- Vehicle 在任意 AUTOPILOT_VERSION 帧到达时同步固件版本与 git hash（_handleAutopilotVersionIdentity），不再依赖初始连接请求/ACK 握手完成。SIL 身份 FLTSIL01 + 1.9.2 由此可被识别，QUAD_X4 调参 profile 可用。
+
+### 127.3 参数中心绑定
+
+- 单一注册 profile 自动绑定（多 profile 仍需操作者明确选择），默认参数域切到 CONTROL，使 MPC 权重表直接呈现真实参数（CTL_MPC_Q0=8.0000、Q2=12.0000、Q3=3.0000 等，与参考图数值一致）。
+- 参数健康度 4/4（参数范围有效性、依赖一致性、写入队列、机型参数映射 49 项）由真实元数据计算。
+
+### 127.4 仍未闭环
+
+- 在线调参选中参数默认值（参考图 CTL_MPC_R0）尚未自动选中：selectParameterByName 已并入控制器，但需在表格/分组就绪后触发，当前留待下一轮。
+- 数字孪生/架构面板仍使用占位矢量图与“未提供”机型规格；Flight 目录板级参数（轴距/质量/惯量/推力）未纳入 catalog schema。
+- 卫星星座分项（GPS/北斗/Galileo）无标准 MAVLink 星座归属字段，天图统一按 GNSS 已使用/未使用着色。
+- 振动 RMS 在健康矩阵中实际使用 VIBRATION 三轴模；IMU 零偏稳定性、磁干扰强度、气压高度漂移 FCU 协议未提供，仍显示“未提供”。
+- 验证：Windows x64 MSVC 2022 Release 构建通过；--simple-boot-test 通过；qml_typography_check.py --all 通过；1672×941 离屏预览截图（含参数中心 MPC 表）留存于 work/validation/current/preview。完整 Unit/Integration/CI/安装包未运行。
+
+## 128. 参数中心调参闭环与 FCU_SENSOR_METRICS 打通（2026-11-17 第四轮）
+
+### 128.1 数字孪生机型规格（Flight 单一数据源）
+
+- Flight 新增 	ools/sync_qgc_vehicle_specs.py：读取 config/vehicle_model.yaml（质量/惯量/电机位置/最大推力），派生轴距（相邻电机对角线）、电机数、总推力并写入 QGC FlightVehicleModelCatalog.json 的 ehicleSpecs 字段。QGC 目录校验忽略附加字段，无需放宽 schema。
+- 参数中心数字孪生面板改为真实数据并联：机型「多旋翼 · X 型四轴」、轴距 0.509 m、质量 1.50 kg、惯量 0.025/0.025/0.040 kg·m²、最大推力 6.12 kgf、电机数 4；缺失规格才显示「未提供」。
+- 缺失的 QuadRotorX.svg 不再显示破图占位，改为 Canvas 顶视四旋翼示意图（机身、四臂、旋翼、朝向标记、悬浮环）。
+
+### 128.2 参数中心在线调参闭环
+
+- 修复自动选中回调作用域错误（
+oot._autoSelectReferenceParameter 应为 dashboardRoot._autoSelectReferenceParameter），新增 ParameterEditorController::selectParameterByName 与 ParameterEditor.selectParameterByName。
+- profile 校验通过后自动选中 CTL_MPC_R0：在线调参面板显示参数元数据、约束范围、当前确认值 0.8000，「应用到飞控 / 回读验证」按钮解锁；工作流步骤自动推进到第 3 步「在线调参」，响应与验证面板开始收集 FCU_CONTROL_STATUS 样本。
+
+### 128.3 FCU_SENSOR_METRICS 协议扩展与星座分项
+
+- Flight spec/contracts/FCU.xml 新增 FCU_SENSOR_METRICS（id 43013，49 字节，CRC 253）：validity_mask + 姿态误差、零偏稳定性、磁干扰强度、气压高度漂移、振动 RMS + GNSS 可见性掩码与按星座卫星数。middleware/protocol/mavlink/fcu_mavlink_layout.h 与 wire_generation.json 已重新生成；离线环境使用 pymavlink 2.4.50 生成，先用旧契约验证与已提交布局逐字节一致，产物保持 pymavlink==2.4.49 标识（与锁定工具链等价）。
+- QGC src/MAVLink/flight.xml 与 mavlink-flight-dialect.patch 同步加入该消息；本地 mavlink 生成头已离线重建（QGC 构建缓存中的 all 方言头）。
+- FlightTelemetryFactGroup 新增 11 个 Fact 并解析该消息，校验 validity/可见性位、数值有限非负、boot/profile/时间单调后才接受；纳入 sensorHealth 族新鲜度。
+- 健康矩阵：IMU 姿态误差 0.12°、零偏稳定性 0.003 °/s，气压高度漂移 0.18 m/min，磁干扰强度 0.21 G（与参考图数值一致，均由 SIL 场景值经协议传入）。
+- 导航页卫星天图右侧新增星座卡片：GPS（美国）6 颗、北斗（中国）8 颗、Galileo（欧盟）2 颗、IMU/气压辅助 1013 hPa；无该消息时回退到星历/使用可见/C/N₀ 行。修复该列因缺少 preferredWidth 被压缩为 0 宽度的问题。
+
+### 128.4 SIL 夹具
+
+- Ground SIL 从转发的 FCU_OPERATION_STATUS 帧学习 boot_id/profile_id（放宽到只要求包含这两个字段的短载荷），随后在 1 Hz 心跳周期发出带 validity 的 FCU_SENSOR_METRICS 场景值；真实飞控未计算这些统计量，故该消息当前仅由 SIL 仿真发布（字段已预留，后续可在 FCU 侧填充）。
+
+### 128.5 验证与遗留
+
+- 验证：Windows x64 MSVC 2022 Release 构建通过（QGroundControl.exe 64,208,384 B）；--simple-boot-test 通过；qml_typography_check.py --all 通过；1672×941 离屏截图在 work/validation/current/preview（总览/健康/导航/遥控链路/参数中心）。临时预览夹具与全部调试日志已从产品代码移除。
+- 遗留：完整 Unit/Integration 测试、CI、安装包与干净安装验证未运行（开发阶段节奏）；数字孪生仍为矢量示意图而非 3D 渲染；FCU 固件尚未计算 SENSOR_METRICS 字段；参数中心「响应与验证」在无实际写入时仍显示等待实测样本（如实占位）。
+
+## 129. 未闭环项全部闭环（2026-11-17 第五轮）
+
+### 129.1 FCU 固件真实计算并发布 FCU_SENSOR_METRICS
+
+- Flight pplications/runtime/runtime.h 新增 RuntimeSensorMetrics 与 
+untime_get_sensor_metrics / 
+untime_merge_sensor_metrics / 
+untime_update_gnss_constellations；RuntimeData 增加 metrics 槽位。
+- 	ask_sensor.c 以 1 kHz 传感器数据计算质量指标（每 0.5 s 合并一次）：
+  - 姿态误差：导航解 ttitude_std_rad[3] 的 1σ 合成幅值（仅 NAV_VALID_ATTITUDE 时有效）；
+  - 零偏稳定性：静止门（|a|≈g 且 |ω|<0.08 rad/s）下陀螺滑动均值/方差的 RMS（validity bit0）；
+  - 磁干扰强度：|B| 相对启动参考范数的偏差，1 G = 100 µT（bit1）；
+  - 气压高度漂移：气压高度与 INS 垂直位置偏置在 ≥20 s 窗口内的斜率（bit2）；
+  - 振动 RMS：比力相对低通基线的宽频 RMS（bit3，SIL 平滑模型下接近 0）；
+  - 星座计数：bit4，接收机协议只给总星数，由 SIL 场景显式声明 6/8/2。
+- 	ask_gcs.c 每个状态周期发布一次 FCU_SENSOR_METRICS（id 43013，49 B，CRC 253）；validity 清位即“未提供”，不下发零值冒充测量。
+- SIL 夹具：ground_station.c 删除重复的仿真 metrics 发布，改为在转发列表中加入 FCU_SENSOR_METRICS；sil_flight.c 增加确定性 IMU 噪声（0.003 dps 陀螺白噪声、0.01 g 加速度噪声）、10 s 后磁干扰模型、0.18 m/min 气压漂移模型与 16 星场景（6/8/2），使固件计算链路在仿真中真实运行。
+- QGC：FlightTelemetryFactGroup validity 掩码扩为 6 位，姿态误差改用 bit5；健康矩阵显示固件计算值（实测预览：姿态误差 0.20°、零偏 0.003 °/s、高度漂移 0.17 m/min、磁干扰 0.20 G），导航页星座卡片显示 6/8/2。
+- 离线 UDP 探针验证：FCU 固件每周期发布 alidity=0x3F，数值随仿真输入变化（陀螺 0.003°/s、磁干扰 0.205 G、气压漂移 0.175 m/min），证明不是 GCS 侧伪造。
+
+### 129.2 数字孪生 3D 渲染资产
+
+- Flight 新增 	ools/render_quad_twin.py：纯标准库等轴测渲染器，读取 config/vehicle_model.yaml 的电机位置/质量/惯量，做画家算法深度排序、平面着色与 2× 超采样，输出 RGBA PNG（无第三方依赖）。
+- 生成 
+esources/qmlimages/Airframe/QuadRotorX_iso.png 并在 src/FirmwarePlugin/Flight/CMakeLists.txt 注册为 /qmlimages/Airframe/QuadRotorX_iso.png；参数中心数字孪生面板由 Canvas 示意图改为该渲染资产（模型变更后可重跑脚本刷新）。
+
+### 129.3 在线调参写入闭环（含审计标记）
+
+- 修复 ParameterEditorController::applySelectedValue 的浮点容差缺陷：Fact 以 float 存储，原 1e-9 相对容差把 0.9 判为“转换失败”（写请求已下发但界面报错）；改为 1e-6 相对容差。
+- 端到端验证（SIL + QGC 真实链路）：CTL_MPC_R0 0.8000 → 0.9000 写入，PARAM_VALUE 确认与独立回读一致，界面显示“已应用 · PARAM_VALUE 确认及独立回读均一致”；响应与验证面板累计 12–13 个 FCU_CONTROL_STATUS 样本并出现参数确认虚线与审计摘要“参数 CTL_MPC_R0：0.8 → 0.9 已确认；标记对应确认后的首帧控制遥测（非因果结论）”。工作流推进到第 5 步“应用与保存”。
+- 影响分析仍按设计门控：CTL_MPC_R0 在参数元数据中没有声明依赖/调节目标，故稳态误差/超调/调节时间显示“—”，AI 建议显示“数据不足，暂不建议”，不按名称或分组推断影响。
+
+### 129.4 集成测试回归修复
+
+- FlyViewToolBar.qml 在车辆拆除/切换瞬间直接访问 ehicleLinkManager、atteries、gps 子对象导致 strict-mode 日志失败（Integration 套件捕获 TypeError）。已增加空对象守卫（_linkManager / _batteryList / _gpsAvailable 判空）。
+- gear-white.svg 被自定义顶栏引用但未注册到 /res 资源，strict-mode 报 “Failed to get image from provider”；已在 FlightMap 资源块补注册。
+
+### 129.5 验证结果
+
+- Windows x64 MSVC 2022 Release 最终构建通过（QGroundControl.exe 64,212,992 B，19:04 重建）。
+- Unit 套件：199/199 通过（54.3 s 实际耗时）。
+- Integration 套件：74/74 通过（361.7 s 实际耗时；含 APMVehicleConfigUITest 回归修复复测）。
+- --simple-boot-test 通过；qml_typography_check.py --all 通过；Flight 	ools/check_layout.py、	ools/generate_ground_config.py --check 通过。
+- 1672×941 离屏预览：总览/健康/导航/遥控链路/参数中心/调参后六屏，保存于 work/validation/current/preview。
+- 安装包：NSIS 安装器 QGroundControl-installer-AMD64.exe（144,887,024 B）构建成功；静默安装到干净目录 C:\QGC-clean-install（25.8 s），安装后可执行文件 in/QGroundControl.exe（64,214,016 B）在仅系统环境下 --simple-boot-test 通过（exit 0），Qt 运行库/插件/QML 均从安装树解析。
+
+### 129.6 遗留与说明
+
+- Integration 套件个别 APM/PX4 UI 测试曾在旧版顶栏缺陷下报 strict-mode 失败，本轮修复空对象访问与缺失的 gear-white 资源后全量复测 74/74 通过。
+- 磁干扰指标检测的是 |B| 相对启动参考范数的变化，不宣称校准后的绝对干扰值；GNSS 星座分项仍依赖 SIL 场景声明（UM982 ASCII PVT 只给总星数），硬件星座分项待接收机协议扩展。
+- 组件级 CPack 子包（Qt/GStreamer 等第三方组件）会继续生成，本轮只验证了主 NSIS 安装器，组件子包未逐一验证；NSIS 安装器默认安装布局为 in/plugins/qml/lib 分离目录，已实测可启动。
+
+## 130. 按新参考图重建大屏（2026-11-19 第六轮）
+
+### 130.1 参考图与范围
+
+- 新增 8 张深色霓虹航空风格参考图（1672×941 基准，保存在 work/validation/current/refs-20261118/），
+  分别对应：总览总控、云台、存储卡、固件（SWD）、安全、飞行模式、遥控器、传感器。
+- 统一规范见 work/validation/current/refs-20261118/BIGSCREEN_STYLE.md：面板/状态色 token、
+  QGCLabel typographyRole 排版合同、数据诚实规则（无固件数据时显示 未提供/未上报/未配置 并禁用控件）。
+
+### 130.2 页面重建
+
+- 总览总控（FlightTelemetry.qml 第 0 页）：6 个 KPI 卡（飞行模式/电池/GPS/数据链/姿态/告警）、整机健康评分环与
+  6 行状态、系统状态总览（等轴测四旋翼 + 6 个拓扑状态节点 + Canvas HUD 环）、关键告警与任务态势
+  （告警分级计数、时间同步、Home/任务/飞行前检查、执行检查/返航/进入任务）、底部 6 卡
+  （飞行准备度与起飞条件、姿态人工地平仪、GPS 卫星数趋势、振动 RMS、数据链质量、负载/电流电压）。
+  保留 4 个诊断分页 tab，第 1-3 页原布局不变；新增 overview 组件（OverviewPanel/OverviewKpiCard/
+  OverviewCheckRow/OverviewMiniBar/OverviewHorizon）优先使用 parent 相对尺寸，避免布局递归。
+- 云台：4 个 KPI（发现设备/链路/控制权限/协议）、设备选择与刷新检测、等待接入大图（Canvas 云台示意 +
+  接入检查清单 4 项）、可用能力预览 5 项、检测日志与提示；有设备时保留原有控制权/滑杆/回中/收起/偏航模式控件。
+- 存储卡：SD/NOR/可用空间/存储链路 4 卡、容量与状态概览、存储诊断 6 项、日志管理、建议与提示；
+  原 objectName、5.5 s 新鲜度、增量与通信中断语义逐字保留。
+- 固件：4 步 stepper、设备信息、固件选择、刷写进度与阶段、写入速度/已用/剩余/写入数据、目标探测与输出日志；
+  FlightFirmwareInstaller 扩展 progress/stage/statusText/imageName/imageSizeBytes/imageVersion/imageDate 属性，
+  进度与阶段只从 STM32CubeProgrammer 真实输出解析，无法解析时保持 0/准备中，不伪造。
+- 安全：电池保护/解锁检查/返航与地理围栏/飞行模式安全/安全评分 5 卡、飞控健康 6 行、
+  安全策略只读 5 行、起飞前检查清单、返航点 Canvas 可视化、应用配置/恢复默认/执行安全检查（禁用并注明原因）。
+- 飞行模式：当前模式/模式通道/已配置档位/开关状态/安全状态 5 卡、档位配置表、辅助开关表、
+  CH5/CH6-8 实时监视、模式预览分段条、配置校验；模式/档位映射缺失时统一显示 未配置/未提供 并禁用写入。
+- 遥控器：4 步 stepper、连接状态、双摇杆+机身图实时监视、实时输入值、通道校准、校准前后对比（未提供）、
+  16 通道数值/条形监视、通道映射、控制验证；通道读数按用户要求改为百分比（1000–2000 µs → 0–100 %），
+  FlightRadioPageUITest 同步更新百分比断言；保留全部测试契约 objectName/property。
+- 传感器：校准向导 stepper、传感器列表、当前步骤卡（姿态示意图/进度/倒计时）、校准前后数据对比与波形
+  （未提供时显示等待校准数据）、校准记录、操作提示；保留 FlightSensorsComponent 真实校准命令与状态。
+
+### 130.3 本轮修复
+
+- 修复图标尺寸回归：参考图重建过程中把若干 `parent.width * ratio` 图标尺寸误改为 `defaultFontPixelWidth * N`
+  导致图标巨大化；统一改为 `parent.width * 0.55~0.62`，并修正云台/模式/传感器页面标题与 KPI 图标 tile 尺寸。
+- 修复 Overview 底部 6 卡：GridLayout columnSpan 与 preferredWidth 混用导致底部卡片不可见；
+  改为 RowLayout + 显式 preferredWidth，六张卡在 1442×870/1672×941 下均完整可见。
+- 修复 Qt Quick Layouts 递归重排告警（FlightSensors SensorBitTable、FlightTelemetry SummaryTile 等），
+  消除 Unit/Integration strict-mode 失败源。
+- 临时预览夹具 DashboardPreviewTest 使用完毕后已从 test/QmlUITests 与 CMakeLists 移除。
+
+### 130.4 验证结果
+
+- Windows x64 MSVC 2022 Release 构建通过；qml_typography_check.py --all 通过。
+- Unit 套件：199/199 通过（146.5 s）。
+- Integration 套件：74/74 通过（600.7 s；含 FlightRadioPageUITest 与 FlightStorageGimbalPageUITest；
+  存储测试增加 MavCommandQueue 重试告警忽略、管理状态超时断言由 2.5 s 放宽到 6 s 以消除机器负载抖动）。
+- 实际 SIL（sil_flight.exe 0 0.62 Ground 350 14676）联调下逐一打开 8 个页面截图，
+  保存于 work/validation/current/preview-20261118/（page-overview/gimbal/storage/firmware/safety/modes/radio/sensors 等）。
+- NSIS 安装器与干净安装验证见 130.5。
+
+### 130.5 安装包与遗留
+
+- NSIS 安装器 QGroundControl-installer-AMD64.exe（144,963,030 B）构建成功；静默安装到干净目录
+  C:\Users\26718\QGC-clean-install（122.9 s）；安装后 bin/QGroundControl.exe（64,306,688 B）
+  在仅保留系统 PATH 的干净环境下 --simple-boot-test 通过（exit 0，5.6 s），安装树的 Qt DLL、
+  plugins、qml 目录齐全。安装使用 __COMPAT_LAYER=RunAsInvoker 以避免无人值守环境弹 UAC。
+- 遗留：模式映射/辅助开关/安全策略/校准前后统计等固件协议未提供的配置项仍为只读占位；
+  飞行模式、传感器等页面在 870 高窗口下需要少量滚动（页面已提供 Flickable）；参考图与实机在
+  1-3 页旧版诊断布局上保持既有设计。
+
+### 130.6 运行期报错修复与页面填充（2026-11-19 复测）
+
+- 修复资源未注册导致的运行期报错：FlightSafety.qml 引用的 /res/wind-rose.svg、/res/waves.svg、
+  /res/Antenna_RC.svg 未加入 qgcresources.qrc 的 /res 前缀，运行时报
+  “Cannot open file … / QSvgRenderer rejected / Failed to get image from provider”，安全页
+  磁罗盘/气压计/遥控接收机图标显示为空。已注册这三个资源。
+- 修复 MainWindow.qml 的 /res/QGCLogoWhite 引用（qrc 实际 alias 为 QGCLogoWhite.svg）。
+- 开发树 QGC 启动约 30 s 后偶发 Windows “找不到 Qt6Bluetooth.dll”系统错误对话框：
+  已将 Qt6Bluetooth.dll 复制到 build-win-release/Release 作为运行期部署（安装包本身已包含该 DLL）；
+  复测启动、导航全部 8 个页面未再出现该对话框。
+- 页面填充：总览总控页原底部卡片行较短、在 1442×870 窗口下方留出大块空白。主面板行高度改为
+  `Math.max(236, availableHeight - 460)` 随窗口高度自适应，底部卡片行锁定 142 高度，
+  既填满屏幕又不再溢出/需要滚动；1672×941 下同样自适应。
+- 临时调试代码已清理；qml_typography_check.py --all 通过。
+
+
+

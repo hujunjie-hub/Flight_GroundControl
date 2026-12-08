@@ -2,6 +2,8 @@
 
 #include "FactGroup.h"
 
+#include <QtCore/QVariantList>
+
 class VehicleGPSFactGroup : public FactGroup
 {
     Q_OBJECT
@@ -22,6 +24,11 @@ class VehicleGPSFactGroup : public FactGroup
     Q_PROPERTY(Fact* systemQuality          READ systemQuality          CONSTANT)
     Q_PROPERTY(Fact* gnssSignalQuality      READ gnssSignalQuality      CONSTANT)
     Q_PROPERTY(Fact* postProcessingQuality  READ postProcessingQuality  CONSTANT)
+    /// Per-satellite GPS_STATUS samples: { prn, used, elevation, azimuth, snr }.
+    /// The list is empty until the FCU publishes GPS_STATUS; entries are never
+    /// synthesised. satelliteSampleTimeMs allows the UI to evaluate freshness.
+    Q_PROPERTY(QVariantList satellites       READ satellites             NOTIFY satellitesChanged)
+    Q_PROPERTY(qint64       satelliteSampleTimeMs READ satelliteSampleTimeMs NOTIFY satellitesChanged)
 
 public:
     explicit VehicleGPSFactGroup(QObject *parent = nullptr);
@@ -43,18 +50,22 @@ public:
     Fact *systemQuality() { return &_systemQualityFact; }
     Fact *gnssSignalQuality() { return &_gnssSignalQualityFact; }
     Fact *postProcessingQuality() { return &_postProcessingQualityFact; }
+    QVariantList satellites() const { return _satellites; }
+    qint64 satelliteSampleTimeMs() const { return _satelliteSampleTimeMs; }
 
     // Overrides from FactGroup
     void handleMessage(Vehicle *vehicle, const mavlink_message_t &message) override;
 
 signals:
     void gnssIntegrityReceived();
+    void satellitesChanged();
 
 protected:
     void _handleGpsRawInt(const mavlink_message_t &message);
     void _handleHighLatency(const mavlink_message_t &message);
     void _handleHighLatency2(const mavlink_message_t &message);
     void _handleGnssIntegrity(const mavlink_message_t& message);
+    void _handleGpsStatus(const mavlink_message_t &message);
 
     Fact _latFact = Fact(0, QStringLiteral("lat"), FactMetaData::valueTypeDouble);
     Fact _lonFact = Fact(0, QStringLiteral("lon"), FactMetaData::valueTypeDouble);
@@ -73,6 +84,9 @@ protected:
     Fact _systemQualityFact = Fact(0, QStringLiteral("systemQuality"), FactMetaData::valueTypeUint8);
     Fact _gnssSignalQualityFact = Fact(0, QStringLiteral("gnssSignalQuality"), FactMetaData::valueTypeUint8);
     Fact _postProcessingQualityFact = Fact(0, QStringLiteral("postProcessingQuality"), FactMetaData::valueTypeUint8);
+
+    QVariantList _satellites;
+    qint64 _satelliteSampleTimeMs = 0;
 
     uint8_t _gnssIntegrityId {};
 };

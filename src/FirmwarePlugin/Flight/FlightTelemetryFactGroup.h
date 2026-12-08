@@ -4,6 +4,7 @@
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QHash>
 #include <QtCore/QMap>
+#include <QtCore/QPointer>
 #include <QtCore/QQueue>
 #include <QtCore/QSet>
 #include <QtCore/QTimer>
@@ -14,6 +15,8 @@
 #include "FactGroup.h"
 #include "FactMetaData.h"
 #include "QGCMAVLink.h"
+
+class ParameterManager;
 
 /// Per-vehicle Flight FCU telemetry cache.
 ///
@@ -33,6 +36,12 @@ public:
     /// longer than familyStaleThresholdMs. Ageing uses _receiveClock (QElapsedTimer, monotonic);
     /// the wall clock is never consulted, so a system time change cannot flip freshness.
     Q_PROPERTY(QVariantMap familyStale READ familyStale NOTIFY familyReceiveAgeMsChanged)
+    /// Read-only snapshot of the firmware configuration parameters the Flight parameter
+    /// catalog exposes to the ground station (RC mode/aux/reverse mapping, calibration
+    /// values when the firmware exposes them). Keyed by firmware parameter name; this is
+    /// the only channel the big screen uses to show firmware-owned configuration, and it
+    /// never writes back. Not part of the FCU MAVLink telemetry wire contract.
+    Q_PROPERTY(QVariantMap firmwareParameters READ firmwareParameters NOTIFY firmwareParametersChanged)
 
     explicit FlightTelemetryFactGroup(QObject *parent = nullptr);
     ~FlightTelemetryFactGroup() override;
@@ -43,6 +52,7 @@ public:
     QVariantList resourceStatuses() const;
     QVariantMap familyReceiveAgeMs() const;
     QVariantMap familyStale() const;
+    QVariantMap firmwareParameters() const;
 
     /// Staleness threshold in milliseconds (default 3000). Exposed so tests can drive STALE
     /// without waiting seconds; production keeps the default.
@@ -58,6 +68,7 @@ signals:
     void linkStatusesChanged();
     void resourceStatusesChanged();
     void familyReceiveAgeMsChanged();
+    void firmwareParametersChanged();
     /// Emitted after an accepted FCU_CONTROL_STATUS frame has updated all control Facts.
     void controlStatusUpdated();
 
@@ -126,6 +137,18 @@ private:
     Fact _sensorRejectCount{0, QStringLiteral("sensorRejectCount"), FactMetaData::valueTypeUint32, this};
     Fact _sensorHealthState{0, QStringLiteral("sensorHealthState"), FactMetaData::valueTypeUint16, this};
     Fact _sensorAction{0, QStringLiteral("sensorAction"), FactMetaData::valueTypeUint16, this};
+    // Derived sensor metrics arrive validity-gated in FCU_SENSOR_METRICS; unused bits stay 0.
+    Fact _sensorMetricsValidityMask{0, QStringLiteral("sensorMetricsValidityMask"), FactMetaData::valueTypeUint32, this};
+    Fact _sensorImuAttitudeErrorDeg{0, QStringLiteral("sensorImuAttitudeErrorDeg"), FactMetaData::valueTypeFloat, this};
+    Fact _sensorGyroBiasStabilityDps{0, QStringLiteral("sensorGyroBiasStabilityDps"), FactMetaData::valueTypeFloat, this};
+    Fact _sensorMagInterferenceGauss{0, QStringLiteral("sensorMagInterferenceGauss"), FactMetaData::valueTypeFloat, this};
+    Fact _sensorBaroDriftMPerMin{0, QStringLiteral("sensorBaroDriftMPerMin"), FactMetaData::valueTypeFloat, this};
+    Fact _sensorVibrationRmsG{0, QStringLiteral("sensorVibrationRmsG"), FactMetaData::valueTypeFloat, this};
+    Fact _gnssVisibilityMask{0, QStringLiteral("gnssVisibilityMask"), FactMetaData::valueTypeUint32, this};
+    Fact _gnssGpsSats{0, QStringLiteral("gnssGpsSats"), FactMetaData::valueTypeUint32, this};
+    Fact _gnssBeidouSats{0, QStringLiteral("gnssBeidouSats"), FactMetaData::valueTypeUint32, this};
+    Fact _gnssGalileoSats{0, QStringLiteral("gnssGalileoSats"), FactMetaData::valueTypeUint32, this};
+    Fact _gnssOtherSats{0, QStringLiteral("gnssOtherSats"), FactMetaData::valueTypeUint32, this};
     Fact _controlTimeBootUs{0, QStringLiteral("controlTimeBootUs"), FactMetaData::valueTypeUint64, this};
     Fact _controlBootId{0, QStringLiteral("controlBootId"), FactMetaData::valueTypeUint64, this};
     Fact _controlProfileId{0, QStringLiteral("controlProfileId"), FactMetaData::valueTypeUint32, this};
@@ -265,6 +288,7 @@ private:
     quint64 _lastOperationTimeBootUs = 0;
     quint64 _lastNavigationTimeBootUs = 0;
     QHash<quint32, quint64> _lastSensorTimeByInstance;
+    quint64 _lastSensorMetricsTimeBootUs = 0;
     quint64 _lastControlTimeBootUs = 0;
     quint64 _lastActuatorTimeBootUs = 0;
     QHash<quint32, quint64> _lastLinkTimeByInstance;
@@ -297,4 +321,10 @@ private:
     quint8 _buildSnapshotSourceCommitValid = 0;
     QByteArray _buildSnapshotSourceCommit;
     quint32 _eventSequenceValue = 0;
+    void _attachParameterManager(class Vehicle *vehicle);
+    void _refreshFirmwareParameters();
+    QPointer<QObject> _parameterManagerGuard;
+    ParameterManager *_parameterManager = nullptr;
+    QSet<QString> _firmwareParameterNames;
+    QVariantMap _firmwareParameters;
 };

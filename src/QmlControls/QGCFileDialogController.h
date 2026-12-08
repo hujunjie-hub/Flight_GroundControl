@@ -27,6 +27,13 @@ public:
     /// Deletes the file specified by the fully qualified file name
     Q_INVOKABLE static void deleteFile(const QString &filename);
 
+    /// Reads a UTF-8 text file. Returns an empty string when the file cannot be read.
+    Q_INVOKABLE static QString readTextFile(const QString &filename);
+
+    /// Writes text to a file as UTF-8, creating missing parent folders.
+    /// Returns false when the file cannot be written.
+    Q_INVOKABLE static bool writeTextFile(const QString &filename, const QString &text);
+
     Q_INVOKABLE static QString urlToLocalFile(QUrl url);
 
     /// Converts a local file path to a properly formed file:// url.

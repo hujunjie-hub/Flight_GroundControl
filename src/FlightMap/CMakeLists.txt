@@ -49,6 +49,7 @@ qt_add_resources(${CMAKE_PROJECT_NAME} flightmap_resources
     BASE "${CMAKE_SOURCE_DIR}/resources"
     FILES
         "${CMAKE_SOURCE_DIR}/resources/gear-black.svg"
+        "${CMAKE_SOURCE_DIR}/resources/gear-white.svg"
 )
 
 # subVehicleArrowOpaque.png alias for ArduSub firmware plugin (file lives here).

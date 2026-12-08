@@ -187,6 +187,7 @@ public:
 
     Q_INVOKABLE bool setSelectedModelProfileId(const QString &profileId);
     Q_INVOKABLE bool selectParameterFact(QObject *fact);
+    Q_INVOKABLE bool selectParameterByName(const QString &name);
     Q_INVOKABLE bool applySelectedValue(const QVariant &cookedValue);
     Q_INVOKABLE bool refreshSelectedValue();
     Q_INVOKABLE bool restorePreviousValue();

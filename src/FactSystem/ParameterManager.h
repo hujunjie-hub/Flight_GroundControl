@@ -75,7 +75,7 @@ public:
     /// Returns true if the specifed parameter exists
     ///     @param componentId: Component id or ParameterManager::defaultComponentId
     ///     @param name: Parameter name
-    bool parameterExists(int componentId, const QString &paramName) const;
+    Q_INVOKABLE bool parameterExists(int componentId, const QString &paramName) const;
 
     /// Returns all parameter names
     QStringList parameterNames(int componentId) const;
@@ -84,7 +84,7 @@ public:
     /// a missing parameter error to user if parameter does not exist.
     ///     @param componentId: Component id or ParameterManager::defaultComponentId
     ///     @param name: Parameter name
-    Fact *getParameter(int componentId, const QString &paramName);
+    Q_INVOKABLE Fact *getParameter(int componentId, const QString &paramName);
 
     void writeParametersToStream(QTextStream &stream) const;
 

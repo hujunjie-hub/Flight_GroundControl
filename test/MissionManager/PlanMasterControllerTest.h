@@ -14,6 +14,8 @@ private slots:
 
     void _testMissionPlannerFileLoad();
     void _testTakeoffTextFileLoad();
+    void _testRequiredObstacleAvoidancePlanRoundTrip();
+    void _testRequiredObstacleAvoidanceMissionRoundTrip();
     void _testActiveVehicleChanged();
     void _testDirtyFlagsMatrix_data();
     void _testDirtyFlagsMatrix();

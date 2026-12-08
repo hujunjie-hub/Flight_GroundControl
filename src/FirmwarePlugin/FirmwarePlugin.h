@@ -340,7 +340,8 @@ public:
 
     /// List of supported mission commands. Empty list for all commands supported.
     virtual QList<MAV_CMD> supportedMissionCommands(QGCMAVLinkTypes::VehicleClass_t /*vehicleClass*/) const { return QList<MAV_CMD>(); }
-    virtual QString missionUploadError(const Vehicle *, const QList<MissionItem *> &) const { return {}; }
+    virtual QString missionUploadError(const Vehicle *, const QList<MissionItem *> &, bool = false) const { return {}; }
+    virtual MAV_CMD missionAvoidanceWaypointCommand() const { return MAV_CMD_ENUM_END; }
     virtual double defaultMissionAltitude(double configuredAltitude) const { return configuredAltitude; }
 
     /// Returns the name of the mission command json override file for the specified vehicle type.

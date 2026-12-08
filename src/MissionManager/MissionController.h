@@ -95,6 +95,7 @@ public:
 
     Q_PROPERTY(QGroundControlQmlGlobal::AltitudeFrame globalAltitudeFrame         READ globalAltitudeFrame         WRITE setGlobalAltitudeFrame NOTIFY globalAltitudeFrameChanged)
     Q_PROPERTY(QGroundControlQmlGlobal::AltitudeFrame globalAltitudeFrameDefault  READ globalAltitudeFrameDefault  NOTIFY globalAltitudeFrameChanged)                               ///< Default to use for newly created items
+    Q_PROPERTY(bool requiresObstacleAvoidance READ requiresObstacleAvoidance WRITE setRequiresObstacleAvoidance NOTIFY requiresObstacleAvoidanceChanged)
 
     Q_INVOKABLE void removeVisualItem(int viIndex);
 
@@ -223,7 +224,12 @@ public:
     int readyForSaveState(void) const;
 
     /// Sends the mission items to the specified vehicle
-    static void sendItemsToVehicle(Vehicle* vehicle, QmlObjectListModel* visualMissionItems);
+    static void sendItemsToVehicle(Vehicle* vehicle, QmlObjectListModel* visualMissionItems,
+                                   bool requiresObstacleAvoidance = false);
+
+    static constexpr const char* kRequiresObstacleAvoidanceKey = "flightRequiresObstacleAvoidance";
+    bool requiresObstacleAvoidance() const { return _requiresObstacleAvoidance; }
+    void setRequiresObstacleAvoidance(bool required);
 
     bool loadTextFile(QFile& file, QString& errorString);
 
@@ -338,6 +344,7 @@ signals:
     void _recalcMissionFlightStatusSignal   (void);
     void _recalcFlightPathSegmentsSignal    (void);
     void globalAltitudeFrameChanged          (void);
+    void requiresObstacleAvoidanceChanged();
 
 private slots:
     void _newMissionItemsAvailableFromVehicle   (bool removeAllRequested);
@@ -455,6 +462,7 @@ private:
     bool                        _missionContainsVTOLTakeoff =   false;
 
     QGroundControlQmlGlobal::AltitudeFrame _globalAltFrame = QGroundControlQmlGlobal::AltitudeFrameRelative;
+    bool _requiresObstacleAvoidance = false;
 
     static constexpr const char* _settingsGroup =                 "MissionController";
     static constexpr const char* _jsonItemsKey =                  "items";

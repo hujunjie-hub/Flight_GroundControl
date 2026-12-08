@@ -227,6 +227,7 @@ void TopLevelViewsTest::_testChineseFontFallbackSelection()
         }
     }
     QCOMPARE(selectedFamily, expectedFamily);
+    QCOMPARE(QGuiApplication::font().family(), expectedFamily);
 }
 
 void TopLevelViewsTest::_testNavigateViews()

@@ -56,6 +56,15 @@ Rectangle {
         anchors.margins: ScreenTools.defaultFontPixelWidth
         spacing: ScreenTools.defaultFontPixelHeight * 0.5
 
+        QGCCheckBox {
+            Layout.fillWidth: true
+            visible: _root._flightAltitudeLimits || _root.missionController.requiresObstacleAvoidance
+            enabled: _root._flightAltitudeLimits && !_root.missionController.syncInProgress
+            text: qsTr("Require obstacle avoidance firmware")
+            checked: _root.missionController.requiresObstacleAvoidance
+            onToggled: _root.missionController.requiresObstacleAvoidance = checked
+        }
+
         LabelledButton {
             Layout.fillWidth: true
             label: qsTr("Alt Frame")

@@ -22,7 +22,7 @@ class ScreenToolsController : public QObject
     Q_PROPERTY(bool     hasTouch            READ hasTouch           CONSTANT)
     Q_PROPERTY(QString  iOSDevice           READ iOSDevice          CONSTANT)
     Q_PROPERTY(QString  fixedFontFamily     READ fixedFontFamily    CONSTANT)
-    Q_PROPERTY(QString  normalFontFamily    READ normalFontFamily   CONSTANT)
+    Q_PROPERTY(QString  normalFontFamily    READ normalFontFamily   NOTIFY normalFontFamilyChanged)
 
 public:
     explicit ScreenToolsController(QObject *parent = nullptr);
@@ -97,4 +97,7 @@ public:
     static QString iOSDevice();
     static QString fixedFontFamily();
     static QString normalFontFamily();
+
+signals:
+    void normalFontFamilyChanged();
 };

@@ -5,16 +5,20 @@
 #include "FlightVehicleComponent.h"
 
 namespace {
+// The Flight configure experience is the full-window big-screen console
+// (src/FlightBigScreen). These component entries are kept only so the legacy
+// VehicleConfigView component model stays consistent for non-Flight code paths;
+// they point at the matching big-screen pages.
 constexpr const char *kFlightModesQml =
-    "qrc:/qml/QGroundControl/FirmwarePlugin/Flight/FlightModesPage.qml";
+    "qrc:/qml/QGroundControl/FlightBigScreen/pages/ModesPage.qml";
 constexpr const char *kSafetyQml =
-    "qrc:/qml/QGroundControl/FirmwarePlugin/Flight/FlightSafety.qml";
+    "qrc:/qml/QGroundControl/FlightBigScreen/pages/SafetyPage.qml";
 constexpr const char *kTelemetryQml =
-    "qrc:/qml/QGroundControl/FirmwarePlugin/Flight/FlightTelemetry.qml";
+    "qrc:/qml/QGroundControl/FlightBigScreen/pages/OverviewPage.qml";
 constexpr const char *kGimbalQml =
-    "qrc:/qml/QGroundControl/FirmwarePlugin/Flight/FlightGimbal.qml";
+    "qrc:/qml/QGroundControl/FlightBigScreen/pages/DevicePage.qml";
 constexpr const char *kStorageQml =
-    "qrc:/qml/QGroundControl/FirmwarePlugin/Flight/FlightStorage.qml";
+    "qrc:/qml/QGroundControl/FlightBigScreen/pages/DevicePage.qml";
 } // namespace
 
 FlightAutoPilotPlugin::FlightAutoPilotPlugin(Vehicle *vehicle, QObject *parent)

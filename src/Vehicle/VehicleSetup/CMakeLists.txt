@@ -36,7 +36,6 @@ qt_add_qml_module(VehicleSetupModule
     VERSION 1.0
     RESOURCE_PREFIX /qml
     QML_FILES
-        FlightFirmwareInstall.qml
         FirmwareUpgrade.qml
         JoystickComponent.qml
         JoystickComponentButtons.qml
@@ -46,7 +45,6 @@ qt_add_qml_module(VehicleSetupModule
         RemoteControlCalibration.qml
         RemoteControlChannelMonitor.qml
         RemoteControlChannelValueDisplay.qml
-        SetupParameterEditor.qml
         VehicleConfigView.qml
         VehicleSummary.qml
     NO_PLUGIN

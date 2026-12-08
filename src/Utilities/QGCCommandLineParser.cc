@@ -207,6 +207,31 @@ CommandLineParseResult parseCommandLine()
         QString(kOptAllowMultiple),
         QCoreApplication::translate("main", "Bypass single-instance guard."));
     (void) parser.addOption(allowMultipleOpt);
+
+    // Local visual-regression hook: renders every Flight big-screen page to PNG at the
+    // 1672x941 design size and exits. The QML side reads the raw argument; this option
+    // only exists so the parser does not reject it. No effect on normal operation.
+    const QCommandLineOption bigScreenCaptureOpt(
+        QStringLiteral("bigscreen-capture"),
+        QCoreApplication::translate("main",
+            "Render every Flight big-screen page to PNG in the given directory and exit."),
+        QCoreApplication::translate("main", "directory"));
+        (void) parser.addOption(bigScreenCaptureOpt);
+
+    // Local screen-adaptation hook: render the console at an explicit logical viewport
+    // (`--bigscreen-capture-viewport WxH`); only meaningful with bigscreen-capture.
+    const QCommandLineOption bigScreenCaptureViewportOpt(
+        QStringLiteral("bigscreen-capture-viewport"),
+        QCoreApplication::translate("main",
+            "Render the Flight big-screen console at an explicit logical viewport size WxH."),
+        QCoreApplication::translate("main", "WxH"));
+        (void) parser.addOption(bigScreenCaptureViewportOpt);
+
+    // Local operator shortcut: open the Flight big-screen console at startup.
+    const QCommandLineOption bigScreenShowOpt(
+        QStringLiteral("bigscreen-show"),
+        QCoreApplication::translate("main", "Open the Flight big-screen console at startup."));
+    (void) parser.addOption(bigScreenShowOpt);
 #endif
 
 #if defined(Q_OS_WIN) || defined(Q_OS_MACOS)

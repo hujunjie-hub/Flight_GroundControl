@@ -33,6 +33,8 @@ target_sources(${CMAKE_PROJECT_NAME}
         VehicleGPSAggregateFactGroup.h
         VehicleLocalPositionFactGroup.cc
         VehicleLocalPositionFactGroup.h
+        VehicleMemoryFactGroup.cc
+        VehicleMemoryFactGroup.h
         VehicleLocalPositionSetpointFactGroup.cc
         VehicleLocalPositionSetpointFactGroup.h
         VehicleRPMFactGroup.cc
@@ -68,6 +70,7 @@ set(JSON_FILES
     TerrainFactGroup.json
     VehicleFact.json
     VibrationFact.json
+    MemoryFact.json
     WindFact.json
 )
 qt_add_resources(${CMAKE_PROJECT_NAME} json_vehicle_fact_group

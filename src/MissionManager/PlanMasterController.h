@@ -117,6 +117,7 @@ public:
     Vehicle* managerVehicle(void) { return _managerVehicle; }
 
     static constexpr int kPlanFileVersion = 1;
+    static constexpr int kAvoidancePlanFileVersion = 2;
     static constexpr const char* kPlanFileType = "Plan";
     static constexpr const char* kJsonMissionObjectKey = "mission";
     static constexpr const char* kJsonGeoFenceObjectKey = "geoFence";

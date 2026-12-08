@@ -425,7 +425,7 @@ bool PlanMasterController::_loadPlanJson(const QByteArray& bytes, QString& error
     QGCCorePlugin::instance()->preLoadFromJson(this, json);
 
     int version;
-    if (!JsonParsing::validateExternalQGCJsonFile(json, kPlanFileType, kPlanFileVersion, kPlanFileVersion, version, errorString)) {
+    if (!JsonParsing::validateExternalQGCJsonFile(json, kPlanFileType, kPlanFileVersion, kAvoidancePlanFileVersion, version, errorString)) {
         return false;
     }
 
@@ -438,7 +438,12 @@ bool PlanMasterController::_loadPlanJson(const QByteArray& bytes, QString& error
         return false;
     }
 
-    if (!_missionController.load(json[kJsonMissionObjectKey].toObject(), errorString) ||
+    const QJsonObject missionJson = json[kJsonMissionObjectKey].toObject();
+    if ((version == kAvoidancePlanFileVersion) != missionJson.value(MissionController::kRequiresObstacleAvoidanceKey).toBool()) {
+        errorString = tr("The plan version does not match its Flight obstacle avoidance requirement.");
+        return false;
+    }
+    if (!_missionController.load(missionJson, errorString) ||
             !_geoFenceController.load(json[kJsonGeoFenceObjectKey].toObject(), errorString) ||
             !_rallyPointController.load(json[kJsonRallyPointsObjectKey].toObject(), errorString)) {
         return false;
@@ -456,7 +461,8 @@ QJsonDocument PlanMasterController::saveToJson()
     QJsonObject missionJson;
     QJsonObject fenceJson;
     QJsonObject rallyJson;
-    JsonParsing::saveQGCJsonFileHeader(planJson, kPlanFileType, kPlanFileVersion);
+    const int version = _missionController.requiresObstacleAvoidance() ? kAvoidancePlanFileVersion : kPlanFileVersion;
+    JsonParsing::saveQGCJsonFileHeader(planJson, kPlanFileType, version);
     //-- Allow plugin to preemptly add its own keys to mission
     QGCCorePlugin::instance()->preSaveToMissionJson(this, missionJson);
     _missionController.save(missionJson);
