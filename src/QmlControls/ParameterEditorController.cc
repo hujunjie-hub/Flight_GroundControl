@@ -175,9 +175,10 @@ ParameterEditorController::ParameterEditorController(QObject *parent)
     connect(this, &ParameterEditorController::currentGroupChanged,      this, &ParameterEditorController::_currentGroupChanged);
     connect(this, &ParameterEditorController::searchTextChanged,        this, &ParameterEditorController::_searchTextChanged);
     connect(this, &ParameterEditorController::categoryFilterChanged,    this, &ParameterEditorController::_searchTextChanged);
+    connect(this, &ParameterEditorController::parameterNamePrefixChanged, this, &ParameterEditorController::_listFiltersChanged);
     connect(this, &ParameterEditorController::showModifiedOnlyChanged,  this, &ParameterEditorController::_searchTextChanged);
     connect(this, &ParameterEditorController::showFavoritesOnlyChanged, this, &ParameterEditorController::_searchTextChanged);
-    connect(this, &ParameterEditorController::hideReadOnlyChanged,     this, &ParameterEditorController::_hideReadOnlyChanged);
+    connect(this, &ParameterEditorController::hideReadOnlyChanged,     this, &ParameterEditorController::_listFiltersChanged);
     connect(&_searchTimer, &QTimer::timeout,                            this, &ParameterEditorController::_performSearch);
     connect(_parameterMgr, &ParameterManager::factAdded,                this, &ParameterEditorController::_factAdded);
     connect(_parameterMgr, &ParameterManager::pendingWritesChanged, this, [this](bool) {
@@ -1046,17 +1047,9 @@ void ParameterEditorController::_parameterReadFailed(int componentId, const QStr
 
 void ParameterEditorController::_buildListsForComponent(int compId)
 {
-    if (_flightParameterCenterSafeMode() && _selectedModelProfileId.isEmpty()) {
-        return;
-    }
-
     for (const QString& factName: _parameterMgr->parameterNames(compId)) {
-        if (!_selectedModelParameterNames.isEmpty() && !_selectedModelParameterNames.contains(factName)) {
-            continue;
-        }
         Fact* fact = _parameterMgr->getParameter(compId, factName);
-
-        if (_hideReadOnly && fact->readOnly()) {
+        if (!_matchesListFilters(fact)) {
             continue;
         }
 
@@ -1144,13 +1137,7 @@ void ParameterEditorController::_buildLists(void)
 
 void ParameterEditorController::_factAdded(int compId, Fact* fact)
 {
-    if (_flightParameterCenterSafeMode() && _selectedModelProfileId.isEmpty()) {
-        return;
-    }
-    if (!_selectedModelParameterNames.isEmpty() && !_selectedModelParameterNames.contains(fact->name())) {
-        return;
-    }
-    if (_hideReadOnly && fact->readOnly()) {
+    if (!_matchesListFilters(fact)) {
         return;
     }
 
@@ -1550,15 +1537,19 @@ void ParameterEditorController::resetAllToVehicleConfiguration(void)
     refresh();
 }
 
-bool ParameterEditorController::_shouldShow(Fact* fact) const
+bool ParameterEditorController::_matchesListFilters(const Fact *fact) const
 {
     if (_flightParameterCenterSafeMode() && _selectedModelProfileId.isEmpty()) {
         return false;
     }
-    if (!_selectedModelParameterNames.isEmpty() && !_selectedModelParameterNames.contains(fact->name())) {
-        return false;
-    }
-    if (_hideReadOnly && fact->readOnly()) {
+    return (_selectedModelParameterNames.isEmpty() || _selectedModelParameterNames.contains(fact->name())) &&
+           (_parameterNamePrefix.isEmpty() || fact->name().startsWith(_parameterNamePrefix)) &&
+           (!_hideReadOnly || !fact->readOnly());
+}
+
+bool ParameterEditorController::_shouldShow(Fact* fact) const
+{
+    if (!_matchesListFilters(fact)) {
         return false;
     }
     if (_showModifiedOnly) {
@@ -1579,7 +1570,7 @@ void ParameterEditorController::_searchTextChanged(void)
     _searchTimer.start();
 }
 
-void ParameterEditorController::_hideReadOnlyChanged(void)
+void ParameterEditorController::_listFiltersChanged(void)
 {
     _buildLists();
 

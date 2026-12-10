@@ -3,7 +3,6 @@ pragma Singleton
 import QtQuick
 
 import QGroundControl
-import QGroundControl.FlightBigScreen
 
 /// Read-only FCU link summary for the console.
 ///
@@ -16,21 +15,31 @@ QtObject {
 
     readonly property var _vehicle: QGroundControl.multiVehicleManager.activeVehicle
     readonly property var _telemetry: _vehicle ? _vehicle.flightTelemetry : null
-    readonly property var _statuses: (_telemetry && _telemetry.linkStatuses) ? _telemetry.linkStatuses : []
-
-    // --------------------------------------------------- link selection
-    function _kindOf(status) {
-        return status && status.linkKind !== undefined ? Number(status.linkKind) : -1
+    readonly property bool _connected: !!_vehicle && !!_vehicle.vehicleLinkManager &&
+                                       !_vehicle.vehicleLinkManager.communicationLost
+    property int _ageTick: 0
+    readonly property Timer _ageTimer: Timer {
+        interval: 500
+        repeat: true
+        running: summary._connected && summary._telemetry !== null
+        onTriggered: summary._ageTick++
     }
 
-    /// Prefer a GCS data link (kind 2); otherwise the first reported instance.
-    readonly property var primaryStatus: {
-        if (!_statuses || _statuses.length === 0) return null
-        for (let index = 0; index < _statuses.length; ++index) {
-            if (_kindOf(_statuses[index]) === 2) return _statuses[index]
+    readonly property var _statuses: {
+        summary._ageTick
+        return summary._connected && summary._telemetry ? summary._telemetry.linkStatuses : []
+    }
+
+    function _statusForKind(kind) {
+        for (const status of summary._statuses) {
+            if (status.linkKind === kind && status.receiveAgeMs >= 0 && status.receiveAgeMs <= 5500)
+                return status
         }
-        return _statuses[0]
+        return null
     }
+
+    readonly property var primaryStatus: summary._statusForKind(2)
+    readonly property var rcStatus: summary._statusForKind(1)
 
     readonly property bool hasStatus: primaryStatus !== null
     readonly property int instanceCount: _statuses ? _statuses.length : 0

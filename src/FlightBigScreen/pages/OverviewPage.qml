@@ -68,7 +68,7 @@ Item {
     readonly property bool _positionValid: _coordinate !== null && _coordinate.isValid === true
 
     // ------------------------------------------------------- derived strings
-    readonly property bool _flying: _vehicle !== null && _vehicle.armed && _altitudeValue > 0.5
+    readonly property bool _flying: _connected && _vehicle && _vehicle.flying
 
     readonly property string _flightStateText: {
         if (!_vehicle) return qsTr("未连接")
@@ -103,7 +103,7 @@ Item {
                                              : !_connected ? qsTr("链路中断 · 状态未知")
                                              : _vehicle.armed ? qsTr("电机已激活") : qsTr("电机已锁定")
 
-    readonly property string _flightModeValue: (_vehicle && _vehicle.flightMode !== "")
+    readonly property string _flightModeValue: (_connected && _vehicle && _vehicle.flightMode !== "")
                                               ? _vehicle.flightMode : ""
     /// 表头胶囊里的模式名：过长时截断，保证不挤压标题。
     readonly property string _flightModeChipText: _flightModeValue.length > 14
@@ -203,10 +203,8 @@ Item {
     readonly property color _rcChipColor: _rcChannelCount > 0 ? BigScreenTheme.green : BigScreenTheme.textSecondary
 
     // ----------------------------------------------------------------- misc
-    property string _hintText: ""
-
     function _rawNumber(fact) {
-        if (!fact) return NaN
+        if (!_connected || !fact) return NaN
         const raw = fact.rawValue
         if (raw === null || raw === undefined || raw === "") return NaN
         const value = Number(raw)
@@ -226,41 +224,109 @@ Item {
         const family = availableName.substring(0, availableName.length - "Available".length)
         const staleMap = _telemetry.familyStale
         const stale = staleMap ? staleMap[family] : true
-        return stale ? qsTr("数据超时") : qsTr("正常")
+        return stale === false ? qsTr("已接收") : qsTr("数据超时")
     }
 
     function _familyStatusColor(statusText) {
-        if (statusText === qsTr("正常")) return BigScreenTheme.green
-        if (statusText === qsTr("数据超时")) return BigScreenTheme.amber
-        if (statusText === qsTr("通信丢失")) return BigScreenTheme.red
+        if (statusText === qsTr("正常") || statusText === qsTr("位置有效")) return BigScreenTheme.green
+        if (statusText === qsTr("数据超时") || statusText === qsTr("降级")) return BigScreenTheme.amber
+        if (statusText === qsTr("通信丢失") || statusText === qsTr("告警")) return BigScreenTheme.red
         return BigScreenTheme.textWeak
+    }
+
+    function _operationHealthText() {
+        const status = _familyStatusText("operationAvailable")
+        if (status !== qsTr("已接收"))
+            return status
+        switch (_rawNumber(_telemetry.getFact("failsafeLevel"))) {
+        case 0: return qsTr("正常")
+        case 1: return qsTr("降级")
+        case 2:
+        case 3: return qsTr("告警")
+        default: return qsTr("未知")
+        }
+    }
+
+    function _sensorHealthText() {
+        const status = _familyStatusText("sensorHealthAvailable")
+        if (status !== qsTr("已接收"))
+            return status
+
+        let normal = 0
+        let stale = false
+        let degraded = false
+        for (const sensor of _telemetry.sensorHealthStatuses) {
+            if (sensor.receiveAgeMs < 0 || sensor.receiveAgeMs > 5500) {
+                stale = true
+                continue
+            }
+            switch (sensor.healthState) {
+            case 2: ++normal; break
+            case 3:
+            case 4:
+            case 7: degraded = true; break
+            case 5: return qsTr("告警")
+            }
+        }
+        if (degraded)
+            return qsTr("降级")
+        if (stale)
+            return qsTr("数据超时")
+        return normal === 4 ? qsTr("正常") : qsTr("待确认")
+    }
+
+    function _navigationHealthText() {
+        const status = _familyStatusText("navigationAvailable")
+        if (status !== qsTr("已接收"))
+            return status
+        // Flight NAV_VALID_HORIZONTAL_POSITION is bit 3 of the capability mask.
+        const capabilities = _rawNumber(_telemetry.getFact("navigationCapabilities"))
+        const sampleAgeUs = _rawNumber(_telemetry.getFact("navigationAgeUs"))
+        if (sampleAgeUs > 1000000)
+            return qsTr("数据超时")
+        return Number.isFinite(sampleAgeUs) && (capabilities & (1 << 3)) !== 0
+                ? qsTr("位置有效") : qsTr("待定位")
+    }
+
+    function _gcsLinkHealthText() {
+        const status = _familyStatusText("linkAvailable")
+        if (status !== qsTr("已接收"))
+            return status
+        const link = _link.primaryStatus
+        switch (link ? link.linkState : 0) {
+        case 2: return qsTr("正常")
+        case 3: return qsTr("降级")
+        case 4: return qsTr("通信丢失")
+        case 1:
+        case 5: return qsTr("待确认")
+        default: return qsTr("未知")
+        }
     }
 
     function _powerStatusText() {
         if (!_vehicle) return qsTr("未连接")
         if (!_connected) return qsTr("通信丢失")
-        return Number.isFinite(_batteryPercentValue) ? qsTr("正常") : qsTr("未上报")
+        if (!Number.isFinite(_batteryPercentValue) || _batteryPercentValue < 0 || _batteryPercentValue > 100)
+            return qsTr("未上报")
+        if (_batteryPercentValue < 15)
+            return qsTr("告警")
+        return _batteryPercentValue < 30 ? qsTr("降级") : qsTr("正常")
     }
 
-    /// FCU_RESOURCE_STATUS 当前唯一由固件填充的运行时指标（其余字段未被固件填充）。
     readonly property string _schedulerNote: {
-        if (!_telemetry)
+        if (_familyStatusText("resourceAvailable") !== qsTr("已接收"))
             return ""
-        const staleMap = _telemetry.familyStale
-        if (staleMap && staleMap.resource === true)
-            return ""
-        const fact = _telemetry.factExists("resourceDeadlineMissCount")
-                     ? _telemetry.getFact("resourceDeadlineMissCount") : null
-        const misses = fact ? Number(fact.rawValue) : 0
-        return (Number.isFinite(misses) && misses > 0) ? qsTr(" · 调度超时 %1").arg(misses) : ""
+        const validity = _rawNumber(_telemetry.getFact("resourceValidityMask"))
+        const misses = _rawNumber(_telemetry.getFact("resourceDeadlineMissCount"))
+        return (validity & (1 << 3)) !== 0 && misses > 0 ? qsTr(" · 调度超时 %1").arg(misses) : ""
     }
 
     function _healthRowsData() {
         return [
-            { name: qsTr("飞控状态"), statusText: _familyStatusText("operationAvailable") },
-            { name: qsTr("传感器"), statusText: _familyStatusText("sensorHealthAvailable") },
-            { name: qsTr("定位导航"), statusText: _familyStatusText("navigationAvailable") },
-            { name: qsTr("数据链路"), statusText: _familyStatusText("linkAvailable") },
+            { name: qsTr("飞控状态"), statusText: _operationHealthText() },
+            { name: qsTr("传感器"), statusText: _sensorHealthText() },
+            { name: qsTr("定位导航"), statusText: _navigationHealthText() },
+            { name: qsTr("数据链路"), statusText: _gcsLinkHealthText() },
             { name: qsTr("电源系统"), statusText: _powerStatusText() }
         ]
     }
@@ -271,18 +337,25 @@ Item {
         if (!_connected)
             return { text: qsTr("通信丢失"), color: BigScreenTheme.red, note: qsTr("链路中断") }
         const rows = _healthRowsData()
-        let normalCount = 0
-        let staleCount = 0
-        for (let index = 0; index < rows.length; ++index) {
-            if (rows[index].statusText === qsTr("正常")) ++normalCount
-            else if (rows[index].statusText === qsTr("数据超时")) ++staleCount
+        let normal = 0
+        let warning = false
+        let alarm = false
+        for (const row of rows) {
+            if (row.statusText === qsTr("正常") || row.statusText === qsTr("位置有效"))
+                ++normal
+            else if (row.statusText === qsTr("告警") || row.statusText === qsTr("通信丢失"))
+                alarm = true
+            else if (row.statusText === qsTr("数据超时") || row.statusText === qsTr("降级"))
+                warning = true
         }
-        const note = qsTr("%1 / %2 正常").arg(normalCount).arg(rows.length) + root._schedulerNote
-        if (normalCount === rows.length)
+        const note = qsTr("%1 / %2 正常").arg(normal).arg(rows.length) + root._schedulerNote
+        if (alarm)
+            return { text: qsTr("告警"), color: BigScreenTheme.red, note: note }
+        if (warning)
+            return { text: qsTr("需关注"), color: BigScreenTheme.amber, note: note }
+        if (normal === rows.length)
             return { text: qsTr("良好"), color: BigScreenTheme.green, note: note }
-        if (staleCount > 0)
-            return { text: qsTr("告警"), color: BigScreenTheme.amber, note: note }
-        return { text: qsTr("未上报"), color: BigScreenTheme.textWeak, note: note }
+        return { text: qsTr("待确认"), color: BigScreenTheme.textWeak, note: note }
     }
 
     function _eventSeverityLabel(severity) {
@@ -403,15 +476,12 @@ Item {
     readonly property string _alertEmptyTitle: {
         if (!_vehicle) return qsTr("未连接载具")
         if (!_connected) return qsTr("链路中断")
-        if (_familyStatusText("operationAvailable") !== qsTr("正常")) return qsTr("事件遥测未上报")
-        return qsTr("暂无告警事件")
+        return qsTr("尚未收到固件事件")
     }
     readonly property string _alertEmptyCaption: {
         if (!_vehicle) return qsTr("载具接入后在此显示固件上报的事件")
         if (!_connected) return qsTr("恢复链路后继续接收事件")
-        if (_familyStatusText("operationAvailable") !== qsTr("正常"))
-            return qsTr("固件 FCU_EVENT 遥测到达后在此显示")
-        return qsTr("最近的固件事件会按接收顺序列出")
+        return qsTr("固件 FCU_EVENT 遥测到达后在此显示")
     }
 
     readonly property var _healthRows: _healthRowsData()
@@ -520,18 +590,6 @@ Item {
     }
 
     // ---------------------------------------------------------------- hints
-    function _showHint(message) {
-        _hintText = message
-        hintTimer.restart()
-    }
-
-    Timer {
-        id: hintTimer
-        interval: 2600
-        repeat: false
-        onTriggered: root._hintText = ""
-    }
-
     /// 打开地面站的航线规划视图（外壳负责先收起控制台）。
     function _openPlanView() {
         const bigScreen = FlightConsoleBridge.bigScreen
@@ -606,7 +664,6 @@ Item {
           value: Number.isFinite(_batteryCurrentValue) ? _batteryCurrentValue.toFixed(1) + " A" : "" }
     ]
 
-    readonly property string _actionHintIdle: qsTr("指令通道尚未接入：任务、暂停、返航与紧急停机仅作流程提示")
 
     /// 窗口比 16:9 设计稿更高时页面区多出的高度。全部交给中间一行：姿态仪与指标网格之间
     /// 留白增大、2×2 指标单元变高、主视觉取景框与航线图长高；底部一行整体下移贴底，
@@ -954,24 +1011,11 @@ Item {
             }
         }
 
-        // 操作提示就地显示在按钮上方，不用浮层遮挡任何卡片。
-        QGCLabel {
-            x: 16
-            y: 265 + root.extraHeight
-            width: 528
-            horizontalAlignment: Text.AlignHCenter
-            text: root._hintText !== "" ? root._hintText : root._actionHintIdle
-            color: root._hintText !== "" ? BigScreenTheme.accentBright : BigScreenTheme.textWeak
-            typographyRole: root._hintText !== "" ? "secondary" : "caption"
-            elide: Text.ElideRight
-        }
-
-        // 操作按钮行。「执行任务」「一键返航」经二次确认后发送固件已实现的指令；
-        // 「暂停」「紧急停机」固件未提供对应命令，点击只给出说明。
+        // 执行任务与返航复用已有的确认流程。
         BsButton {
-            x: 12
+            x: 16
             y: 289 + root.extraHeight
-            width: 108
+            width: 168
             height: 46
             primary: true
             iconSource: "/InstrumentValueIcons/play.svg"
@@ -981,19 +1025,9 @@ Item {
         }
 
         BsButton {
-            x: 128
+            x: 196
             y: 289 + root.extraHeight
-            width: 80
-            height: 46
-            iconSource: "/InstrumentValueIcons/pause.svg"
-            label: qsTr("暂停")
-            onClicked: root._showHint(qsTr("暂停：固件未提供暂停指令，未执行任何动作"))
-        }
-
-        BsButton {
-            x: 220
-            y: 289 + root.extraHeight
-            width: 104
+            width: 168
             height: 46
             iconSource: "/InstrumentValueIcons/map.svg"
             label: qsTr("航点规划")
@@ -1001,9 +1035,9 @@ Item {
         }
 
         BsButton {
-            x: 332
+            x: 376
             y: 289 + root.extraHeight
-            width: 104
+            width: 168
             height: 46
             iconSource: "/InstrumentValueIcons/home.svg"
             label: qsTr("一键返航")
@@ -1011,16 +1045,6 @@ Item {
             onClicked: root._commandReturn()
         }
 
-        BsButton {
-            x: 444
-            y: 289 + root.extraHeight
-            width: 104
-            height: 46
-            danger: true
-            iconSource: "/InstrumentValueIcons/block.svg"
-            label: qsTr("紧急停机")
-            onClicked: root._showHint(qsTr("紧急停机：固件未提供急停指令，请使用返航或降落"))
-        }
     }
 
     // ============================================================ 任务航线

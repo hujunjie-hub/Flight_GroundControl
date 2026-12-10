@@ -30,6 +30,4 @@ private:
     FlightPlaceholderComponent *_flightModesComponent = nullptr;
     FlightPlaceholderComponent *_safetyComponent = nullptr;
     FlightPlaceholderComponent *_telemetryComponent = nullptr;
-    FlightPlaceholderComponent *_gimbalComponent = nullptr;
-    FlightPlaceholderComponent *_storageComponent = nullptr;
 };

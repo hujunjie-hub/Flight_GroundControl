@@ -107,8 +107,9 @@ Item {
     }
 
     function _sensorMetricsAvailable() {
-        const available = root._fact("sensorHealthAvailable")
-        return available === true || Number(available) === 1
+        const available = root._fact("sensorMetricsAvailable")
+        const stale = root._telemetry ? root._telemetry.familyStale : null
+        return !root._linkLost && Number(available) === 1 && stale && stale.sensorMetrics === false
     }
 
     function _sensorMetricValid(bit) {
@@ -1225,16 +1226,17 @@ Item {
     component ActionRow: Item {
         id: actionRow
         property bool canStart: false
+        property bool showResample: false
         property bool canResample: false
         property bool canCancel: false
-        property string disabledHint: ""
+        readonly property real availableWidth: width - (showResample ? 28 : 14)
 
         Row {
             anchors.fill: parent
             spacing: 14
 
             BsButton {
-                width: (actionRow.width - 28) * 0.36
+                width: actionRow.availableWidth * (actionRow.showResample ? 0.36 : 0.6)
                 height: 46
                 label: qsTr("开始校准")
                 iconSource: "/InstrumentValueIcons/play.svg"
@@ -1245,16 +1247,17 @@ Item {
             }
 
             BsButton {
-                width: (actionRow.width - 28) * 0.36
+                visible: actionRow.showResample
+                width: actionRow.availableWidth * 0.36
                 height: 46
-                label: qsTr("重新采样")
+                label: qsTr("采集当前面")
                 iconSource: "/InstrumentValueIcons/refresh.svg"
                 enabled: actionRow.canResample
                 onClicked: root._resample()
             }
 
             BsButton {
-                width: (actionRow.width - 28) - (actionRow.width - 28) * 0.72
+                width: actionRow.availableWidth * (actionRow.showResample ? 0.28 : 0.4)
                 height: 46
                 label: qsTr("取消")
                 iconSource: "/InstrumentValueIcons/close.svg"
@@ -2387,13 +2390,12 @@ Item {
     function _actionHint(accelOnly) {
         if (!root._sensor)
             return qsTr("未检测到 FlightSensorsComponent：校准命令不可用")
+        if (root._running)
+            return accelOnly && root._faces < 6 ? qsTr("采集当前面（%1 / 6）").arg(root._faces + 1)
+                                               : qsTr("等待固件返回校准结果")
         if (!root._canCalibrate)
             return qsTr("校准已锁定：%1").arg(root._blockedReason())
-        if (!accelOnly)
-            return qsTr("重新采样：固件未提供对应指令")
-        if (!root._running)
-            return qsTr("重新采样：需要采样会话进行中")
-        return qsTr("重新采样：采集当前面（%1 / 6）").arg(root._faces + 1)
+        return ""
     }
 
     // ============================================================ 变体 0 陀螺仪
@@ -2483,7 +2485,6 @@ Item {
             ActionRow {
                 x: 0; y: 118; width: 466; height: 46
                 canStart: root._sensor !== null && root._canCalibrate
-                canResample: false
                 canCancel: root._sensor !== null && root._running
             }
 
@@ -2653,6 +2654,7 @@ Item {
             ActionRow {
                 x: 0; y: 58; width: 466; height: 46
                 canStart: root._sensor !== null && root._canCalibrate
+                showResample: true
                 canResample: root._sensor !== null && root._running && root._calKind === 2 &&
                              root._faces < 6 && !root._capturePending
                 canCancel: root._sensor !== null && root._running
@@ -2790,7 +2792,6 @@ Item {
             ActionRow {
                 x: 0; y: 118; width: 466; height: 46
                 canStart: root._sensor !== null && root._canCalibrate
-                canResample: false
                 canCancel: root._sensor !== null && root._running
             }
 
@@ -3035,7 +3036,6 @@ Item {
             ActionRow {
                 x: 0; y: 118; width: 466; height: 46
                 canStart: root._sensor !== null && root._canCalibrate
-                canResample: false
                 canCancel: root._sensor !== null && root._running
             }
 

@@ -3,7 +3,7 @@
 # ============================================================================
 #
 # 一条命令拉通：固件 Host SIL（自带 FCU_* 遥测）→ UDP → 地面站大屏，
-# 并按 1672x941 设计画布自动截取全部 10 个页面 PNG，用于数据打通复核。
+# 并按 1672x941 设计画布自动截取全部 9 张页面 PNG，用于数据打通复核。
 #
 # 用法（本仓库根目录）：
 #   pwsh tools/flight/Capture-FlightBigScreen.ps1
@@ -92,10 +92,11 @@ $qgc = Start-Process -FilePath $qgcExe -ArgumentList $qgcArgs `
     -RedirectStandardOutput (Join-Path $OutDir 'qgc.out.log') `
     -RedirectStandardError (Join-Path $OutDir 'qgc.err.log')
 
+$expectedCount = 9
 $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
 while (-not $qgc.HasExited -and (Get-Date) -lt $deadline) {
     Start-Sleep -Milliseconds 500
-    if ((Get-ChildItem $shotsDir -File -ErrorAction SilentlyContinue).Count -ge 10) {
+    if ((Get-ChildItem $shotsDir -File -ErrorAction SilentlyContinue).Count -ge $expectedCount) {
         Start-Sleep -Seconds 2
         break
     }
@@ -105,7 +106,7 @@ Get-Process sil_flight -ErrorAction SilentlyContinue | Stop-Process -Force
 
 $captured = Get-ChildItem $shotsDir -File -ErrorAction SilentlyContinue | Sort-Object Name
 $captured | Select-Object Name, Length
-if ($captured.Count -lt 10) {
-    throw "只截取到 $($captured.Count) 张页面（期望 10 张），见 $OutDir\qgc.err.log"
+if ($captured.Count -ne $expectedCount) {
+    throw "截取到 $($captured.Count) 张页面（期望 $expectedCount 张），见 $OutDir\qgc.err.log"
 }
 Write-Host "已截取 $($captured.Count) 页：$shotsDir"

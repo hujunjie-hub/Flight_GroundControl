@@ -43,7 +43,7 @@ public:
     void clear       ();
     void beginReset  (); ///< Supports nesting - only outermost call has effect
     void endReset    (); ///< Supports nesting - only outermost call has effect
-    Fact*            factAt(int row) const;
+    Q_INVOKABLE Fact* factAt(int row) const;
 
     // Overrides from QAbstractTableModel
     int         rowCount    (const QModelIndex & parent = QModelIndex()) const override;
@@ -135,6 +135,7 @@ class ParameterEditorController : public FactPanelController
     QML_ELEMENT
     Q_PROPERTY(QString              searchText              MEMBER _searchText                                          NOTIFY searchTextChanged)
     Q_PROPERTY(QString              categoryFilter          MEMBER _categoryFilter                                      NOTIFY categoryFilterChanged)
+    Q_PROPERTY(QString              parameterNamePrefix     MEMBER _parameterNamePrefix                                 NOTIFY parameterNamePrefixChanged)
     Q_PROPERTY(QmlObjectListModel*  categories              READ categories                                             CONSTANT)
     Q_PROPERTY(QObject*             currentCategory         READ currentCategory            WRITE setCurrentCategory    NOTIFY currentCategoryChanged)
     Q_PROPERTY(QObject*             currentGroup            READ currentGroup               WRITE setCurrentGroup       NOTIFY currentGroupChanged)
@@ -225,6 +226,7 @@ public:
 signals:
     void searchTextChanged              (QString searchText);
     void categoryFilterChanged          (QString categoryFilter);
+    void parameterNamePrefixChanged     (void);
     void currentCategoryChanged         (void);
     void currentGroupChanged            (void);
     void showModifiedOnlyChanged        (void);
@@ -250,7 +252,7 @@ private slots:
     void _currentCategoryChanged(void);
     void _currentGroupChanged   (void);
     void _searchTextChanged     (void);
-    void _hideReadOnlyChanged   (void);
+    void _listFiltersChanged    (void);
     void _buildLists            (void);
     void _buildListsForComponent(int compId);
     void _factAdded             (int compId, Fact* fact);
@@ -267,6 +269,7 @@ private:
     void _invalidatePendingTuningOperation(const QString &reason);
     QString _selectedParameterKey() const;
     bool _flightParameterCenterSafeMode() const;
+    bool _matchesListFilters(const Fact *fact) const;
     bool _shouldShow(Fact *fact) const;
     void _performSearch();
     void _loadFavorites();
@@ -280,6 +283,7 @@ private:
     ParameterManager*           _parameterMgr           = nullptr;
     QString                     _searchText;
     QString                     _categoryFilter;
+    QString                     _parameterNamePrefix;
     QTimer                      _searchTimer;
     ParameterEditorCategory*    _currentCategory        = nullptr;
     ParameterEditorGroup*       _currentGroup           = nullptr;

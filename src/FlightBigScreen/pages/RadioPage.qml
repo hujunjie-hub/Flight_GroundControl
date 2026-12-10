@@ -101,8 +101,12 @@ Item {
     }
     readonly property var _rcMonitor: root._radioComponent ? root._radioComponent.rcMonitor : null
     readonly property int _channelCount: root._rcMonitor ? root._rcMonitor.channelCount : 0
-    readonly property bool _rcReceiving: root._channelCount > 0
-    readonly property bool _sticksAvailable: root._channelCount >= 4
+    readonly property bool _rcReceiving: {
+        root._frameRateTick
+        const times = root._channelFrameTimes
+        return !root._linkLost && root._channelCount > 0 && times.length > 0 &&
+                Date.now() - times[times.length - 1] <= 2500
+    }
     readonly property bool _connected: root._vehicle !== null
     readonly property bool _linkLost: root._vehicle && root._vehicle.vehicleLinkManager
                                      ? root._vehicle.vehicleLinkManager.communicationLost : true
@@ -120,6 +124,8 @@ Item {
     // 页面实测 RC_CHANNELS 帧率（不读取、不假设固件配置值）。
     property var _channelFrameTimes: []
     property int _frameRateTick: 0
+    on_RcMonitorChanged: root._channelFrameTimes = []
+    on_LinkLostChanged: root._channelFrameTimes = []
     readonly property real _rcFrameRateHz: {
         root._frameRateTick
         const times = root._channelFrameTimes
@@ -159,7 +165,7 @@ Item {
     // ---------------------------------------------------- 通道读取 / 百分比换算
     /// 1000 µs = 0 %，1500 µs = 50 %，2000 µs = 100 %；无效值返回 -1。
     function _channelValue(channelIndex) {
-        if (!root._rcMonitor || channelIndex < 0 || channelIndex >= root._channelCount)
+        if (!root._rcReceiving || channelIndex < 0 || channelIndex >= root._channelCount)
             return -1
         const value = Number(root._rcMonitor.channels[channelIndex])
         return (value >= 800 && value <= 2200) ? value : -1
@@ -194,35 +200,31 @@ Item {
         return Number.isFinite(value) ? value : null
     }
 
-    // 摇杆盘取值：优先 rcMonitor 的 CH1–CH4（美国手：右横滚 / 右俯仰 / 左油门 / 左偏航），
-    // 通道未上报时退回 FlightTelemetry 的归一化摇杆量。
-    readonly property real _rollFraction: {
-        if (root._channelValue(0) >= 0)
-            return root._channelFraction(0)
-        const norm = root._telemetryValue("rcRollNorm")
-        return norm !== null ? Math.max(0, Math.min(1, norm)) : 0.5
+    readonly property int _validStickAxes: {
+        const stale = root._telemetry ? root._telemetry.familyStale : null
+        return !root._linkLost && stale && stale.rcInput === false &&
+                root._telemetryValue("rcInputAvailable") === 1 &&
+                root._telemetryValue("rcReceiverFailsafe") === 0
+                ? root._telemetryValue("rcValidAxesMask") : 0
     }
-    readonly property real _pitchFraction: {
-        if (root._channelValue(1) >= 0)
-            return root._channelFraction(1)
-        const norm = root._telemetryValue("rcPitchNorm")
-        return norm !== null ? Math.max(0, Math.min(1, norm)) : 0.5
+
+    // 通道未上报时使用飞控已标记有效的轴。横滚、俯仰和偏航在 −1…1，油门在 0…1。
+    function _stickFraction(channel, factName, axisBit, centered) {
+        if (root._channelValue(channel) >= 0)
+            return root._channelFraction(channel)
+        const norm = (root._validStickAxes & (1 << axisBit)) !== 0 ? root._telemetryValue(factName) : null
+        if (norm === null)
+            return 0.5
+        return centered ? (norm + 1) / 2 : norm
     }
-    readonly property real _throttleFraction: {
-        if (root._channelValue(2) >= 0)
-            return root._channelFraction(2)
-        const norm = root._telemetryValue("rcThrottleNorm")
-        return norm !== null ? Math.max(0, Math.min(1, norm)) : 0.5
-    }
-    readonly property real _yawFraction: {
-        if (root._channelValue(3) >= 0)
-            return root._channelFraction(3)
-        const norm = root._telemetryValue("rcYawNorm")
-        return norm !== null ? Math.max(0, Math.min(1, norm)) : 0.5
-    }
+
+    readonly property real _rollFraction: root._stickFraction(0, "rcRollNorm", 0, true)
+    readonly property real _pitchFraction: root._stickFraction(1, "rcPitchNorm", 1, true)
+    readonly property real _throttleFraction: root._stickFraction(2, "rcThrottleNorm", 3, false)
+    readonly property real _yawFraction: root._stickFraction(3, "rcYawNorm", 2, true)
     readonly property bool _stickDataAvailable: root._channelValue(0) >= 0 || root._channelValue(1) >= 0
                                                || root._channelValue(2) >= 0 || root._channelValue(3) >= 0
-                                               || root._telemetryValue("rcRollNorm") !== null
+                                               || root._validStickAxes !== 0
 
     // ------------------------------------------------------------ 通道绑定表
     // 功能/类型来自固件参数（RC_MODE_CH / RC_AUX_n / RC_REV_n）；CH1-4 的功能由
@@ -299,38 +301,20 @@ Item {
     }
 
     // ------------------------------------------------------- 顶部状态条文案
-    // 链路数值全部取自 FlightLinkSummary：固件只在 validity_mask 对应位置位时
-    // 才提供 RSSI / 链路质量，未提供时必须显示「未提供」而不是 0% / 0 dBm。
-    /// 遥控链路（linkKind = 1）的固件回传：FCU_LINK_STATUS 按实例分别发布。
-    readonly property var _rcLinkStatus: {
-        const statuses = root._telemetry ? root._telemetry.linkStatuses : null
-        if (!statuses)
-            return null
-        for (let index = 0; index < statuses.length; ++index) {
-            if (Number(statuses[index].linkKind) === 1)
-                return statuses[index]
-        }
-        return null
-    }
+    /// 遥控链路使用 FCU_LINK_STATUS 中独立的 RC 实例。
+    readonly property var _rcLinkStatus: FlightLinkSummary.rcStatus
     readonly property int _rcLinkValidity: root._rcLinkStatus ? Number(root._rcLinkStatus.validityMask) : 0
-    readonly property bool _rcLinkFresh: root._rcLinkStatus !== null &&
-                                         Number(root._rcLinkStatus.receiveAgeMs) >= 0 &&
-                                         Number(root._rcLinkStatus.receiveAgeMs) < 5500
     /// validity_mask bit8 RSSI / bit9 LQ / bit10 packet loss。
     readonly property string _rcRssiText: {
-        if (!root._rcLinkFresh || (root._rcLinkValidity & 0x100) === 0)
+        if ((root._rcLinkValidity & 0x100) === 0)
             return root._unprovided
         const value = Number(root._rcLinkStatus.rssiDbm)
         return Number.isFinite(value) ? value.toFixed(0) + qsTr(" dBm") : root._unprovided
     }
-    readonly property string _rcLinkQualityText: {
-        if (!root._rcLinkFresh || (root._rcLinkValidity & 0x200) === 0)
-            return root._unprovided
-        const value = Number(root._rcLinkStatus.linkQualityPermille)
-        return Number.isFinite(value) ? (value / 10).toFixed(0) + "%" : root._unprovided
-    }
+    readonly property real _qualityLevel: (root._rcLinkValidity & 0x200) !== 0
+                                          ? root._rcLinkStatus.linkQualityPermille / 1000 : -1
     readonly property string _rcLossText: {
-        if (!root._rcLinkFresh || (root._rcLinkValidity & 0x400) === 0)
+        if ((root._rcLinkValidity & 0x400) === 0)
             return root._unprovided
         const value = Number(root._rcLinkStatus.packetLossPpm)
         return Number.isFinite(value) ? (value / 10000).toFixed(1) + "%" : root._unprovided
@@ -339,17 +323,10 @@ Item {
                                                ? (root._rcFrameRateHz >= 10 ? root._rcFrameRateHz.toFixed(0)
                                                                             : root._rcFrameRateHz.toFixed(1)) + " Hz"
                                                : qsTr("未上报")
-    readonly property string _signalText: root._rcRssiText !== root._unprovided
-                                           ? root._rcRssiText : FlightLinkSummary.rssiText
+    readonly property string _signalText: root._rcRssiText
     readonly property bool _signalValid: root._rcRssiText !== root._unprovided
-                                         ? true : FlightLinkSummary.rssiValid
-    readonly property string _qualityText: root._rcLinkQualityText !== root._unprovided
-                                           ? root._rcLinkQualityText : FlightLinkSummary.qualityText
-    readonly property real _qualityLevel: FlightLinkSummary.qualityLevel
-    /// 信号格：按链路质量 0..1 点亮 4 格；未提供（<0）时全部暗态。
-    readonly property int _signalBarCount: root._qualityLevel < 0
-                                           ? 0
-                                           : Math.max(0, Math.min(4, Math.round(root._qualityLevel * 4)))
+    readonly property string _qualityText: root._qualityLevel >= 0
+                                           ? Math.round(root._qualityLevel * 100) + "%" : root._unprovided
     readonly property color _qualityTone: root._qualityLevel < 0 ? BigScreenTheme.textDisabled
                                         : root._qualityLevel >= 0.6 ? BigScreenTheme.green
                                         : root._qualityLevel >= 0.3 ? BigScreenTheme.amber
@@ -948,7 +925,7 @@ Item {
     // =====================================================================
     Item {
         id: statusStrip
-        x: 16
+        x: BigScreenTheme.pageMargin
         y: 3
         width: 1408
         height: 60
@@ -956,206 +933,67 @@ Item {
         Rectangle {
             anchors.fill: parent
             radius: BigScreenTheme.panelRadius
-            border.width: 1
-            border.color: BigScreenTheme.border
-            gradient: Gradient {
-                GradientStop { position: 0.0; color: BigScreenTheme.panelHeaderTop }
-                GradientStop { position: 1.0; color: BigScreenTheme.panelBottom }
+            border.color: BigScreenTheme.cardBorder
+            color: BigScreenTheme.panelTop
+        }
+
+        RowLayout {
+            anchors.fill: parent
+            anchors.leftMargin: 16
+            anchors.rightMargin: 16
+            spacing: 16
+
+            BsChip {
+                readonly property bool receivingInput: root._rcReceiving || root._validStickAxes !== 0
+                text: receivingInput ? qsTr("遥控输入在线") : qsTr("遥控未上报")
+                chipColor: receivingInput ? BigScreenTheme.green : BigScreenTheme.textWeak
             }
-        }
-
-        Rectangle {
-            x: 18
-            anchors.verticalCenter: parent.verticalCenter
-            width: 14
-            height: 14
-            radius: 7
-            color: root._connected && !root._linkLost ? BigScreenTheme.green : BigScreenTheme.red
-        }
-
-        QGCLabel {
-            x: 42
-            anchors.verticalCenter: parent.verticalCenter
-            text: root._connected && !root._linkLost ? qsTr("遥控器已连接") : qsTr("遥控器未连接")
-            color: root._connected && !root._linkLost ? BigScreenTheme.green : BigScreenTheme.red
-            typographyRole: "title"
-            font.weight: ScreenTools.strongFontWeight
-        }
-
-        Rectangle {
-            x: 167
-            anchors.verticalCenter: parent.verticalCenter
-            width: 1
-            height: 22
-            color: BigScreenTheme.divider
-        }
-
-        QGCLabel {
-            x: 181
-            anchors.verticalCenter: parent.verticalCenter
-            text: qsTr("协议：")
-            color: BigScreenTheme.textSecondary
-            typographyRole: "subtitle"
-        }
-
-        QGCLabel {
-            x: 233
-            anchors.verticalCenter: parent.verticalCenter
-            text: root._protocolText
-            color: BigScreenTheme.text
-            typographyRole: "subtitle"
-            font.weight: ScreenTools.strongFontWeight
-        }
-
-        Rectangle {
-            x: 300
-            anchors.verticalCenter: parent.verticalCenter
-            width: 1
-            height: 22
-            color: BigScreenTheme.divider
-        }
-
-        QGCLabel {
-            x: 306
-            anchors.verticalCenter: parent.verticalCenter
-            text: qsTr("通道数：")
-            color: BigScreenTheme.textSecondary
-            typographyRole: "subtitle"
-        }
-
-        QGCLabel {
-            x: 375
-            anchors.verticalCenter: parent.verticalCenter
-            text: root._channelCountText
-            color: BigScreenTheme.text
-            typographyRole: "subtitle"
-            font.weight: ScreenTools.strongFontWeight
-        }
-
-        QGCLabel {
-            x: 409
-            anchors.verticalCenter: parent.verticalCenter
-            text: qsTr("刷新：")
-            color: BigScreenTheme.textSecondary
-            typographyRole: "subtitle"
-        }
-
-        QGCLabel {
-            x: 461
-            anchors.verticalCenter: parent.verticalCenter
-            text: root._refreshRateText
-            color: BigScreenTheme.text
-            typographyRole: "subtitle"
-            font.weight: ScreenTools.strongFontWeight
-        }
-
-        Rectangle {
-            x: 528
-            anchors.verticalCenter: parent.verticalCenter
-            width: 1
-            height: 22
-            color: BigScreenTheme.divider
-        }
-
-        QGCLabel {
-            x: 538
-            anchors.verticalCenter: parent.verticalCenter
-            text: qsTr("信号强度：")
-            color: BigScreenTheme.textSecondary
-            typographyRole: "subtitle"
-        }
-
-        QGCLabel {
-            x: 630
-            anchors.verticalCenter: parent.verticalCenter
-            text: root._signalText
-            color: root._signalValid ? BigScreenTheme.text : BigScreenTheme.textDisabled
-            typographyRole: "subtitle"
-            font.weight: ScreenTools.strongFontWeight
-        }
-
-        /// 信号格：按链路质量点亮 4 格，未提供时全部暗态。
-        Row {
-            x: 704
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: 3
 
             Repeater {
-                model: 4
+                model: [
+                    { title: qsTr("协议"), value: root._protocolText, tone: BigScreenTheme.text },
+                    { title: qsTr("通道数"), value: root._channelCountText, tone: BigScreenTheme.text },
+                    { title: qsTr("接收帧率"), value: root._refreshRateText, tone: BigScreenTheme.text },
+                    { title: qsTr("信号强度"), value: root._signalText,
+                      tone: root._signalValid ? BigScreenTheme.text : BigScreenTheme.textWeak },
+                    { title: qsTr("链路质量"), value: root._qualityText, tone: root._qualityTone },
+                    { title: qsTr("丢包率"), value: root._rcLossText,
+                      tone: root._rcLossText === root._unprovided ? BigScreenTheme.textWeak : BigScreenTheme.text }
+                ]
 
-                Rectangle {
-                    required property int index
-                    width: 5
-                    height: 8 + index * 4
-                    radius: 1
-                    color: index < root._signalBarCount ? root._qualityTone : BigScreenTheme.track
+                RowLayout {
+                    id: linkMetric
+                    required property var modelData
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                    spacing: 10
+
+                    Rectangle {
+                        Layout.preferredWidth: 1
+                        Layout.preferredHeight: 24
+                        color: BigScreenTheme.divider
+                    }
+
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 2
+
+                        QGCLabel {
+                            text: linkMetric.modelData.title
+                            color: BigScreenTheme.textSecondary
+                            typographyRole: "caption"
+                        }
+
+                        QGCLabel {
+                            Layout.fillWidth: true
+                            elide: Text.ElideRight
+                            text: linkMetric.modelData.value
+                            color: linkMetric.modelData.tone
+                            typographyRole: "body-emphasis"
+                        }
+                    }
                 }
             }
-        }
-
-        Rectangle {
-            x: 750
-            anchors.verticalCenter: parent.verticalCenter
-            width: 1
-            height: 22
-            color: BigScreenTheme.divider
-        }
-
-        QGCLabel {
-            x: 764
-            anchors.verticalCenter: parent.verticalCenter
-            text: qsTr("链路质量：")
-            color: BigScreenTheme.textSecondary
-            typographyRole: "subtitle"
-        }
-
-        QGCLabel {
-            x: 864
-            anchors.verticalCenter: parent.verticalCenter
-            text: root._qualityText
-            color: root._qualityTone
-            typographyRole: "subtitle"
-            font.weight: ScreenTools.strongFontWeight
-        }
-
-        QGCLabel {
-            x: 950
-            anchors.verticalCenter: parent.verticalCenter
-            text: qsTr("丢包：")
-            color: BigScreenTheme.textSecondary
-            typographyRole: "subtitle"
-        }
-
-        QGCLabel {
-            x: 1000
-            anchors.verticalCenter: parent.verticalCenter
-            text: root._rcLossText
-            color: root._rcLossText !== root._unprovided ? BigScreenTheme.text
-                                                        : BigScreenTheme.textDisabled
-            typographyRole: "subtitle"
-            font.weight: ScreenTools.strongFontWeight
-        }
-
-        ActionButton {
-            x: 1084
-            y: 10
-            width: 176
-            height: 38
-            label: qsTr("通道映射模板")
-            iconSource: "/InstrumentValueIcons/layers.svg"
-            operable: false
-            hint: qsTr("固件协议未提供通道映射模板写入 / 读取接口")
-        }
-
-        ActionButton {
-            x: 1273
-            y: 10
-            width: 124
-            height: 38
-            label: qsTr("一键清空")
-            iconSource: "/InstrumentValueIcons/refresh.svg"
-            operable: false
-            hint: qsTr("固件协议未提供通道映射清空接口")
         }
     }
 
@@ -1505,7 +1343,7 @@ Item {
         y: 427
         width: 1408
         height: 370
-        title: qsTr("单通道校准与调试")
+        title: qsTr("遥控校准与通道读数")
         trailingText: root._fingerprintNote
 
         // ---------------------------------------------------------- 左侧列表
@@ -1791,40 +1629,6 @@ Item {
             typographyRole: "body-emphasis"
         }
 
-        // 三个采集按钮
-        ActionButton {
-            x: 203
-            y: 305
-            width: 203
-            height: 42
-            label: qsTr("采集最小值")
-            iconSource: "/InstrumentValueIcons/target.svg"
-            operable: false
-            hint: qsTr("固件协议未提供单步采集最小值接口；请使用校准流程")
-        }
-
-        ActionButton {
-            x: 423
-            y: 305
-            width: 203
-            height: 42
-            label: qsTr("采集中位值")
-            iconSource: "/InstrumentValueIcons/target.svg"
-            operable: false
-            hint: qsTr("固件协议未提供单步采集中位值接口；请使用校准流程")
-        }
-
-        ActionButton {
-            x: 644
-            y: 305
-            width: 203
-            height: 42
-            label: qsTr("采集最大值")
-            iconSource: "/InstrumentValueIcons/target.svg"
-            operable: false
-            hint: qsTr("固件协议未提供单步采集最大值接口；请使用校准流程")
-        }
-
         // ------------------------------------------------------ 右侧通道调试
         Rectangle {
             x: 911
@@ -1837,7 +1641,7 @@ Item {
         QGCLabel {
             x: 954
             y: 51
-            text: qsTr("通道调试")
+            text: qsTr("通道配置回读")
             color: BigScreenTheme.textHeader
             typographyRole: "title"
             font.weight: ScreenTools.strongFontWeight
@@ -1861,23 +1665,7 @@ Item {
 
         QGCLabel {
             x: 957
-            y: 137
-            text: qsTr("死区")
-            color: BigScreenTheme.text
-            typographyRole: "subtitle"
-        }
-
-        ValueInput {
-            x: 1054
-            y: 132
-            width: 100
-            height: 30
-            text: qsTr("未提供")
-        }
-
-        QGCLabel {
-            x: 957
-            y: 183
+            y: 153
             text: qsTr("中点微调")
             color: BigScreenTheme.text
             typographyRole: "subtitle"
@@ -1885,75 +1673,11 @@ Item {
 
         ValueInput {
             x: 1054
-            y: 178
+            y: 148
             width: 100
             height: 30
             text: root._selectedChannel < 4
                   ? root._firmwareText("RC_TRIM_" + (root._selectedChannel + 1)) : root._unprovided
-        }
-
-        QGCLabel {
-            x: 957
-            y: 229
-            text: qsTr("中性微调")
-            color: BigScreenTheme.text
-            typographyRole: "subtitle"
-        }
-
-        ValueInput {
-            x: 1054
-            y: 224
-            width: 100
-            height: 30
-            text: qsTr("未提供")
-        }
-
-        /// 线性响应曲线：固件未提供校准响应数据，只画刻度网格并标注未上报。
-        Rectangle {
-            x: 1189
-            y: 118
-            width: 188
-            height: 139
-            radius: 7
-            color: "#041A21"
-            border.width: 1
-            border.color: Qt.rgba(0.09, 0.42, 0.48, 0.85)
-
-            Canvas {
-                id: curveCanvas
-                anchors.fill: parent
-                anchors.margins: 1
-
-                onPaint: {
-                    const ctx = getContext("2d")
-                    ctx.reset()
-                    ctx.clearRect(0, 0, width, height)
-
-                    ctx.strokeStyle = "rgba(35,224,230,0.16)"
-                    ctx.lineWidth = 1
-                    for (let step = 1; step < 4; ++step) {
-                        const gx = width * step / 4
-                        const gy = height * step / 4
-                        ctx.beginPath()
-                        ctx.moveTo(gx, 0)
-                        ctx.lineTo(gx, height)
-                        ctx.stroke()
-                        ctx.beginPath()
-                        ctx.moveTo(0, gy)
-                        ctx.lineTo(width, gy)
-                        ctx.stroke()
-                    }
-                }
-
-                Component.onCompleted: requestPaint()
-            }
-
-            QGCLabel {
-                anchors.centerIn: parent
-                text: qsTr("未上报")
-                color: BigScreenTheme.textWeak
-                typographyRole: "caption"
-            }
         }
 
         // ---------------------------------------------------------- 主操作按钮
@@ -1962,7 +1686,7 @@ Item {
             y: 305
             width: 166
             height: 42
-            label: qsTr("应用并验证")
+            label: root._calRunning ? qsTr("保存校准") : qsTr("开始校准")
             iconSource: "/InstrumentValueIcons/checkmark.svg"
             tone: BigScreenTheme.green
             primary: true
@@ -1981,22 +1705,6 @@ Item {
 
         ActionButton {
             x: 1075
-            y: 305
-            width: 153
-            height: 42
-            label: qsTr("保存配置")
-            iconSource: "/InstrumentValueIcons/save-disk.svg"
-            operable: root._calState === 1
-            hint: root._calState === 1 ? qsTr("保存当前校准结果")
-                                        : qsTr("固件协议未提供独立保存接口；请先完成校准")
-            onClicked: {
-                if (root._radioComponent && root._calState === 1)
-                    root._radioComponent.saveCalibration()
-            }
-        }
-
-        ActionButton {
-            x: 1244
             y: 305
             width: 155
             height: 42

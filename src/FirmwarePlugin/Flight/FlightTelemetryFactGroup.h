@@ -138,6 +138,7 @@ private:
     Fact _sensorHealthState{0, QStringLiteral("sensorHealthState"), FactMetaData::valueTypeUint16, this};
     Fact _sensorAction{0, QStringLiteral("sensorAction"), FactMetaData::valueTypeUint16, this};
     // Derived sensor metrics arrive validity-gated in FCU_SENSOR_METRICS; unused bits stay 0.
+    Fact _sensorMetricsAvailable{0, QStringLiteral("sensorMetricsAvailable"), FactMetaData::valueTypeBool, this};
     Fact _sensorMetricsValidityMask{0, QStringLiteral("sensorMetricsValidityMask"), FactMetaData::valueTypeUint32, this};
     Fact _sensorImuAttitudeErrorDeg{0, QStringLiteral("sensorImuAttitudeErrorDeg"), FactMetaData::valueTypeFloat, this};
     Fact _sensorGyroBiasStabilityDps{0, QStringLiteral("sensorGyroBiasStabilityDps"), FactMetaData::valueTypeFloat, this};

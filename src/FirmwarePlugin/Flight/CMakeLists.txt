@@ -36,12 +36,6 @@ qt_add_resources(${CMAKE_PROJECT_NAME} flight_configure_pages
         FlightSummary.qml
 )
 
-qt_add_resources(${CMAKE_PROJECT_NAME} flight_section_icons
-    PREFIX "/qmlimages"
-    FILES
-        FlightStorageIcon.png
-)
-
 # Isometric digital-twin render generated from the Flight vehicle model by
 # tools/render_quad_twin.py. URL: /qmlimages/Airframe/QuadRotorX_iso.png
 set_source_files_properties("${CMAKE_SOURCE_DIR}/resources/qmlimages/Airframe/QuadRotorX_iso.png"

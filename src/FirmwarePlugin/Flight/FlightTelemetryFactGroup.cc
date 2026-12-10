@@ -103,6 +103,7 @@ FlightTelemetryFactGroup::FlightTelemetryFactGroup(QObject *parent)
         &_sensorRejectCount,
         &_sensorHealthState,
         &_sensorAction,
+        &_sensorMetricsAvailable,
         &_sensorMetricsValidityMask,
         &_sensorImuAttitudeErrorDeg,
         &_sensorGyroBiasStabilityDps,
@@ -292,7 +293,8 @@ QVariantMap FlightTelemetryFactGroup::familyReceiveAgeMs() const
     QVariantMap ages;
     for (const QString &family : {
              QStringLiteral("operation"), QStringLiteral("navigation"),
-             QStringLiteral("sensorHealth"), QStringLiteral("control"),
+             QStringLiteral("sensorHealth"), QStringLiteral("sensorMetrics"),
+             QStringLiteral("control"),
              QStringLiteral("actuator"), QStringLiteral("link"),
              QStringLiteral("storage"), QStringLiteral("resource"),
              QStringLiteral("time"), QStringLiteral("event"),
@@ -329,7 +331,7 @@ QVariantMap FlightTelemetryFactGroup::firmwareParameters() const
 static bool isBigScreenFirmwareParameter(const QString &name)
 {
     return name.startsWith(QStringLiteral("RC_")) || name.startsWith(QStringLiteral("CAL_")) ||
-           name.startsWith(QStringLiteral("VEH_"));
+           name.startsWith(QStringLiteral("VEH_")) || name.startsWith(QStringLiteral("SAF_"));
 }
 
 void FlightTelemetryFactGroup::_attachParameterManager(Vehicle *vehicle)
@@ -542,6 +544,7 @@ void FlightTelemetryFactGroup::_resetMessageTimestamps()
     _lastOperationTimeBootUs = 0;
     _lastNavigationTimeBootUs = 0;
     _lastSensorTimeByInstance.clear();
+    _lastSensorMetricsTimeBootUs = 0;
     _lastControlTimeBootUs = 0;
     _lastActuatorTimeBootUs = 0;
     _lastLinkTimeByInstance.clear();
@@ -569,6 +572,7 @@ void FlightTelemetryFactGroup::_resetTelemetryAvailability()
     _opBootIdHex.setRawValue(QString());
     _navigationAvailable.setRawValue(false);
     _sensorHealthAvailable.setRawValue(false);
+    _sensorMetricsAvailable.setRawValue(false);
     _controlAvailable.setRawValue(false);
     _actuatorAvailable.setRawValue(false);
     _linkAvailable.setRawValue(false);
@@ -733,22 +737,21 @@ void FlightTelemetryFactGroup::handleMessage(Vehicle *vehicle, const mavlink_mes
         mavlink_msg_fcu_sensor_metrics_decode(&message, &value);
         constexpr quint32 validMetricBits = 0x3FU;
         constexpr quint8 validVisibilityBits = 0x0FU;
-        if (value.time_boot_us == 0 ||
-            (value.validity_mask & ~validMetricBits) != 0 ||
-            (value.gnss_visibility_mask & ~validVisibilityBits) != 0 ||
-            !std::isfinite(value.imu_attitude_error_deg) || value.imu_attitude_error_deg < 0.0F ||
-            !std::isfinite(value.gyro_bias_stability_dps) || value.gyro_bias_stability_dps < 0.0F ||
-            !std::isfinite(value.mag_interference_gauss) || value.mag_interference_gauss < 0.0F ||
-            !std::isfinite(value.baro_drift_m_per_min) || value.baro_drift_m_per_min < 0.0F ||
-            !std::isfinite(value.vibration_rms_g) || value.vibration_rms_g < 0.0F ||
-            value.gps_sats > 64 || value.beidou_sats > 64 ||
-            value.galileo_sats > 64 || value.other_sats > 64 ||
+        const auto invalidMetric = [mask = value.validity_mask](unsigned bit, float metric, bool signedValue = false) {
+            return (mask & (1U << bit)) != 0 && (!std::isfinite(metric) || (!signedValue && metric < 0.0F));
+        };
+        const bool gnssProvided = (value.validity_mask & (1U << 4)) != 0;
+        if (value.time_boot_us == 0 || (value.validity_mask & ~validMetricBits) != 0 ||
+            invalidMetric(0, value.gyro_bias_stability_dps) || invalidMetric(1, value.mag_interference_gauss) ||
+            invalidMetric(2, value.baro_drift_m_per_min, true) || invalidMetric(3, value.vibration_rms_g) ||
+            invalidMetric(5, value.imu_attitude_error_deg) ||
+            (gnssProvided && ((value.gnss_visibility_mask & ~validVisibilityBits) != 0 || value.gps_sats > 64 ||
+                              value.beidou_sats > 64 || value.galileo_sats > 64 || value.other_sats > 64)) ||
             !_acceptTelemetryProfile(value.boot_id, value.profile_id) ||
             !_acceptTelemetryMessage(value.boot_id, value.time_boot_us, _lastSensorMetricsTimeBootUs)) {
             return;
         }
         _commitTelemetryProfile(value.profile_id);
-        _markFamilyReceived(QStringLiteral("sensorHealth"));
         _sensorMetricsValidityMask.setRawValue(value.validity_mask);
         _sensorImuAttitudeErrorDeg.setRawValue(value.imu_attitude_error_deg);
         _sensorGyroBiasStabilityDps.setRawValue(value.gyro_bias_stability_dps);
@@ -760,7 +763,8 @@ void FlightTelemetryFactGroup::handleMessage(Vehicle *vehicle, const mavlink_mes
         _gnssBeidouSats.setRawValue(value.beidou_sats);
         _gnssGalileoSats.setRawValue(value.galileo_sats);
         _gnssOtherSats.setRawValue(value.other_sats);
-        _sensorHealthAvailable.setRawValue(true);
+        _markFamilyReceived(QStringLiteral("sensorMetrics"));
+        _sensorMetricsAvailable.setRawValue(true);
         _setTelemetryAvailable(true);
         break;
     }

@@ -77,7 +77,7 @@ Item {
     }
 
     function _channelValue(channelIndex) {
-        if (!root._rcMonitor || channelIndex < 0 || channelIndex >= root._channelCount)
+        if (root._linkLost || !root._rcMonitor || channelIndex < 0 || channelIndex >= root._channelCount)
             return -1
         const value = Number(root._rcMonitor.channels[channelIndex])
         return (value >= 800 && value <= 2200) ? value : -1
@@ -450,9 +450,11 @@ Item {
         const mode = root._vehicle.flightMode
         return mode && mode.length > 0 ? mode : qsTr("未上报")
     }
-    readonly property string _flightModeCodeText: {
-        const code = root._telemetryValue("flightMode")
-        return code === null ? qsTr("模式码未上报") : qsTr("模式码 %1").arg(code)
+    readonly property var _flightModeCode: {
+        const stale = root._telemetry ? root._telemetry.familyStale : null
+        return !root._linkLost && stale && stale.operation === false &&
+                root._telemetryValue("operationAvailable") === 1
+                ? root._telemetryValue("flightMode") : null
     }
 
     /// 当前模式显示图标（依据飞控模式名关键字，取不到时用目标图标）。
@@ -1355,115 +1357,6 @@ Item {
         }
     }
 
-    component ValueInput: Rectangle {
-        id: valueInput
-
-        property string valueText: ""
-        property string unitText: ""
-        property string hint: qsTr("固件未提供该参数")
-
-        implicitHeight: 34
-        radius: 6
-        color: BigScreenTheme.rowActive
-        border.width: 1
-        border.color: BigScreenTheme.borderSoft
-
-        Row {
-            anchors.left: parent.left
-            anchors.leftMargin: 12
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: 8
-
-            QGCLabel {
-                text: valueInput.valueText
-                color: BigScreenTheme.text
-                typographyRole: "subtitle"
-            }
-
-            QGCLabel {
-                visible: valueInput.unitText !== ""
-                text: valueInput.unitText
-                color: BigScreenTheme.textWeak
-                typographyRole: "body-emphasis"
-            }
-        }
-
-        Column {
-            anchors.right: parent.right
-            anchors.rightMargin: 7
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: 2
-
-            QGCColoredImage {
-                width: 11
-                height: 10
-                source: "/InstrumentValueIcons/cheveron-up.svg"
-                color: BigScreenTheme.textWeak
-                sourceSize.height: 10
-                fillMode: Image.PreserveAspectFit
-            }
-
-            QGCColoredImage {
-                width: 11
-                height: 10
-                source: "/InstrumentValueIcons/cheveron-down.svg"
-                color: BigScreenTheme.textWeak
-                sourceSize.height: 10
-                fillMode: Image.PreserveAspectFit
-            }
-        }
-
-        MouseArea {
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-
-            ToolTip.visible: containsMouse
-            ToolTip.text: valueInput.hint
-            ToolTip.delay: 400
-        }
-    }
-
-    /// 自定义复选框（只读）。
-    component CheckBoxSquare: Item {
-        id: checkBox
-
-        property bool checked: false
-        property string hint: root._writeNote
-
-        implicitWidth: 26
-        implicitHeight: 26
-
-        Rectangle {
-            anchors.fill: parent
-            radius: 5
-            color: checkBox.checked ? BigScreenTheme.green : "transparent"
-            border.width: 1
-            border.color: checkBox.checked ? BigScreenTheme.green : Qt.rgba(0.35, 0.62, 0.68, 0.8)
-
-            QGCColoredImage {
-                anchors.centerIn: parent
-                visible: checkBox.checked
-                width: 16
-                height: 16
-                source: "/InstrumentValueIcons/checkmark.svg"
-                color: BigScreenTheme.textOnAccent
-                sourceSize.height: 16
-                fillMode: Image.PreserveAspectFit
-            }
-        }
-
-        MouseArea {
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-
-            ToolTip.visible: checkBox.hint !== "" && containsMouse
-            ToolTip.text: checkBox.hint
-            ToolTip.delay: 400
-        }
-    }
-
     /// 可交互开关：checked 完全由页面状态驱动，不在内部改写绑定。
     component ModeSwitch: Item {
         id: modeSwitch
@@ -1764,12 +1657,10 @@ Item {
                 anchors.right: parent.right
                 anchors.rightMargin: 22
                 y: 28
-                text: root._connected && !root._linkLost ? qsTr("实时生效") : qsTr("未生效")
-                chipColor: root._connected && !root._linkLost ? BigScreenTheme.green
-                                                              : BigScreenTheme.red
-                iconSource: root._connected && !root._linkLost
-                            ? "/InstrumentValueIcons/checkmark.svg"
-                            : "/InstrumentValueIcons/exclamation-outline.svg"
+                text: root._flightModeCode === null ? qsTr("模式码未上报")
+                                                    : qsTr("模式码 %1").arg(root._flightModeCode)
+                chipColor: root._flightModeCode === null ? BigScreenTheme.textWeak : BigScreenTheme.accent
+                iconSource: "/InstrumentValueIcons/information-outline.svg"
                 strong: true
                 horizontalPadding: 12
                 verticalPadding: 4
@@ -1796,102 +1687,49 @@ Item {
     }
 
     // =====================================================================
-    // 右下：模式切换参数与保护
+    // 右下：飞控已存六档配置，与左侧可编辑方案对应。
     // =====================================================================
     Card {
-        id: switchParamCard
-        x: 953
-        y: 397
-        width: 471
+        id: savedModeCard
+        x: currentModeCard.x
+        y: currentModeCard.y + currentModeCard.height + BigScreenTheme.gutter
+        width: currentModeCard.width
         height: 263
-        title: qsTr("模式切换参数与保护")
+        title: qsTr("飞控六档映射")
 
-        QGCColoredImage {
-            x: 8
-            y: 66
-            width: 20
-            height: 20
-            source: "/InstrumentValueIcons/timer.svg"
-            color: BigScreenTheme.textSecondary
-            sourceSize.height: 20
-            fillMode: Image.PreserveAspectFit
-        }
+        Repeater {
+            model: 6
 
-        QGCLabel {
-            x: 37
-            y: 62
-            text: qsTr("切换平滑时间")
-            color: BigScreenTheme.text
-            typographyRole: "subtitle"
-        }
+            Rectangle {
+                id: savedModeRow
+                required property int index
+                readonly property int mode: root._firmwareMode(index)
+                readonly property bool active: root._activeSegmentIndex === index
+                x: 8
+                y: 46 + index * 34
+                width: savedModeCard.width - 16
+                height: 32
+                radius: BigScreenTheme.smallRadius
+                color: active ? BigScreenTheme.rowActive : "transparent"
 
-        ValueInput {
-            x: 310
-            y: 59
-            width: 122
-            height: 34
-            valueText: root._unprovided
-            unitText: ""
-            hint: qsTr("固件未提供模式切换平滑时间参数")
-        }
+                QGCLabel {
+                    anchors.left: parent.left
+                    anchors.leftMargin: 12
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: qsTr("第 %1 档").arg(savedModeRow.index + 1)
+                    color: savedModeRow.active ? BigScreenTheme.accentBright : BigScreenTheme.textSecondary
+                    typographyRole: "body"
+                }
 
-        QGCColoredImage {
-            x: 8
-            y: 118
-            width: 20
-            height: 20
-            source: "/InstrumentValueIcons/shield.svg"
-            color: BigScreenTheme.textSecondary
-            sourceSize.height: 20
-            fillMode: Image.PreserveAspectFit
-        }
-
-        QGCLabel {
-            x: 37
-            y: 111
-            text: qsTr("切换防抖（稳定时间）")
-            color: BigScreenTheme.text
-            typographyRole: "subtitle"
-        }
-
-        ValueInput {
-            x: 310
-            y: 111
-            width: 122
-            height: 34
-            valueText: root._unprovided
-            unitText: ""
-            hint: qsTr("固件未提供模式切换防抖时间参数")
-        }
-
-        CheckBoxSquare {
-            x: 8
-            y: 168
-            checked: false
-            hint: qsTr("固件未提供切换时保持高度的策略参数")
-        }
-
-        QGCLabel {
-            x: 46
-            y: 172
-            text: qsTr("切换时保持当前高度")
-            color: BigScreenTheme.text
-            typographyRole: "subtitle"
-        }
-
-        CheckBoxSquare {
-            x: 8
-            y: 213
-            checked: false
-            hint: qsTr("固件未提供切换前姿态 / 解锁 / 传感器检查的策略参数")
-        }
-
-        QGCLabel {
-            x: 46
-            y: 217
-            text: qsTr("切换前安全检查（姿态 / 解锁 / 传感器健康）")
-            color: BigScreenTheme.text
-            typographyRole: "subtitle"
+                QGCLabel {
+                    anchors.right: parent.right
+                    anchors.rightMargin: 12
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: savedModeRow.mode >= 0 ? root._modeLabel(savedModeRow.mode) : root._unprovided
+                    color: savedModeRow.mode >= 0 ? BigScreenTheme.text : BigScreenTheme.textWeak
+                    typographyRole: "body-emphasis"
+                }
+            }
         }
     }
 

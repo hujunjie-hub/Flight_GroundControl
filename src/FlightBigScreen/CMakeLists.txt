@@ -24,7 +24,6 @@ qt_add_qml_module(FlightBigScreenModule
         BsPanel.qml
         BsToggle.qml
         FlightBigScreen.qml
-        pages/DevicePage.qml
         pages/FirmwarePage.qml
         pages/ModesPage.qml
         pages/OverviewPage.qml
@@ -40,9 +39,7 @@ qt_add_resources(${CMAKE_PROJECT_NAME} flight_big_screen_images
     BASE "${CMAKE_SOURCE_DIR}/resources/qmlimages/BigScreen"
     FILES
         "${CMAKE_SOURCE_DIR}/resources/qmlimages/BigScreen/brand_logo.png"
-        "${CMAKE_SOURCE_DIR}/resources/qmlimages/BigScreen/gimbal_camera.png"
         "${CMAKE_SOURCE_DIR}/resources/qmlimages/BigScreen/hero_drone.png"
-        "${CMAKE_SOURCE_DIR}/resources/qmlimages/BigScreen/log_drone_badge.png"
         "${CMAKE_SOURCE_DIR}/resources/qmlimages/BigScreen/map_base.png"
         "${CMAKE_SOURCE_DIR}/resources/qmlimages/BigScreen/sensor_hero_accel.png"
         "${CMAKE_SOURCE_DIR}/resources/qmlimages/BigScreen/sensor_hero_baro.png"

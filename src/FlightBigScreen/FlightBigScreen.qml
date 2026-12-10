@@ -61,16 +61,6 @@ Item {
             tabInTopBar: false
         },
         {
-            key: "device",
-            title: qsTr("设备与数据"),
-            icon: "/InstrumentValueIcons/gimbal-1.svg",
-            page: "pages/DevicePage.qml",
-            pageTitle: qsTr("设备与数据"),
-            nav: true,
-            tabs: [],
-            tabInTopBar: false
-        },
-        {
             key: "parameters",
             title: qsTr("参数中心"),
             icon: "/InstrumentValueIcons/tuning.svg",
@@ -143,7 +133,7 @@ Item {
     readonly property bool connected: activeVehicle !== null && !communicationLost
 
     readonly property var _gps: activeVehicle ? activeVehicle.gps : null
-    readonly property bool _gpsAvailable: _gps ? _gps.telemetryAvailable : false
+    readonly property bool _gpsAvailable: connected && !!_gps && _gps.telemetryAvailable
     readonly property var _batteries: activeVehicle ? activeVehicle.batteries : null
     readonly property var _battery: (_batteries && _batteries.count > 0) ? _batteries.get(0) : null
 
@@ -169,14 +159,11 @@ Item {
         return (Number.isFinite(count) && count >= 0 && count <= 100)
                 ? (count + " " + qsTr("颗")) : qsTr("未上报")
     }
-    readonly property string batteryText: {
-        if (!_battery) return qsTr("未上报")
-        const value = Number(_battery.percentRemaining.rawValue)
-        return (Number.isFinite(value) && value >= 0) ? Math.round(value) + "%" : qsTr("未上报")
-    }
+    readonly property string batteryText: batteryPercentValue >= 0
+                                          ? Math.round(batteryPercentValue) + "%" : qsTr("未上报")
 
     // ---- 顶栏状态条（与飞行视图顶部一致）：载具/准备状态、飞行模式、GPS、电量 ----
-    readonly property string flightModeText: (activeVehicle && activeVehicle.flightMode !== "")
+    readonly property string flightModeText: (connected && activeVehicle && activeVehicle.flightMode !== "")
                                             ? activeVehicle.flightMode : qsTr("未提供")
     readonly property string gpsFixText: {
         if (!_gpsAvailable || !_gps) return qsTr("未定位")
@@ -205,7 +192,7 @@ Item {
         return countText + " · " + hdopText
     }
     readonly property real batteryPercentValue: {
-        if (!_battery) return -1
+        if (!connected || !_battery) return -1
         const value = Number(_battery.percentRemaining.rawValue)
         return (Number.isFinite(value) && value >= 0 && value <= 100) ? value : -1
     }
@@ -690,7 +677,7 @@ Item {
                 color: BigScreenTheme.navLine
             }
 
-            // 上半部分：分组标题 + 四个模块入口；下半部分：快捷入口与「关于系统」。
+            // 上半部分：分组标题 + 四个模块入口；下半部分：快捷入口。
             ColumnLayout {
                 anchors.left: parent.left
                 anchors.right: parent.right
@@ -863,24 +850,6 @@ Item {
                     }
                 }
 
-                RowLayout {
-                    Layout.leftMargin: 13
-                    Layout.topMargin: 8
-                    spacing: 8
-                    QGCColoredImage {
-                        Layout.preferredWidth: 15
-                        Layout.preferredHeight: 15
-                        source: "/InstrumentValueIcons/information-outline.svg"
-                        color: BigScreenTheme.textWeak
-                        sourceSize.height: 15
-                        fillMode: Image.PreserveAspectFit
-                    }
-                    QGCLabel {
-                        text: qsTr("关于系统")
-                        color: BigScreenTheme.textSecondary
-                        typographyRole: "body"
-                    }
-                }
             }
         }
 
@@ -1046,6 +1015,17 @@ Item {
             asynchronous: false
             source: Qt.resolvedUrl(bigScreen.currentPageSource)
 
+            Connections {
+                target: QGroundControl.multiVehicleManager
+                function onActiveVehicleChanged() {
+                    if (bigScreen.currentModule.key === "parameters") {
+                        // The parameter controller binds to the active vehicle at construction.
+                        pageLoader.active = false
+                        pageLoader.active = true
+                    }
+                }
+            }
+
             onLoaded: {
                 if (item) {
                     item.moduleIndex = bigScreen.moduleIndex
@@ -1106,7 +1086,7 @@ Item {
 
     function _captureNames() {
         return ["overview", "sensors_gyro", "sensors_accel", "sensors_mag", "sensors_baro",
-                "radio", "modes", "safety", "device", "parameters"]
+                "radio", "modes", "safety", "parameters"]
     }
 
     function _capturePages() {

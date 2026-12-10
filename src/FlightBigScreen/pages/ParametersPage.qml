@@ -25,7 +25,6 @@ Item {
     property int pageIndex: 0
 
     readonly property var _vehicle: QGroundControl.multiVehicleManager.activeVehicle
-    readonly property var _telemetry: _vehicle ? _vehicle.flightTelemetry : null
     readonly property var _linkManager: _vehicle ? _vehicle.vehicleLinkManager : null
     readonly property bool _connected: _vehicle !== null && _linkManager !== null &&
                                        !_linkManager.communicationLost
@@ -37,21 +36,21 @@ Item {
     // ---------------------------------------------------------------- backend
     ParameterEditorController {
         id: controller
+        parameterNamePrefix: "CTL_"
+        hideReadOnly: true
+        searchText: searchField.text
+        showModifiedOnly: root._filterIndex === 1
+        showFavoritesOnly: root._filterIndex === 2
         onParameterWriteConfirmed: function(componentId, parameterName, previousValue, confirmedValue) {
             root._onWriteConfirmed(parameterName)
         }
     }
 
-    /// Read-only counter controller: how many parameters differ from firmware defaults.
-    ParameterEditorController {
-        id: statsController
-    }
-
     // --------------------------------------------------------------- UI state
     property int _filterIndex: 0
-    property string _searchText: ""
-    property int _selectedGroupIndex: 0
-    property var _groups: []
+    property string _selectedGroupKey: ""
+    readonly property var _groups: root._collectGroups()
+    readonly property bool _filtering: searchField.text !== "" || _filterIndex !== 0
     property var _staged: ({})
     property int _stagedVersion: 0
     property bool _showSelectedOnly: false
@@ -87,46 +86,34 @@ Item {
         }
         return count
     }
-    readonly property int _modifiedCount: statsController.parameters !== null &&
-                                          statsController.parameters !== undefined
-                                          ? statsController.parameters.rowCount : 0
-    readonly property var _selectedGroupEntry: _groups.length > 0 && _selectedGroupIndex >= 0 &&
-                                               _selectedGroupIndex < _groups.length
-                                               ? _groups[_selectedGroupIndex] : null
+    readonly property var _selectedGroupEntry: {
+        return _groups.find(group => group.key === _selectedGroupKey) || _groups[0] || null
+    }
     readonly property string _selectedGroupName: _selectedGroupEntry ? _selectedGroupEntry.name : ""
-    readonly property string _selectedCategoryName: _selectedGroupEntry ? _selectedGroupEntry.categoryName : ""
     readonly property var _selectedGroupFacts: _selectedGroupEntry ? _selectedGroupEntry.facts : null
-    readonly property int _groupParameterCount: _selectedGroupFacts && _selectedGroupFacts.rowCount !== undefined
-                                                ? _selectedGroupFacts.rowCount : 0
-    readonly property int _totalParameterCount: {
+    readonly property int _groupParameterCount: _selectedGroupFacts ? _selectedGroupFacts.rowCount : 0
+    readonly property var _parameterStats: {
         let total = 0
-        for (let index = 0; index < _groups.length; ++index) total += _groups[index].count
-        return total
+        let modified = 0
+        let favorites = 0
+        for (const group of _groups) {
+            const facts = group.facts
+            total += facts.rowCount
+            for (let row = 0; row < facts.rowCount; ++row) {
+                const fact = facts.factAt(row)
+                if (fact.defaultValueAvailable && !fact.valueEqualsDefault) ++modified
+                if (_favoriteNames.indexOf(fact.name) >= 0) ++favorites
+            }
+        }
+        return { total: total, modified: modified, favorites: favorites }
     }
     readonly property var _selectedFact: controller.selectedFact
     /// 收藏参数名（后端收藏集合的快照绑定，星标/页签依赖它重新求值）。
     readonly property var _favoriteNames: controller.favoriteParameterNames
 
     // ------------------------------------------------------------- lifecycle
-    Component.onCompleted: {
-        root._syncModelProfile()
-        statsController.showModifiedOnly = true
-        root._rebuildGroups()
-    }
-
-    Connections {
-        target: QGroundControl.multiVehicleManager
-        function onActiveVehicleChanged() {
-            root._staged = ({})
-            root._stagedVersion++
-            root._writtenCount = 0
-            root._writeQueue = []
-            root._writeCursor = -1
-            root._writeWaiting = false
-            root._syncModelProfile()
-            root._rebuildGroups()
-        }
-    }
+    Component.onCompleted: root._syncModelProfile()
+    on_ParametersReadyChanged: root._syncModelProfile()
 
     Connections {
         target: root._vehicle
@@ -135,173 +122,47 @@ Item {
 
     Connections {
         target: controller
-        function onParametersChanged() { root._rebuildGroups() }
-        function onCurrentGroupChanged() { root._syncGroupSelection() }
         function onTuningStateChanged() { root._onTuningStateChanged() }
     }
 
-    Timer {
-        id: rebuildTimer
-        interval: 400
-        repeat: false
-        onTriggered: {
-            root._rebuildGroups()
-            statsController.showModifiedOnly = false
-            statsController.showModifiedOnly = true
-        }
-    }
-
-    /// Parameter download completes asynchronously after the page loads; refresh the
-    /// real category list and modified-counter a few times while startup settles.
-    property int _refreshTicks: 0
-    Timer {
-        interval: 700
-        repeat: true
-        running: true
-        onTriggered: {
-            root._refreshTicks++
-            if (root._vehicle) {
-                root._syncModelProfile()
-                root._rebuildGroups()
-                statsController.showModifiedOnly = false
-                statsController.showModifiedOnly = true
-            }
-            if (root._refreshTicks >= 8) stop()
-        }
-    }
-
     function _syncModelProfile() {
-        if (!root._vehicle) return
+        if (!root._parametersReady || controller.modelProfileBound) return
         const profiles = root._vehicle.vehicleModelProfiles
         if (!profiles || profiles.length !== 1 || !profiles[0].id) return
-        const profileId = profiles[0].id
-        if (!controller.modelProfileBound) controller.setSelectedModelProfileId(profileId)
-        if (!statsController.modelProfileBound) statsController.setSelectedModelProfileId(profileId)
+        controller.setSelectedModelProfileId(profiles[0].id)
     }
 
-    /// Flattens the real FactMetaData categories/groups into the left category list.
-    function _rebuildGroups() {
-        rebuildTimer.stop()
+    function _collectGroups() {
         const categories = controller.categories
-        if (!categories || categories.count === 0) {
-            root._groups = []
-            return
-        }
         const result = []
         for (let categoryIndex = 0; categoryIndex < categories.count; ++categoryIndex) {
             const category = categories.get(categoryIndex)
             if (!category || !category.groups) continue
             for (let groupIndex = 0; groupIndex < category.groups.count; ++groupIndex) {
                 const group = category.groups.get(groupIndex)
-                if (!group) continue
+                if (!group || !group.facts || group.facts.rowCount === 0) continue
                 result.push({
+                    key: category.name + "/" + group.name,
                     name: group.name,
-                    categoryName: category.name,
-                    categoryIndex: categoryIndex,
-                    groupIndex: groupIndex,
                     facts: group.facts,
-                    count: group.facts ? group.facts.rowCount : 0,
-                    icon: root._groupIcon(category.name, group.name)
+                    icon: root._groupIcon(group.name)
                 })
             }
         }
-        root._groups = result
-        // Parameter facts arrive asynchronously: the controller keeps _currentCategory /
-        // _currentGroup null until an explicit selection, which would leave the table model
-        // empty while the category counts are already populated. Bind the first real group
-        // once the categories exist so the table always shows real Fact rows.
-        const categoriesModel = controller.categories
-        const filtering = controller.searchText !== "" || controller.showModifiedOnly ||
-                          controller.showFavoritesOnly
-        if (categoriesModel && categoriesModel.count > 0 && controller.currentCategory === null &&
-                !filtering) {
-            const firstCategory = categoriesModel.get(0)
-            controller.currentCategory = firstCategory
-            if (firstCategory && firstCategory.groups && firstCategory.groups.count > 0) {
-                controller.currentGroup = firstCategory.groups.get(0)
-            }
-        }
-        root._syncGroupSelection()
+        return result
     }
 
-    function _syncGroupSelection() {
-        const categories = controller.categories
-        if (!categories || categories.count === 0) return
-        let categoryIndex = 0
-        let groupIndex = 0
-        if (controller.currentCategory) {
-            for (let index = 0; index < categories.count; ++index) {
-                if (categories.get(index) === controller.currentCategory) {
-                    categoryIndex = index
-                    break
-                }
-            }
-        }
-        const category = categories.get(categoryIndex)
-        if (category && category.groups && controller.currentGroup) {
-            for (let index = 0; index < category.groups.count; ++index) {
-                if (category.groups.get(index) === controller.currentGroup) {
-                    groupIndex = index
-                    break
-                }
-            }
-        }
-        for (let index = 0; index < root._groups.length; ++index) {
-            if (root._groups[index].categoryIndex === categoryIndex &&
-                    root._groups[index].groupIndex === groupIndex) {
-                root._selectedGroupIndex = index
-                return
-            }
-        }
-    }
-
-    function _selectGroup(index) {
-        if (index < 0 || index >= root._groups.length) return
-        const entry = root._groups[index]
-        const categories = controller.categories
-        const category = categories ? categories.get(entry.categoryIndex) : null
-        if (category) {
-            controller.searchText = ""
-            controller.showModifiedOnly = false
-            controller.showFavoritesOnly = false
-            controller.currentCategory = category
-            if (category.groups && entry.groupIndex < category.groups.count) {
-                controller.currentGroup = category.groups.get(entry.groupIndex)
-            }
-        }
-        root._selectedGroupIndex = index
+    function _selectGroup(key) {
+        root._selectedGroupKey = key
+        searchField.clear()
         root._filterIndex = 0
     }
 
-    function _groupIcon(categoryName, groupName) {
+    function _groupIcon(groupName) {
         if (groupName.indexOf("MPC") >= 0) return "/InstrumentValueIcons/chart-bar.svg"
-        if (groupName.indexOf("姿态") >= 0) return "/InstrumentValueIcons/tuning.svg"
-        if (groupName.indexOf("位置") >= 0) return "/InstrumentValueIcons/target.svg"
         if (groupName.indexOf("SO3") >= 0) return "/InstrumentValueIcons/adjust.svg"
-        if (groupName.indexOf("机体") >= 0) return "/InstrumentValueIcons/drone.svg"
-        if (groupName.indexOf("仿真") >= 0) return "/InstrumentValueIcons/computer-desktop.svg"
-        switch (categoryName) {
-        case "CONTROL": return "/InstrumentValueIcons/tuning.svg"
-        case "SIMULATION": return "/InstrumentValueIcons/computer-desktop.svg"
-        case "VEHICLE_MODEL": return "/InstrumentValueIcons/drone.svg"
-        default: return "/InstrumentValueIcons/dashboard.svg"
-        }
-    }
-
-    // --------------------------------------------------------------- filters
-    function _applyFilter(index) {
-        if (root._filterIndex === index) return
-        root._filterIndex = index
-        controller.searchText = root._searchText
-        controller.showModifiedOnly = (index === 1)
-        controller.showFavoritesOnly = (index === 2)
-    }
-
-    function _onSearchChanged(text) {
-        root._searchText = text
-        controller.searchText = text
-        controller.showModifiedOnly = (root._filterIndex === 1)
-        controller.showFavoritesOnly = (root._filterIndex === 2)
+        if (groupName.indexOf("位置") >= 0) return "/InstrumentValueIcons/target.svg"
+        return "/InstrumentValueIcons/tuning.svg"
     }
 
     // --------------------------------------------------------------- staging
@@ -737,7 +598,7 @@ Item {
         x: 30
         y: 25
         iconSource: "/InstrumentValueIcons/tuning.svg"
-        titleText: qsTr("参数分类")
+        titleText: qsTr("核心参数分类")
     }
 
     ListView {
@@ -753,21 +614,22 @@ Item {
 
         delegate: Rectangle {
             id: groupRow
-            required property int index
             required property var modelData
+            readonly property bool selected: root._selectedGroupEntry !== null &&
+                                             root._selectedGroupEntry.key === modelData.key
             width: groupList.width
             height: 34
             radius: 5
-            color: root._selectedGroupIndex === index ? "transparent"
+            color: selected ? "transparent"
                   : groupMouse.containsMouse ? BigScreenTheme.stateFill(BigScreenTheme.accent, 0.08)
                                             : "transparent"
-            border.width: root._selectedGroupIndex === index ? 1 : 0
+            border.width: selected ? 1 : 0
             border.color: BigScreenTheme.borderAccent
 
             Rectangle {
                 anchors.fill: parent
                 radius: parent.radius
-                visible: root._selectedGroupIndex === groupRow.index
+                visible: groupRow.selected
                 gradient: Gradient {
                     orientation: Gradient.Horizontal
                     GradientStop { position: 0.0; color: Qt.rgba(0.10, 0.60, 0.66, 0.85) }
@@ -781,8 +643,7 @@ Item {
                 height: 18
                 anchors.verticalCenter: parent.verticalCenter
                 source: groupRow.modelData.icon
-                color: root._selectedGroupIndex === groupRow.index ? BigScreenTheme.accentBright
-                                                                    : BigScreenTheme.accent
+                color: groupRow.selected ? BigScreenTheme.accentBright : BigScreenTheme.accent
                 sourceSize.height: 18
                 fillMode: Image.PreserveAspectFit
             }
@@ -791,17 +652,16 @@ Item {
                 width: 116
                 anchors.verticalCenter: parent.verticalCenter
                 text: groupRow.modelData.name
-                color: root._selectedGroupIndex === groupRow.index ? BigScreenTheme.textBright : BigScreenTheme.text
+                color: groupRow.selected ? BigScreenTheme.textBright : BigScreenTheme.text
                 typographyRole: "body"
-                font.weight: root._selectedGroupIndex === groupRow.index ? ScreenTools.strongFontWeight
-                                                                          : ScreenTools.emphasisFontWeight
+                font.weight: groupRow.selected ? ScreenTools.strongFontWeight : ScreenTools.emphasisFontWeight
                 elide: Text.ElideRight
             }
             QGCLabel {
                 x: 160
                 anchors.verticalCenter: parent.verticalCenter
-                text: "(" + groupRow.modelData.count + ")"
-                color: root._selectedGroupIndex === groupRow.index ? BigScreenTheme.textBright : BigScreenTheme.textSecondary
+                text: "(" + groupRow.modelData.facts.rowCount + ")"
+                color: groupRow.selected ? BigScreenTheme.textBright : BigScreenTheme.textSecondary
                 typographyRole: "caption"
                 font.family: ScreenTools.fixedFontFamily
             }
@@ -811,7 +671,7 @@ Item {
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
-                onClicked: root._selectGroup(groupRow.index)
+                onClicked: root._selectGroup(groupRow.modelData.key)
             }
         }
     }
@@ -822,7 +682,9 @@ Item {
         width: 192
         visible: root._groups.length === 0
         horizontalAlignment: Text.AlignHCenter
-        text: root._connected ? qsTr("参数尚未就绪") : qsTr("未连接飞行器")
+        text: !root._connected ? qsTr("未连接飞行器")
+              : !root._parametersReady ? qsTr("参数尚未就绪")
+              : qsTr("无可用核心参数")
         color: BigScreenTheme.textWeak
         typographyRole: "caption"
     }
@@ -843,10 +705,10 @@ Item {
 
     Repeater {
         model: [
-            { icon: "/InstrumentValueIcons/bookmark-outline.svg", label: qsTr("全部参数"),
-              value: root._totalParameterCount, warn: false },
+            { icon: "/InstrumentValueIcons/bookmark-outline.svg", label: qsTr("核心参数"),
+              value: root._parameterStats.total, warn: false },
             { icon: "/InstrumentValueIcons/edit-pencil.svg", label: qsTr("已修改"),
-              value: root._connected ? root._modifiedCount : qsTr("未提供"), warn: true },
+              value: root._connected ? root._parameterStats.modified : qsTr("未提供"), warn: true },
             { icon: "/InstrumentValueIcons/arrow-simple-up.svg", label: qsTr("待写入"),
               value: root._stagedCount, warn: false },
             { icon: "/InstrumentValueIcons/checkmark.svg", label: qsTr("已写入"),
@@ -908,7 +770,8 @@ Item {
     QGCLabel {
         x: 1075 - implicitWidth
         y: 26
-        text: root._selectedGroupName !== "" ? qsTr("当前分类：%1").arg(root._selectedGroupName)
+        text: root._filtering ? qsTr("筛选范围：核心参数")
+              : root._selectedGroupName !== "" ? qsTr("当前分类：%1").arg(root._selectedGroupName)
                                              : qsTr("参数中心")
         color: BigScreenTheme.textWeak
         typographyRole: "micro"
@@ -936,6 +799,7 @@ Item {
             fillMode: Image.PreserveAspectFit
         }
         QGCTextField {
+            id: searchField
             x: 44
             width: parent.width - 56
             height: parent.height
@@ -944,7 +808,6 @@ Item {
             color: BigScreenTheme.text
             placeholderText: qsTr("搜索参数（名称/描述）")
             placeholderTextColor: BigScreenTheme.textWeak
-            onTextChanged: root._onSearchChanged(text)
         }
     }
 
@@ -958,8 +821,8 @@ Item {
         Repeater {
             model: [
                 { title: qsTr("全部"), count: root._groupParameterCount },
-                { title: qsTr("已修改"), count: root._connected ? root._modifiedCount : 0 },
-                { title: qsTr("收藏"), count: controller.favoriteParameterNames.length }
+                { title: qsTr("已修改"), count: root._connected ? root._parameterStats.modified : 0 },
+                { title: qsTr("收藏"), count: root._parameterStats.favorites }
             ]
 
             Rectangle {
@@ -1010,7 +873,7 @@ Item {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: root._applyFilter(filterTab.index)
+                    onClicked: root._filterIndex = filterTab.index
                 }
             }
         }
@@ -1121,7 +984,7 @@ Item {
         width: 820
         height: 466
         clip: true
-        model: controller.parameters
+        model: root._filtering ? controller.parameters : root._selectedGroupFacts
         spacing: 0
 
         delegate: Item {

@@ -15,10 +15,6 @@ constexpr const char *kSafetyQml =
     "qrc:/qml/QGroundControl/FlightBigScreen/pages/SafetyPage.qml";
 constexpr const char *kTelemetryQml =
     "qrc:/qml/QGroundControl/FlightBigScreen/pages/OverviewPage.qml";
-constexpr const char *kGimbalQml =
-    "qrc:/qml/QGroundControl/FlightBigScreen/pages/DevicePage.qml";
-constexpr const char *kStorageQml =
-    "qrc:/qml/QGroundControl/FlightBigScreen/pages/DevicePage.qml";
 } // namespace
 
 FlightAutoPilotPlugin::FlightAutoPilotPlugin(Vehicle *vehicle, QObject *parent)
@@ -54,21 +50,6 @@ const QVariantList &FlightAutoPilotPlugin::vehicleComponents()
             QStringLiteral("/qmlimages/VehicleSummaryIcon.png"),
             QString::fromLatin1(kTelemetryQml), false, false, this);
         _components.append(QVariant::fromValue(qobject_cast<VehicleComponent *>(_telemetryComponent)));
-
-        // Gimbal commands are explicitly ownership-gated in QML. The page remains
-        // available in flight so an operator can safely point the payload.
-        _gimbalComponent = new FlightPlaceholderComponent(
-            _vehicle, this, tr("云台"), tr("云台设备状态、控制权与姿态控制。"),
-            QStringLiteral("/qmlimages/CameraComponentIcon.png"),
-            QString::fromLatin1(kGimbalQml), true, true, this);
-        _components.append(QVariant::fromValue(qobject_cast<VehicleComponent *>(_gimbalComponent)));
-
-        // Storage page is read-only and remains available while armed or flying.
-        _storageComponent = new FlightPlaceholderComponent(
-            _vehicle, this, tr("存储卡"), tr("查看板载存储设备、可用空间与记录丢弃计数。"),
-            QStringLiteral("/qmlimages/FlightStorageIcon.png"),
-            QString::fromLatin1(kStorageQml), true, true, this);
-        _components.append(QVariant::fromValue(qobject_cast<VehicleComponent *>(_storageComponent)));
 
         _flightComponent = new FlightVehicleComponent(_vehicle, this, this);
         _components.append(QVariant::fromValue(qobject_cast<VehicleComponent *>(_flightComponent)));
