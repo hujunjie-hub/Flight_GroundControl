@@ -21,9 +21,6 @@ Item {
     id: root
     objectName: "bigScreen_parametersPage"
 
-    property int moduleIndex: 0
-    property int pageIndex: 0
-
     readonly property var _vehicle: QGroundControl.multiVehicleManager.activeVehicle
     readonly property var _linkManager: _vehicle ? _vehicle.vehicleLinkManager : null
     readonly property bool _connected: _vehicle !== null && _linkManager !== null &&
@@ -52,7 +49,6 @@ Item {
     readonly property var _groups: root._collectGroups()
     readonly property bool _filtering: searchField.text !== "" || _filterIndex !== 0
     property var _staged: ({})
-    property int _stagedVersion: 0
     property bool _showSelectedOnly: false
     property int _writtenCount: 0
     property string _stageError: ""
@@ -66,6 +62,7 @@ Item {
 
     readonly property var _stagedNames: Object.keys(_staged)
     readonly property int _stagedCount: _stagedNames.length
+    readonly property int _pendingCount: _stagedNames.filter(name => _staged[name].status === "staged").length
     readonly property int _stagedSelectedCount: {
         let count = 0
         const names = _stagedNames
@@ -204,7 +201,6 @@ Item {
             error: ""
         }
         root._staged = staged
-        root._stagedVersion++
     }
 
     function _stepStaged(fact, direction) {
@@ -214,14 +210,6 @@ Item {
         let increment = Number(fact.increment)
         if (!isFinite(increment) || increment <= 0) increment = 0.01
         root._stageValue(fact, String(current + direction * increment))
-    }
-
-    function _resetStaged(fact) {
-        if (!fact || !root._staged[fact.name]) return
-        const staged = root._clone(root._staged)
-        delete staged[fact.name]
-        root._staged = staged
-        root._stagedVersion++
     }
 
     function _toggleAllStaged(selected) {
@@ -235,7 +223,6 @@ Item {
             }
         }
         root._staged = staged
-        root._stagedVersion++
     }
 
     function _toggleStagedSelected(name, selected) {
@@ -246,7 +233,6 @@ Item {
         staged[name] = root._clone(entry)
         staged[name].selected = nextSelected
         root._staged = staged
-        root._stagedVersion++
     }
 
     function _rowStatusText(fact) {
@@ -288,9 +274,10 @@ Item {
 
     function _deltaText(fact) {
         const delta = root._deltaValue(fact)
-        if (!Number.isFinite(delta) || Math.abs(delta) < 1e-9) return ""
+        if (!Number.isFinite(delta)) return ""
         const decimals = Math.max(2, Number(fact.decimalPlaces))
-        return (delta > 0 ? "+" : "") + delta.toFixed(decimals)
+        const rounded = delta.toFixed(decimals)
+        return Number(rounded) === 0 ? "" : (delta > 0 ? "+" : "") + rounded
     }
 
     function _deltaColor(fact) {
@@ -338,9 +325,9 @@ Item {
         if (!entry) return
         staged[name] = root._clone(entry)
         staged[name].status = status
+        if (status !== "staged") staged[name].selected = false
         staged[name].error = errorText ? errorText : ""
         root._staged = staged
-        root._stagedVersion++
     }
 
     function _advanceWrite() {
@@ -710,7 +697,7 @@ Item {
             { icon: "/InstrumentValueIcons/edit-pencil.svg", label: qsTr("已修改"),
               value: root._connected ? root._parameterStats.modified : qsTr("未提供"), warn: true },
             { icon: "/InstrumentValueIcons/arrow-simple-up.svg", label: qsTr("待写入"),
-              value: root._stagedCount, warn: false },
+              value: root._pendingCount, warn: false },
             { icon: "/InstrumentValueIcons/checkmark.svg", label: qsTr("已写入"),
               value: root._writtenCount, warn: false }
         ]
@@ -1265,9 +1252,9 @@ Item {
         TableCheckBox {
             x: 0
             anchors.verticalCenter: parent.verticalCenter
-            checked: root._stagedCount > 0 && root._stagedSelectedCount === root._stagedCount
-            interactive: root._stagedCount > 0
-            onClicked: root._toggleAllStaged(root._stagedSelectedCount !== root._stagedCount)
+            checked: root._pendingCount > 0 && root._stagedSelectedCount === root._pendingCount
+            interactive: root._pendingCount > 0
+            onClicked: root._toggleAllStaged(root._stagedSelectedCount !== root._pendingCount)
         }
         QGCLabel {
             x: 26
@@ -1603,7 +1590,7 @@ Item {
             }
             QGCLabel {
                 anchors.verticalCenter: parent.verticalCenter
-                text: qsTr("写入飞控(%1)").arg(root._stagedCount)
+                text: qsTr("写入飞控(%1)").arg(root._stagedSelectedCount)
                 color: root._canWrite() ? BigScreenTheme.textOnAccent : BigScreenTheme.textDisabled
                 typographyRole: "body"
                 font.weight: ScreenTools.strongFontWeight
@@ -1726,8 +1713,7 @@ Item {
                 if (root._writeQueue.length > 0 && root._writeCursor < 0 && controller.tuningError !== "")
                     return qsTr("写入状态：%1").arg(controller.tuningError)
                 if (!root._connected) return qsTr("提示：未连接飞行器，参数读取与写入已锁定。")
-                return qsTr("提示：当前修改 %1 项，点击“写入飞控”将批量下发勾选的参数，并自动回读校验，确认参数已生效。")
-                       .arg(root._stagedCount)
+                return qsTr("已勾选 %1 项待写入参数，写入后会回读校验。").arg(root._stagedSelectedCount)
             }
             color: root._stageError !== "" || controller.tuningError !== "" ? BigScreenTheme.amber
                                                                             : BigScreenTheme.text

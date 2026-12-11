@@ -30,9 +30,6 @@ Item {
     id: root
     objectName: "bigScreen_firmwarePage"
 
-    property int moduleIndex: 0
-    property int pageIndex: 0
-
     readonly property var _vehicle: QGroundControl.multiVehicleManager.activeVehicle
     readonly property var _telemetry: _vehicle ? _vehicle.flightTelemetry : null
     readonly property var _linkManager: _vehicle ? _vehicle.vehicleLinkManager : null

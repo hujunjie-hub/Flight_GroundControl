@@ -598,6 +598,7 @@ ApplicationWindow {
         source:         "qrc:/qml/QGroundControl/FlightBigScreen/FlightBigScreen.qml"
 
         onActiveChanged: mainWindow._updateBigScreenWindowMode(active)
+        onItemChanged: FlightConsoleBridge.bigScreen = item
 
         // Offscreen viewport capture: size the console exactly like the target window so
         // the fit/letterbox math runs against the requested screen size.

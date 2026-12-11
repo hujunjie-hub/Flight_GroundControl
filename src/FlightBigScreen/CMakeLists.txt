@@ -40,11 +40,9 @@ qt_add_resources(${CMAKE_PROJECT_NAME} flight_big_screen_images
     FILES
         "${CMAKE_SOURCE_DIR}/resources/qmlimages/BigScreen/brand_logo.png"
         "${CMAKE_SOURCE_DIR}/resources/qmlimages/BigScreen/hero_drone.png"
-        "${CMAKE_SOURCE_DIR}/resources/qmlimages/BigScreen/map_base.png"
         "${CMAKE_SOURCE_DIR}/resources/qmlimages/BigScreen/sensor_hero_accel.png"
         "${CMAKE_SOURCE_DIR}/resources/qmlimages/BigScreen/sensor_hero_baro.png"
         "${CMAKE_SOURCE_DIR}/resources/qmlimages/BigScreen/sensor_hero_gyro.png"
         "${CMAKE_SOURCE_DIR}/resources/qmlimages/BigScreen/sensor_hero_mag.png"
-        "${CMAKE_SOURCE_DIR}/resources/qmlimages/BigScreen/tip_drone.png"
         "${CMAKE_SOURCE_DIR}/resources/qmlimages/BigScreen/wave_strip_keyed.png"
 )

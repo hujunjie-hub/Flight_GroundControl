@@ -12,8 +12,7 @@ import QGroundControl.FlightBigScreen
 /// 1672 x 941（16:9）设计画布，铺满窗口使用（与 Fly 视图地图一致）。顶部状态栏、左侧常驻导航、
 /// 模块页签只负责页面路由；所有动态数值来自真实 Vehicle / FlightTelemetry。
 ///
-/// 画布保持 941 设计高度，直接按窗口宽高分别缩放铺满（16:10 为 +11% 纵向拉伸），
-/// 避免为更高画布重排页面时把页面自身的底部留白放大；比例偏差超过 25% 才退回等比缩放。
+/// 较高窗口将额外高度交给页面重排，画布始终等比缩放。
 /// 侧栏常驻，页面统一使用 BigScreenTheme 的外边距与栏距。
 Item {
     id: bigScreen
@@ -37,9 +36,7 @@ Item {
             icon: "/InstrumentValueIcons/dashboard.svg",
             page: "pages/OverviewPage.qml",
             pageTitle: qsTr("总览总控"),
-            nav: true,
-            tabs: [],
-            tabInTopBar: false
+            tabs: []
         },
         {
             key: "prepare",
@@ -47,7 +44,6 @@ Item {
             icon: "/InstrumentValueIcons/drone.svg",
             page: "pages/SensorCalibrationPage.qml",
             pageTitle: qsTr("传感器校准"),
-            nav: true,
             tabs: [qsTr("传感器校准"), qsTr("遥控器配置"), qsTr("飞行模式设置"), qsTr("安全设置")],
             // 四个子页共用同一条固定表头：标题与说明是模块级文案，切换页签时文字、
             // 位置、结构都不变化；子页身份由右侧页签高亮与顶栏面包屑表达。
@@ -57,8 +53,7 @@ Item {
             tabPages: ["pages/SensorCalibrationPage.qml", "pages/RadioPage.qml",
                        "pages/ModesPage.qml", "pages/SafetyPage.qml"],
             tabIcons: ["/InstrumentValueIcons/target.svg", "/InstrumentValueIcons/radio.svg",
-                       "/InstrumentValueIcons/airplane.svg", "/InstrumentValueIcons/shield.svg"],
-            tabInTopBar: false
+                       "/InstrumentValueIcons/airplane.svg", "/InstrumentValueIcons/shield.svg"]
         },
         {
             key: "parameters",
@@ -66,14 +61,12 @@ Item {
             icon: "/InstrumentValueIcons/tuning.svg",
             page: "pages/ParametersPage.qml",
             pageTitle: qsTr("参数中心"),
-            nav: true,
-            tabs: [],
-            tabInTopBar: false
+            tabs: []
         }
     ]
 
     readonly property var currentModule: modules[Math.max(0, Math.min(moduleIndex, modules.length - 1))]
-    readonly property var currentTabs: currentModule.tabs ? currentModule.tabs : []
+    readonly property var currentTabs: currentModule.tabs
     readonly property string currentPageSource: {
         const moduleData = currentModule
         if (moduleData.tabPages && moduleData.tabPages.length > 0) {
@@ -93,13 +86,9 @@ Item {
     /// 1440 × 827（更高的窗口继续向下延伸），页面内部绝对坐标不需要任何缩放。
     readonly property bool hasSectionHeader: currentModule.titleText !== undefined &&
                                              currentModule.titleText !== "" && currentTabs.length > 0
-    readonly property bool hasTopBarTabs: currentTabs.length > 0 && currentModule.tabInTopBar === true
     /// 表头文案取模块级配置，切换页签时不变化（子页名由页签高亮与顶栏面包屑表达）。
     readonly property string currentModuleTitleText: currentModule.titleText ? currentModule.titleText : ""
     readonly property string currentModuleDescText: currentModule.titleDesc ? currentModule.titleDesc : ""
-    /// The side navigation is persistent: every module keeps the same 232 px rail,
-    /// so the page host is always the 1440 px wide area to its right.
-    readonly property bool hasSideNav: true
     readonly property bool isOverview: moduleIndex === 0
 
     // ------------------------------------------------------------ canvas fit
@@ -120,14 +109,11 @@ Item {
     readonly property real targetCanvasHeight: fillViewport ? _requiredCanvasHeight
                                                             : BigScreenTheme.designHeight
     /// One scale for both axes: the console never stretches.
-    readonly property real canvasScaleX: fillViewport
-                                         ? _scaleToWidth
-                                         : Math.min(_scaleToWidth, height / BigScreenTheme.designHeight)
-    readonly property real canvasScaleY: canvasScaleX
+    readonly property real canvasScale: fillViewport ? _scaleToWidth
+                                                      : Math.min(_scaleToWidth, height / BigScreenTheme.designHeight)
 
     // ------------------------------------------------------------------ data
     readonly property var activeVehicle: QGroundControl.multiVehicleManager.activeVehicle
-    readonly property var telemetry: activeVehicle ? activeVehicle.flightTelemetry : null
     readonly property var linkManager: activeVehicle ? activeVehicle.vehicleLinkManager : null
     readonly property bool communicationLost: linkManager ? linkManager.communicationLost : true
     readonly property bool connected: activeVehicle !== null && !communicationLost
@@ -150,15 +136,6 @@ Item {
         pageIndex = index
     }
 
-    // ------------------------------------------------------------ link values
-    readonly property string linkQualityText: FlightLinkSummary.qualityText
-    readonly property string linkRssiText: FlightLinkSummary.rssiText
-    readonly property string satelliteText: {
-        if (!_gpsAvailable || !_gps) return qsTr("未上报")
-        const count = Number(_gps.count.rawValue)
-        return (Number.isFinite(count) && count >= 0 && count <= 100)
-                ? (count + " " + qsTr("颗")) : qsTr("未上报")
-    }
     readonly property string batteryText: batteryPercentValue >= 0
                                           ? Math.round(batteryPercentValue) + "%" : qsTr("未上报")
 
@@ -233,17 +210,16 @@ Item {
         property bool captureViewportMode: captureMode && bigScreen.captureViewportSize.width > 0
         readonly property bool designCaptureMode: captureMode && !captureViewportMode
 
-        readonly property real effectiveScaleX: designCaptureMode ? 1.0 : bigScreen.canvasScaleX
-        readonly property real effectiveScaleY: designCaptureMode ? 1.0 : bigScreen.canvasScaleY
+        readonly property real effectiveScale: designCaptureMode ? 1.0 : bigScreen.canvasScale
         height: designCaptureMode ? BigScreenTheme.designHeight : bigScreen.targetCanvasHeight
         transform: Scale {
-            xScale: canvas.effectiveScaleX
-            yScale: canvas.effectiveScaleY
+            xScale: canvas.effectiveScale
+            yScale: canvas.effectiveScale
             origin.x: 0
             origin.y: 0
         }
-        x: Math.round((bigScreen.width - width * effectiveScaleX) / 2)
-        y: Math.round((bigScreen.height - height * effectiveScaleY) / 2)
+        x: Math.round((bigScreen.width - width * effectiveScale) / 2)
+        y: Math.round((bigScreen.height - height * effectiveScale) / 2)
         clip: true
 
         Rectangle {
@@ -496,8 +472,7 @@ Item {
                     }
                     QGCLabel {
                         objectName: "flightBigScreen_batteryPercent"
-                        text: bigScreen.batteryPercentValue >= 0
-                              ? Math.round(bigScreen.batteryPercentValue) + "%" : qsTr("未上报")
+                        text: bigScreen.batteryText
                         color: bigScreen.batteryColor
                         typographyRole: "body-emphasis"
                         font.weight: ScreenTools.strongFontWeight
@@ -505,9 +480,8 @@ Item {
                 }
             }
 
-            // ---- module breadcrumb + top-bar page tabs
+            // ---- module breadcrumb
             RowLayout {
-                id: moduleRow
                 anchors.left: statusStrip.right
                 anchors.leftMargin: 24
                 anchors.top: parent.top
@@ -525,7 +499,7 @@ Item {
 
                 QGCLabel {
                     Layout.alignment: Qt.AlignVCenter
-                    visible: bigScreen.currentTabs.length > 0 && !bigScreen.hasTopBarTabs
+                    visible: bigScreen.hasSectionHeader
                     text: "›"
                     color: BigScreenTheme.textWeak
                     typographyRole: "subtitle"
@@ -533,66 +507,10 @@ Item {
 
                 QGCLabel {
                     Layout.alignment: Qt.AlignVCenter
-                    visible: bigScreen.currentTabs.length > 0 && !bigScreen.hasTopBarTabs
+                    visible: bigScreen.hasSectionHeader
                     text: bigScreen.currentPageTitle
                     color: BigScreenTheme.text
                     typographyRole: "subtitle"
-                }
-
-                RowLayout {
-                    Layout.alignment: Qt.AlignVCenter
-                    Layout.leftMargin: 16
-                    spacing: 10
-                    visible: bigScreen.hasTopBarTabs
-
-                    Repeater {
-                        model: bigScreen.hasTopBarTabs ? bigScreen.currentTabs : []
-
-                        Rectangle {
-                            required property string modelData
-                            required property int index
-                            objectName: "flightBigScreen_topTab_" + index
-                            width: Math.max(112, tabLabel.implicitWidth + 58)
-                            height: 34
-                            radius: 17
-                            antialiasing: true
-                            color: bigScreen.pageIndex === index ? "#0B4952" : "transparent"
-                            Behavior on color { ColorAnimation { duration: 140 } }
-                            border.width: 1
-                            border.color: bigScreen.pageIndex === index ? BigScreenTheme.borderAccent
-                                                                        : Qt.rgba(0.09, 0.32, 0.38, 0.85)
-                            Behavior on border.color { ColorAnimation { duration: 140 } }
-
-                            RowLayout {
-                                anchors.centerIn: parent
-                                spacing: 7
-                                QGCColoredImage {
-                                    Layout.preferredWidth: 15
-                                    Layout.preferredHeight: 15
-                                    source: bigScreen.currentModule.tabIcons[index]
-                                    color: bigScreen.pageIndex === index ? BigScreenTheme.accentBright
-                                                                         : BigScreenTheme.textSecondary
-                                    sourceSize.height: 15
-                                    fillMode: Image.PreserveAspectFit
-                                    Behavior on color { ColorAnimation { duration: 140 } }
-                                }
-                                QGCLabel {
-                                    id: tabLabel
-                                    text: modelData
-                                    color: bigScreen.pageIndex === index ? BigScreenTheme.textBright : BigScreenTheme.textSecondary
-                                    typographyRole: "body"
-                                    font.weight: ScreenTools.emphasisFontWeight
-                                    Behavior on color { ColorAnimation { duration: 140 } }
-                                }
-                            }
-
-                            MouseArea {
-                                anchors.fill: parent
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: bigScreen.selectPage(index)
-                            }
-                        }
-                    }
                 }
             }
 
@@ -661,8 +579,7 @@ Item {
             anchors.left: parent.left
             anchors.top: topBar.bottom
             anchors.bottom: parent.bottom
-            width: BigScreenTheme.navWidthWide
-            visible: bigScreen.hasSideNav
+            width: BigScreenTheme.navWidth
 
             Rectangle {
                 anchors.fill: parent
@@ -677,7 +594,7 @@ Item {
                 color: BigScreenTheme.navLine
             }
 
-            // 上半部分：分组标题 + 四个模块入口；下半部分：快捷入口。
+            // 上半部分：分组标题 + 三个模块入口；下半部分：快捷入口。
             ColumnLayout {
                 anchors.left: parent.left
                 anchors.right: parent.right
@@ -796,7 +713,6 @@ Item {
                     Item {
                         id: navQuick
 
-                        required property int index
                         required property var modelData
 
                         Layout.fillWidth: true
@@ -860,7 +776,7 @@ Item {
         Item {
             id: tabRow
             objectName: "flightBigScreen_tabRow"
-            anchors.left: bigScreen.hasSideNav ? sideNav.right : parent.left
+            anchors.left: sideNav.right
             anchors.right: parent.right
             anchors.top: topBar.bottom
             height: bigScreen.hasSectionHeader ? BigScreenTheme.moduleHeaderHeight : 0
@@ -1008,7 +924,7 @@ Item {
         Loader {
             id: pageLoader
             objectName: "flightBigScreen_pageLoader"
-            anchors.left: bigScreen.hasSideNav ? sideNav.right : parent.left
+            anchors.left: sideNav.right
             anchors.right: parent.right
             anchors.top: tabRow.bottom
             anchors.bottom: parent.bottom
@@ -1026,13 +942,7 @@ Item {
                 }
             }
 
-            onLoaded: {
-                if (item) {
-                    item.moduleIndex = bigScreen.moduleIndex
-                    item.pageIndex = bigScreen.pageIndex
-                }
-                pageFadeIn.restart()
-            }
+            onLoaded: pageFadeIn.restart()
         }
 
         // 页面切换时轻微淡入，避免硬切造成的闪烁；不影响加载守卫与截图（截图在 250 ms 后）。
@@ -1045,12 +955,6 @@ Item {
             duration: 180
             easing.type: Easing.OutCubic
         }
-    }
-
-    function _hdopText() {
-        if (!_gpsAvailable || !_gps) return qsTr("未上报")
-        const value = Number(_gps.hdop.rawValue)
-        return Number.isFinite(value) && value >= 0 ? value.toFixed(1) : qsTr("未上报")
     }
 
     /// 退出大屏控制台并回到飞行视图（顶部「退出」按钮与 Esc 共用）。
@@ -1078,8 +982,6 @@ Item {
     /// `--bigscreen-capture <dir>` renders every module page at 1672x941 and exits.
     /// Used by the local visual-regression harness; has no effect in normal runs.
     property string _captureDirectory: ""
-    property int _captureModule: 0
-    property int _capturePage: 0
     property var _captureList: []
     property int _captureCursor: 0
     property int _captureWaitTicks: 0
@@ -1138,8 +1040,6 @@ Item {
             return
         }
         const entry = _captureList[_captureCursor]
-        _captureModule = entry.module
-        _capturePage = entry.page
         _captureRetryTicks = 0
         moduleIndex = entry.module
         pageIndex = entry.page
@@ -1299,8 +1199,6 @@ Item {
     }
 
     Component.onCompleted: {
-        // 暴露给页面级二级导航（例如系统维护左栏）做真实页面切换。
-        FlightConsoleBridge.bigScreen = bigScreen
         forceActiveFocus()
         _startCaptureIfRequested()
     }

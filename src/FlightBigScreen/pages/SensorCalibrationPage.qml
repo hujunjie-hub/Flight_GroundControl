@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Shapes
 
 import QGroundControl
 import QGroundControl.Controls
@@ -9,7 +8,7 @@ import QGroundControl.FlightBigScreen
 
 /// 飞行准备 → 传感器校准（大屏版）。
 ///
-/// 4 个传感器变体共用三栏骨架：左侧「校准项目列表 + 校准提示」，中间
+/// 4 个传感器变体共用三栏骨架：左侧「校准项目列表」，中间
 /// 「标题 / 步骤条 / 主视觉（含内嵌实时读数）/ 进度 / 状态胶囊 / 操作按钮」，
 /// 右侧「校准结果 / 趋势 / 校准质量」。点击左侧列表切换 sensorIndex。
 ///
@@ -21,11 +20,9 @@ Item {
     objectName: "bigScreen_sensorsPage"
 
     /// 窗口比 16:9 设计稿更高时页面区多出的高度：中栏卡片长高（主视觉等比放大，
-    /// 进度 / 状态 / 操作区贴底），左栏列表与提示卡各分一半，右栏三张卡片按 2 : 5 : 3 分摊。
+    /// 进度 / 状态 / 操作区贴底），各卡片按变体布局分配额外高度。
     readonly property real extraHeight: Math.max(0, height - BigScreenTheme.preparePageHeight)
 
-    property int moduleIndex: 0
-    property int pageIndex: 0
     property int sensorIndex: 0
 
     // ------------------------------------------------------------------ theme
@@ -35,15 +32,10 @@ Item {
     readonly property color _amber: BigScreenTheme.amber
     readonly property color _blue: BigScreenTheme.blue
     readonly property color _red: BigScreenTheme.red
-    readonly property color _purple: BigScreenTheme.purple
-    readonly property color _orange: BigScreenTheme.orange
     readonly property color _text: BigScreenTheme.text
     readonly property color _textSecondary: BigScreenTheme.textSecondary
     readonly property color _textWeak: BigScreenTheme.textWeak
-    readonly property color _textDisabled: BigScreenTheme.textDisabled
     readonly property color _borderSoft: BigScreenTheme.borderSoft
-    readonly property color _rowAlt: BigScreenTheme.rowAlt
-    readonly property color _track: BigScreenTheme.track
 
     readonly property string _unprovided: qsTr("未提供")
     readonly property string _notReported: qsTr("未上报")
@@ -73,14 +65,11 @@ Item {
     readonly property int _calKind: root._sensor ? root._sensor.calibrationKind : 0
     readonly property int _calState: root._sensor ? root._sensor.calibrationState : 0
     readonly property bool _running: root._calState === 1
-    readonly property bool _completedCurrent: root._calKind === root.sensorIndex + 1 &&
-                                              root._calState === 2
     readonly property bool _capturePending: root._sensor ? root._sensor.capturePending : false
     readonly property int _faces: root._sensor ? Math.max(0, Math.min(6, root._sensor.capturedFaces)) : 0
     readonly property int _progressRaw: root._sensor
                                        ? Math.max(0, Math.min(100, root._sensor.calibrationProgress)) : 0
     readonly property int _completedMask: root._sensor ? root._sensor.completedMask : 0
-    readonly property string _detail: root._sensor ? root._sensor.calibrationDetail : ""
     readonly property bool _canCalibrate: !!root._vehicle && !root._vehicle.armed &&
                                           !root._vehicle.flying && !root._linkLost && !root._running
     /// FlightSensorsComponent 要求加速度计校准完成（completedMask bit1）后才允许磁罗盘/LEVEL 校准；
@@ -207,16 +196,6 @@ Item {
     }
 
     // --------------------------------------------------- calibration helpers
-    function _countBits(mask) {
-        let count = 0
-        let value = mask
-        while (value > 0) {
-            count += value & 1
-            value >>= 1
-        }
-        return count
-    }
-
     function _kindCompleted(kind) {
         return (root._completedMask & (1 << (kind - 1))) !== 0
     }
@@ -738,129 +717,6 @@ Item {
                     iconSource: "/InstrumentValueIcons/adjust.svg"
                     enabled: root._canCalibrate && root._levelPrerequisiteMet
                     onClicked: root._startLevelCalibration()
-                }
-            }
-        }
-    }
-
-    // ============================================================== 校准提示
-    component TipCard: Item {
-        id: tipCard
-        property int variantIndex: 0
-        property var tips: []
-        property string infoText: ""
-        property bool showDrone: false
-        property bool showInfo: false
-        /// 高窗口交给无人机示意图的额外高度（仅带示意图的变体使用）。
-        property real extraIllustration: 0
-
-        PanelCard {
-            anchors.fill: parent
-            title: qsTr("校准提示")
-            iconSource: "/InstrumentValueIcons/light-bulb.svg"
-
-            Column {
-                id: tipColumn
-                anchors.fill: parent
-                spacing: 7
-
-                Item {
-                    width: tipColumn.width
-                    height: (tipCard.showDrone ? 124 : 0) + tipCard.extraIllustration
-                    visible: tipCard.showDrone
-
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: 8
-                        color: Qt.rgba(0.02, 0.11, 0.14, 0.65)
-                        border.width: 1
-                        border.color: "#0E5A68"
-                    }
-
-                    Image {
-                        anchors.centerIn: parent
-                        width: parent.width - 12
-                        height: parent.height - 8
-                        source: "/qmlimages/BigScreen/tip_drone.png"
-                        fillMode: Image.PreserveAspectFit
-                    }
-                }
-
-                Rectangle {
-                    width: tipColumn.width
-                    height: tipCard.showInfo ? 54 : 0
-                    visible: tipCard.showInfo
-                    radius: 6
-                    color: Qt.rgba(0.05, 0.30, 0.22, 0.55)
-                    border.width: 1
-                    border.color: Qt.rgba(0.25, 0.88, 0.56, 0.55)
-
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.margins: 7
-                        spacing: 8
-
-                        Rectangle {
-                            Layout.alignment: Qt.AlignVCenter
-                            Layout.preferredWidth: 22
-                            Layout.preferredHeight: 22
-                            radius: 11
-                            color: root._green
-
-                            QGCLabel {
-                                anchors.centerIn: parent
-                                text: "i"
-                                color: BigScreenTheme.textOnAccent
-                                typographyRole: "caption"
-                                font.weight: ScreenTools.strongFontWeight
-                            }
-                        }
-
-                        QGCLabel {
-                            Layout.fillWidth: true
-                            text: tipCard.infoText
-                            color: root._text
-                            typographyRole: "caption"
-                            wrapMode: Text.WordWrap
-                        }
-                    }
-                }
-
-                Repeater {
-                    model: tipCard.tips
-
-                    RowLayout {
-                        required property var modelData
-                        required property int index
-                        width: tipColumn.width
-                        spacing: 8
-
-                        Rectangle {
-                            Layout.alignment: Qt.AlignTop
-                            Layout.topMargin: 2
-                            Layout.preferredWidth: 21
-                            Layout.preferredHeight: 21
-                            radius: 11
-                            color: root._green
-
-                            QGCLabel {
-                                anchors.centerIn: parent
-                                text: index + 1
-                                color: BigScreenTheme.textOnAccent
-                                typographyRole: "micro"
-                                font.weight: ScreenTools.strongFontWeight
-                            }
-                        }
-
-                        QGCLabel {
-                            Layout.fillWidth: true
-                            text: modelData
-                            color: root._textSecondary
-                            typographyRole: "body"
-                            wrapMode: Text.WordWrap
-                            lineHeight: 1.1
-                        }
-                    }
                 }
             }
         }
@@ -1446,7 +1302,6 @@ Item {
         property string title: qsTr("稳定性趋势")
         property string iconSource: "/InstrumentValueIcons/chart.svg"
         property var legend: []
-        property bool showData: false
         /// 真实采样序列（每轴一个数组）；无序列时显示「固件未上报」。
         property var series: []
         property int seriesRevision: 0
@@ -2206,25 +2061,15 @@ Item {
 
     readonly property var _tipsGyro: [
         qsTr("请将无人机放置在稳定平面并保持静止，避免振动。"),
-        qsTr("确保周围无强烈震动源（如风扇、机械设备等）。"),
-        qsTr("校准过程中请勿移动无人机、触碰机身或扰动平台。")
-    ]
-    readonly property var _tipsAccel: [
-        qsTr("将无人机放置在水平、稳定、无振动的平整平面上；"),
-        qsTr("点击“开始校准”后，按照界面提示依次切换无人机的六个面（底、顶、左、右、前、后）；"),
-        qsTr("每个面保持静止不动，待采集完成自动提示后再切换下一面；"),
-        qsTr("采集过程中请勿移动或晃动无人机。")
+        qsTr("确保周围无强烈震动源（如风扇、机械设备等）。")
     ]
     readonly property var _tipsMag: [
         qsTr("在开阔、无强磁干扰的环境中进行校准（远离高压线、金属物体、磁性设备等）；"),
-        qsTr("缓慢、均匀地旋转机体，依次覆盖水平旋转、垂直旋转与八字旋转；"),
-        qsTr("旋转过程中保持平稳，尽量完整覆盖球面各方向的空间；"),
-        qsTr("覆盖度达到 100% 后，系统将自动完成校准并给出结果。")
+        qsTr("缓慢、均匀地旋转机体，依次覆盖水平旋转、垂直旋转与八字旋转；")
     ]
     readonly property var _tipsBaro: [
         qsTr("保持设备静止，放置在平稳、无振动的水平表面；"),
-        qsTr("避免气流干扰（如风扇、空调出风口等），保持周围环境稳定；"),
-        qsTr("等待气压与高度估计稳定，系统将自动采集稳定数据完成校准。")
+        qsTr("避免气流干扰（如风扇、空调出风口等），保持周围环境稳定；")
     ]
 
     function _axisColor(index) {
@@ -2506,7 +2351,7 @@ Item {
                 }
 
                 Repeater {
-                    model: root._tipsGyro.slice(0, 2)
+                    model: root._tipsGyro
 
                     Row {
                         required property var modelData
@@ -2813,7 +2658,7 @@ Item {
                 }
 
                 Repeater {
-                    model: root._tipsMag.slice(0, 2)
+                    model: root._tipsMag
 
                     Row {
                         required property var modelData
@@ -3057,7 +2902,7 @@ Item {
                 }
 
                 Repeater {
-                    model: root._tipsBaro.slice(0, 2)
+                    model: root._tipsBaro
 
                     Row {
                         required property var modelData

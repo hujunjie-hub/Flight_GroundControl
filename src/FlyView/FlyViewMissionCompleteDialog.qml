@@ -79,7 +79,7 @@ Item {
                 QGCButton {
                     Layout.fillWidth:   true
                     text:               qsTr("Remove plan from vehicle")
-                    visible:            !_activeVehicle.communicationLost// && !_activeVehicle.apmFirmware  // ArduPilot has a bug somewhere with mission clear
+                    visible:            _activeVehicle && !_activeVehicle.communicationLost && _activeVehicle.supports.missionClear
                     onClicked: {
                         _planController.removeAllFromVehicle()
                         missionCompleteDialog.close()
@@ -98,6 +98,7 @@ Item {
                     Layout.fillWidth:   true
                     color:              qgcPal.text
                     height:             1
+                    visible:            globals.guidedControllerFlyView.showResumeMission
                 }
 
                 ColumnLayout {

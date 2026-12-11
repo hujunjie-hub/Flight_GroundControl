@@ -60,9 +60,7 @@ Item {
     readonly property real designWidth: 1672
     readonly property real designHeight: 941
     readonly property real topBarHeight: 60
-    readonly property real navWidth: 180
-    readonly property real navWidthWide: 232
-    readonly property real contentInset: 18
+    readonly property real navWidth: 232
     readonly property real panelRadius: 10
     readonly property real smallRadius: 6
     readonly property real panelHeaderHeight: 40
@@ -71,12 +69,12 @@ Item {
     // Shared page frame. Every page is hosted in the same 1440 px wide area to the
     // right of the side navigation and uses the same outer margin and gutter, so the
     // card edges line up across pages.
-    readonly property real pageWidth: 1440
+    readonly property real pageWidth: designWidth - navWidth
     readonly property real pageMargin: 16
     readonly property real gutter: 14
     /// Fixed header above a preparation sub-page (module title + page tabs).
     readonly property real moduleHeaderHeight: 54
-    /// Design height of the page area: overview / device / parameters sit directly below the
+    /// Design height of the page area: overview and parameters sit directly below the
     /// top bar, the preparation sub-pages below the module header. A taller-than-16:9 window
     /// hands pages extra height on top of these; pages compare their own height with them.
     readonly property real pageHeight: designHeight - topBarHeight
@@ -100,19 +98,6 @@ Item {
     readonly property color ghostHoverBottom: "#0A3540"
     readonly property color primaryTop: "#1EC7D0"
     readonly property color primaryBottom: "#0A6E7C"
-    readonly property color innerPanelTop: "#0B3B45"
-    readonly property color innerPanelBottom: "#072730"
-
-    // Panel background gradient used by every card.
-    component PanelGradient: Gradient {
-        GradientStop { position: 0.0; color: theme.panelTop }
-        GradientStop { position: 1.0; color: theme.panelBottom }
-    }
-
-    component PanelHeaderGradient: Gradient {
-        GradientStop { position: 0.0; color: theme.panelHeaderTop }
-        GradientStop { position: 1.0; color: theme.panelHeaderBottom }
-    }
 
     /// Status colour for a semantic state name used across the console.
     function stateColor(state) {

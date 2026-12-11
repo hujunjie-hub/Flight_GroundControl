@@ -28,9 +28,6 @@ Item {
 
     objectName: "bigScreen_modesPage"
 
-    property int moduleIndex: 0
-    property int pageIndex: 0
-
     // ---------------------------------------------------------------- 数据源
     readonly property var _vehicle: QGroundControl.multiVehicleManager.activeVehicle
     readonly property var _telemetry: _vehicle ? _vehicle.flightTelemetry : null
@@ -190,16 +187,6 @@ Item {
         if (root._stagedChannel > 0)
             root._lastChannel = root._stagedChannel
         root._writeStatus = ""
-    }
-
-    function _setStagedMode(slot, value) {
-        const row = root._planRowAtCenter(slot)
-        if (row >= 0)
-            root._setPlanMode(row, value)
-    }
-
-    function _swapStagedModes(first, second) {
-        root._swapPlanModes(root._planRowAtCenter(first), root._planRowAtCenter(second))
     }
 
     function _collectPendingChanges() {
@@ -507,7 +494,6 @@ Item {
     property var _planRows: []
     property int _selectedPlanRow: -1
     readonly property int _planMaxRows: 8
-    readonly property int _planRowCount: root._planRows.length
 
     function _modeTone(value) {
         switch (value) {
@@ -548,19 +534,6 @@ Item {
             modes.push(mode)
         }
         root._stagedModes = modes
-    }
-
-    /// 第 slot 档中心点所在的方案行，找不到返回 -1。
-    function _planRowAtCenter(slot) {
-        if (slot < 0 || slot >= 6)
-            return -1
-        const center = (root._modeBoundsUs[slot] + root._modeBoundsUs[slot + 1]) / 2
-        for (let row = 0; row < root._planRows.length; ++row) {
-            const entry = root._planRows[row]
-            if (center >= entry.startUs && center <= entry.endUs)
-                return row
-        }
-        return -1
     }
 
     function _setPlanMode(row, value) {

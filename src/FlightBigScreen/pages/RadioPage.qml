@@ -28,9 +28,6 @@ Item {
 
     objectName: "bigScreen_radioPage"
 
-    property int moduleIndex: 0
-    property int pageIndex: 0
-
     // ---------------------------------------------------------------- 数据源
     readonly property var _vehicle: QGroundControl.multiVehicleManager.activeVehicle
     readonly property var _telemetry: _vehicle ? _vehicle.flightTelemetry : null
@@ -152,13 +149,7 @@ Item {
     Connections {
         target: root._rcMonitor
         function onChannelsChanged() {
-            const now = Date.now()
-            const times = root._channelFrameTimes
-            times.push(now)
-            while (times.length > 90)
-                times.shift()
-            root._channelFrameTimes = times
-            root._frameRateTick++
+            root._channelFrameTimes = root._channelFrameTimes.slice(-89).concat(Date.now())
         }
     }
 
@@ -367,7 +358,6 @@ Item {
         id: card
 
         property string title: ""
-        property string helpText: ""
         property bool showHelp: false
         property string trailingText: ""
         property color headerTone: BigScreenTheme.textHeader
@@ -513,7 +503,6 @@ Item {
         id: valueInput
 
         property string text: ""
-        property bool readonlyInput: true
         property string hint: qsTr("固件协议未提供写入")
 
         implicitHeight: 30
@@ -595,48 +584,6 @@ Item {
             ToolTip.visible: switchItem.hint !== "" && containsMouse
             ToolTip.text: switchItem.hint
             ToolTip.delay: 400
-        }
-    }
-
-    /// Canvas 文本：绕过 typographyRole 的像素字号上限，用于效果图大号数值。
-    /// 字号按 ScreenTools.defaultFontPixelHeight 等比换算，字体继承 ScreenTools.normalFontFamily。
-    component CanvasText: Item {
-        id: canvasText
-
-        property string text: ""
-        property color tone: BigScreenTheme.text
-        property bool bold: true
-        property string align: "left"
-        property real fontScale: 3.0
-
-        readonly property int pixelSize: Math.max(10, Math.round(ScreenTools.defaultFontPixelHeight * canvasText.fontScale))
-
-        Canvas {
-            id: textCanvas
-            anchors.fill: parent
-
-            onPaint: {
-                const ctx = getContext("2d")
-                ctx.reset()
-                ctx.clearRect(0, 0, width, height)
-                ctx.font = (canvasText.bold ? "bold " : "") + canvasText.pixelSize
-                           + "px \"" + ScreenTools.normalFontFamily + "\""
-                ctx.fillStyle = canvasText.tone.toString()
-                ctx.textBaseline = "middle"
-                ctx.textAlign = canvasText.align
-                const x = canvasText.align === "center" ? width / 2
-                        : canvasText.align === "right" ? width : 0
-                ctx.fillText(canvasText.text, x, height / 2)
-            }
-
-            Connections {
-                target: canvasText
-                function onTextChanged() { textCanvas.requestPaint() }
-                function onToneChanged() { textCanvas.requestPaint() }
-                function onPixelSizeChanged() { textCanvas.requestPaint() }
-            }
-
-            Component.onCompleted: requestPaint()
         }
     }
 
@@ -1216,15 +1163,20 @@ Item {
             horizontalAlignment: Text.AlignHCenter
         }
 
-        Repeater {
+        ListView {
+            x: 0
+            y: 63
+            width: parent.width
+            height: parent.height - y - 10
+            clip: true
+            spacing: 3
             model: root._channelRows
 
-            Item {
+            delegate: Item {
                 id: channelRow
                 required property var modelData
                 required property int index
 
-                y: 63 + index * 33
                 width: 758
                 height: 30
 
@@ -1312,25 +1264,14 @@ Item {
                     operable: false
                 }
             }
-        }
-
-        /// 表格右侧滚动条（装饰，提示 8 行通道列表）
-        Rectangle {
-            x: 766
-            y: 71
-            width: 4
-            height: 248
-            radius: 2
-            color: Qt.rgba(0.09, 0.35, 0.41, 0.75)
-        }
-
-        Rectangle {
-            x: 765
-            y: 95
-            width: 6
-            height: 160
-            radius: 3
-            color: Qt.rgba(0.14, 0.52, 0.58, 0.9)
+            ScrollBar.vertical: ScrollBar {
+                width: 7
+                policy: ScrollBar.AlwaysOn
+                contentItem: Rectangle {
+                    radius: 3
+                    color: Qt.rgba(0.14, 0.52, 0.58, 0.9)
+                }
+            }
         }
     }
 

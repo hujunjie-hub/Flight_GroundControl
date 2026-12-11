@@ -164,6 +164,7 @@ QStringList flightModeNames()
         FlightFirmwarePlugin::tr("Return"),
         FlightFirmwarePlugin::tr("Land"),
         FlightFirmwarePlugin::tr("Emergency Land"),
+        FlightFirmwarePlugin::tr("Takeoff"),
     };
 }
 

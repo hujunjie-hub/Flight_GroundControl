@@ -26,15 +26,11 @@ Item {
 
     objectName: "bigScreen_overviewPage"
 
-    property int moduleIndex: 0
-    property int pageIndex: 0
-
-    implicitWidth: 1440
-    implicitHeight: 881
+    implicitWidth: BigScreenTheme.pageWidth
+    implicitHeight: BigScreenTheme.pageHeight
 
     // ------------------------------------------------------------------ grid
     readonly property real _margin: BigScreenTheme.pageMargin
-    readonly property real _gutter: BigScreenTheme.gutter
 
     // ------------------------------------------------------------------ data
     /// 任务 / 链路汇总是 MainWindow 注入的共享只读单例，随真实计划与 FCU 遥测自动更新。
@@ -194,7 +190,7 @@ Item {
         }
         return null
     }
-    readonly property int _rcChannelCount: _rcMonitor ? Number(_rcMonitor.channelCount) : 0
+    readonly property int _rcChannelCount: _connected && _rcMonitor ? Number(_rcMonitor.channelCount) : 0
     readonly property string _rcChipText: {
         if (!_vehicle) return ""
         if (_rcChannelCount > 0) return qsTr("%1 通道").arg(_rcChannelCount)
@@ -394,7 +390,7 @@ Item {
         return "FCU+" + (value / 1000000).toFixed(0) + "s"
     }
 
-    function _reasonText(namespace, code) {
+    function _reasonText(sourceId, namespace, code) {
         if (namespace === null || namespace === undefined || code === null || code === undefined)
             return qsTr("未上报")
         const ns = Number(namespace)
@@ -443,7 +439,15 @@ Item {
         ]
 
         let label
-        if (ns === 0) label = common[value]
+        // SOURCE_PLATFORM uses namespace 2 for RuntimeFaultId in FCU_EVENT.
+        if (Number(sourceId) === 26 && ns === 2) {
+            const runtimeFault = [
+                qsTr("无"), qsTr("执行器故障"), qsTr("控制失败"), qsTr("电量严重不足"),
+                qsTr("遥控链路丢失"), qsTr("控制能力降级"), qsTr("导航能力降级"),
+                qsTr("电量不足"), qsTr("遥控链路降级")
+            ]
+            label = runtimeFault[value]
+        } else if (ns === 0) label = common[value]
         else if (ns === 1) label = guidance[String(value)]
         else if (ns === 2) label = control[String(value)]
         else if (ns === 3) label = sensor[value]
@@ -462,7 +466,7 @@ Item {
             const severity = Number(event.severity)
             rows.push({
                 timeText: _eventBootTimeText(event.timeBootUs),
-                reasonText: _reasonText(event.reasonNamespace, event.reasonCode),
+                reasonText: _reasonText(event.sourceId, event.reasonNamespace, event.reasonCode),
                 severity: severity,
                 severityText: _eventSeverityLabel(severity),
                 severityColor: _eventSeverityColor(severity),
@@ -2290,7 +2294,7 @@ Item {
                 eventId: Number(event.eventId),
                 sourceId: Number(event.sourceId),
                 timeText: _eventBootTimeText(event.timeBootUs),
-                reasonText: _reasonText(event.reasonNamespace, event.reasonCode),
+                reasonText: _reasonText(event.sourceId, event.reasonNamespace, event.reasonCode),
                 severityText: _eventSeverityLabel(severity),
                 severityColor: _eventSeverityColor(severity),
                 severityIcon: _eventSeverityIcon(severity)

@@ -3,6 +3,7 @@ pragma Singleton
 import QtQuick
 
 import QGroundControl
+import QGroundControl.FlightBigScreen
 
 /// Read-only FCU link summary for the console.
 ///
@@ -21,7 +22,7 @@ QtObject {
     readonly property Timer _ageTimer: Timer {
         interval: 500
         repeat: true
-        running: summary._connected && summary._telemetry !== null
+        running: !!FlightConsoleBridge.bigScreen && summary._connected && summary._telemetry !== null
         onTriggered: summary._ageTick++
     }
 
@@ -41,9 +42,6 @@ QtObject {
     readonly property var primaryStatus: summary._statusForKind(2)
     readonly property var rcStatus: summary._statusForKind(1)
 
-    readonly property bool hasStatus: primaryStatus !== null
-    readonly property int instanceCount: _statuses ? _statuses.length : 0
-
     // --------------------------------------------------- validity gating
     readonly property bool qualityValid: {
         if (!primaryStatus || primaryStatus.validityMask === undefined) return false
@@ -53,21 +51,14 @@ QtObject {
         if (!primaryStatus || primaryStatus.validityMask === undefined) return false
         return (Number(primaryStatus.validityMask) & (1 << 8)) !== 0
     }
-    readonly property bool lossValid: {
-        if (!primaryStatus || primaryStatus.validityMask === undefined) return false
-        return (Number(primaryStatus.validityMask) & (1 << 10)) !== 0
-    }
 
     // ---------------------------------------------------------- values
     readonly property int qualityPermille: qualityValid ? Number(primaryStatus.linkQualityPermille) : -1
     readonly property int rssiDbm: rssiValid ? Number(primaryStatus.rssiDbm) : 0
-    readonly property int packetLossPpm: lossValid ? Number(primaryStatus.packetLossPpm) : -1
 
     readonly property string qualityText: (qualityPermille >= 0 && qualityPermille <= 1000)
         ? Math.round(qualityPermille / 10) + "%" : qsTr("未提供")
     readonly property string rssiText: rssiValid ? (rssiDbm + " dBm") : qsTr("未提供")
-    readonly property string lossText: (packetLossPpm >= 0)
-        ? (packetLossPpm / 10000).toFixed(2) + "%" : qsTr("未提供")
 
     /// 0..1 level for bar graphics; negative when not provided.
     readonly property real qualityLevel: (qualityPermille >= 0 && qualityPermille <= 1000)

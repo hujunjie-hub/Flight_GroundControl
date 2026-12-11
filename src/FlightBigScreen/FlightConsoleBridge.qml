@@ -10,13 +10,10 @@ import QtQuick
 /// plan/master controller) exists. Everything is read-only usage from the
 /// console side; no control authority is created here.
 QtObject {
-    id: bridge
-
     /// The application window (`mainWindow`), used to return to the Fly view.
     property var appWindow: null
 
-    /// The big-screen console root (`FlightBigScreen.qml`), used by page-level
-    /// sub-navigation (for example the 参数中心 page) to call `selectPage()`.
+    /// Active console root for overview shortcuts and link freshness updates.
     property var bigScreen: null
 
     /// `FlyView`'s MissionController: exposes visualItems, currentMissionIndex,

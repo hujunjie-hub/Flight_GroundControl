@@ -84,49 +84,16 @@ QtObject {
 
     readonly property real remainingPercent: Math.max(0, Math.min(100, 100 - progressPct))
     readonly property real remainingTimeS: totalTimeS * remainingPercent / 100
-    readonly property real remainingDistanceM: totalDistanceM * remainingPercent / 100
 
     // ------------------------------------------------------------- display
     readonly property string typeText: hasMission ? qsTr("航点巡航") : qsTr("未规划任务")
     readonly property string currentWaypointText: hasMission
         ? (currentWaypointNumber + " / " + waypointCount) : qsTr("未规划任务")
-    readonly property string nextWaypointText: {
-        if (!hasMission) return qsTr("未规划任务")
-        if (currentWaypointNumber >= waypointCount) return qsTr("无")
-        return ((currentWaypointNumber + 1) + " / " + waypointCount)
-    }
-    readonly property string distanceText: {
-        if (!hasMission) return qsTr("未规划任务")
-        return totalDistanceM > 0 ? totalDistanceM.toFixed(0) + " m" : qsTr("未提供")
-    }
-    readonly property string remainingDistanceText: {
-        if (!hasMission) return qsTr("未规划任务")
-        return totalDistanceM > 0 ? remainingDistanceM.toFixed(0) + " m" : qsTr("未提供")
-    }
     readonly property string remainingTimeText: {
         if (!hasMission) return qsTr("未规划任务")
         if (!(totalTimeS > 0)) return qsTr("未提供")
         const seconds = Math.round(remainingTimeS)
         const minutes = Math.floor(seconds / 60)
         return minutes + ":" + (seconds % 60 < 10 ? "0" : "") + (seconds % 60)
-    }
-
-    /// Distance from the vehicle to the next waypoint. `Vehicle.distanceToNextWP` is a
-    /// real Fact maintained by MissionController; when the firmware/plan does not provide
-    /// it the value is negative and the UI must show「未提供」instead of a fake distance.
-    readonly property real nextWaypointDistanceM: {
-        if (!hasMission || !_vehicle) return -1
-        const fact = _vehicle.distanceToNextWP
-        if (!fact) return -1
-        const raw = fact.rawValue !== undefined ? Number(fact.rawValue) : Number(fact.value)
-        return Number.isFinite(raw) && raw >= 0 ? raw : -1
-    }
-
-    readonly property string nextWaypointDistanceText: {
-        if (!hasMission) return qsTr("未规划任务")
-        if (!(nextWaypointDistanceM >= 0)) return qsTr("未提供")
-        return nextWaypointDistanceM < 1000
-                ? nextWaypointDistanceM.toFixed(0) + " m"
-                : (nextWaypointDistanceM / 1000).toFixed(2) + " km"
     }
 }

@@ -12,9 +12,6 @@ Item {
     id: root
     objectName: "bigScreen_safetyPage"
 
-    property int moduleIndex: 0
-    property int pageIndex: 0
-
     // ------------------------------------------------------------------ theme
     readonly property color _text: BigScreenTheme.text
     readonly property color _textSecondary: BigScreenTheme.textSecondary
