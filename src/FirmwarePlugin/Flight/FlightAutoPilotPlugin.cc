@@ -5,16 +5,11 @@
 #include "FlightVehicleComponent.h"
 
 namespace {
-// The Flight configure experience is the full-window big-screen console
-// (src/FlightBigScreen). These component entries are kept only so the legacy
-// VehicleConfigView component model stays consistent for non-Flight code paths;
-// they point at the matching big-screen pages.
+// The vehicle setup view and full-window console share the same Flight pages.
 constexpr const char *kFlightModesQml =
     "qrc:/qml/QGroundControl/FlightBigScreen/pages/ModesPage.qml";
 constexpr const char *kSafetyQml =
     "qrc:/qml/QGroundControl/FlightBigScreen/pages/SafetyPage.qml";
-constexpr const char *kTelemetryQml =
-    "qrc:/qml/QGroundControl/FlightBigScreen/pages/OverviewPage.qml";
 } // namespace
 
 FlightAutoPilotPlugin::FlightAutoPilotPlugin(Vehicle *vehicle, QObject *parent)
@@ -25,34 +20,23 @@ FlightAutoPilotPlugin::FlightAutoPilotPlugin(Vehicle *vehicle, QObject *parent)
 const QVariantList &FlightAutoPilotPlugin::vehicleComponents()
 {
     if (_components.isEmpty()) {
-        // Order mirrors the LGroundControl Configure sidebar.
-        _sensorsComponent = new FlightSensorsComponent(_vehicle, this, this);
-        _components.append(QVariant::fromValue(qobject_cast<VehicleComponent *>(_sensorsComponent)));
+        _components.append(QVariant::fromValue<VehicleComponent *>(new FlightSensorsComponent(_vehicle, this, this)));
 
-        _radioComponent = new FlightRadioComponent(_vehicle, this, this);
-        _components.append(QVariant::fromValue(qobject_cast<VehicleComponent *>(_radioComponent)));
+        _components.append(QVariant::fromValue<VehicleComponent *>(new FlightRadioComponent(_vehicle, this, this)));
 
-        _flightModesComponent = new FlightPlaceholderComponent(
+        auto *flightModes = new FlightPlaceholderComponent(
             _vehicle, this, tr("飞行模式"), tr("查看并选择飞行模式。"),
             QStringLiteral("/qmlimages/FlightModesComponentIcon.png"),
-            QString::fromLatin1(kFlightModesQml), false, false, this);
-        _components.append(QVariant::fromValue(qobject_cast<VehicleComponent *>(_flightModesComponent)));
+            QString::fromLatin1(kFlightModesQml), this);
+        _components.append(QVariant::fromValue<VehicleComponent *>(flightModes));
 
-        _safetyComponent = new FlightPlaceholderComponent(
+        auto *safety = new FlightPlaceholderComponent(
             _vehicle, this, tr("安全"), tr("围栏、失效保护与解锁检查。"),
             QStringLiteral("/qmlimages/SafetyComponentIcon.png"),
-            QString::fromLatin1(kSafetyQml), false, false, this);
-        _components.append(QVariant::fromValue(qobject_cast<VehicleComponent *>(_safetyComponent)));
+            QString::fromLatin1(kSafetyQml), this);
+        _components.append(QVariant::fromValue<VehicleComponent *>(safety));
 
-        _telemetryComponent = new FlightPlaceholderComponent(
-            _vehicle, this, tr("飞控诊断"),
-            tr("只读查看 FMS、导航、传感器、控制器、执行器和系统遥测。"),
-            QStringLiteral("/qmlimages/VehicleSummaryIcon.png"),
-            QString::fromLatin1(kTelemetryQml), false, false, this);
-        _components.append(QVariant::fromValue(qobject_cast<VehicleComponent *>(_telemetryComponent)));
-
-        _flightComponent = new FlightVehicleComponent(_vehicle, this, this);
-        _components.append(QVariant::fromValue(qobject_cast<VehicleComponent *>(_flightComponent)));
+        _components.append(QVariant::fromValue<VehicleComponent *>(new FlightVehicleComponent(_vehicle, this, this)));
     }
     return _components;
 }

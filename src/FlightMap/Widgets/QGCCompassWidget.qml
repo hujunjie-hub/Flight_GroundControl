@@ -16,6 +16,8 @@ Rectangle {
     property real size:                         _defaultSize
     property var  vehicle:                      null
     property bool usedByMultipleVehicleList:    false
+    property bool lockNoseUp:                   _flyViewSettings.lockNoseUpCompass.value
+    property real heading:                      vehicle ? vehicle.heading.rawValue : NaN
     property real dialScale:                    1
     property color northColor:                  qgcPal.text
     property real headingLabelOffset:           0.74
@@ -23,15 +25,18 @@ Rectangle {
     property real _defaultSize:                 usedByMultipleVehicleList ? ScreenTools.defaultFontPixelHeight * 3 : ScreenTools.defaultFontPixelHeight * 10
     property real _sizeRatio:                   (usedByMultipleVehicleList || ScreenTools.isTinyScreen) ? (size / _defaultSize) * 0.5 : size / _defaultSize
     property int  _fontSize:                    ScreenTools.bodyFontPointSize * _sizeRatio < 8 ? 8 : ScreenTools.bodyFontPointSize * _sizeRatio
-    readonly property bool _liveVehicle:        vehicle && !vehicle.vehicleLinkManager.communicationLost
-    property real _heading:                     _liveVehicle ? vehicle.heading.rawValue : NaN
+    readonly property bool _liveVehicle:        !!vehicle && !!vehicle.vehicleLinkManager && !vehicle.vehicleLinkManager.communicationLost
+    readonly property real _heading:            _liveVehicle ? heading : NaN
+    readonly property string _headingText:      Number.isFinite(_heading)
+                                                    ? ((Math.round(_heading) % 360 + 360) % 360) + "°"
+                                                    : qsTr("—")
     property real _headingToHome:               vehicle ? vehicle.headingToHome.rawValue : 0
     property real _groundSpeed:                 vehicle ? vehicle.groundSpeed.rawValue : 0
     property real _headingToNextWP:             vehicle ? vehicle.headingToNextWP.rawValue : 0
     property real _courseOverGround:            vehicle ? vehicle.gps.courseOverGround.rawValue : 0
     property var  _flyViewSettings:             QGroundControl.settingsManager.flyViewSettings
     property bool _showAdditionalIndicators:    _flyViewSettings.showAdditionalIndicatorsCompass.value && !usedByMultipleVehicleList
-    property bool _lockNoseUpCompass:           _flyViewSettings.lockNoseUpCompass.value && !usedByMultipleVehicleList
+    readonly property bool _lockNoseUpCompass:  lockNoseUp && !usedByMultipleVehicleList
 
     function showCOG(){
         return _liveVehicle && _showAdditionalIndicators && isFinite(_courseOverGround) &&
@@ -129,7 +134,7 @@ Rectangle {
         anchors.horizontalCenter:   parent.horizontalCenter
         y:                          size * headingLabelOffset
         font.pointSize:             Math.max(6, ScreenTools.bodyFontPointSize * dialScale)
-        text:                       !usedByMultipleVehicleList ? (isFinite(_heading) ? _heading.toFixed(0) + "°" : qsTr("—")) : ""
+        text:                       usedByMultipleVehicleList ? "" : root._headingText
         horizontalAlignment:        Text.AlignHCenter
     }
 }

@@ -21,7 +21,6 @@ Item {
     readonly property color _red: BigScreenTheme.red
     readonly property color _accent: BigScreenTheme.accent
 
-    readonly property string _unprovided: qsTr("未提供")
     readonly property string _notReported: qsTr("未上报")
 
     // ------------------------------------------------------------------- data
@@ -30,9 +29,6 @@ Item {
     readonly property bool _communicationLost: _vehicle && _vehicle.vehicleLinkManager
                                                ? _vehicle.vehicleLinkManager.communicationLost
                                                : true
-    readonly property var _battery: _vehicle && _vehicle.batteries && _vehicle.batteries.count > 0
-                                    ? _vehicle.batteries.get(0)
-                                    : null
 
     /// 每秒推进一次，驱动遥测年龄门槛与 Canvas 重绘。
     property int _ageTick: 0
@@ -68,27 +64,26 @@ Item {
         const value = Number(parameters[name])
         return Number.isFinite(value) ? value : null
     }
-    function _safetyParameterRows() {
-        const rows = [
+    readonly property var _safetyParameterRows: {
+        if (root._communicationLost) return []
+        const parameters = [
             { label: qsTr("遥控丢失超时"), name: "SAF_RC_LOST_MS", units: qsTr(" ms"), decimals: 0 },
             { label: qsTr("遥控恢复确认"), name: "SAF_RC_BACK_MS", units: qsTr(" ms"), decimals: 0 },
             { label: qsTr("导航进入确认"), name: "SAF_NAV_ENT_MS", units: qsTr(" ms"), decimals: 0 },
             { label: qsTr("姿态标准差门限"), name: "SAF_ATT_STD_RAD", units: qsTr(" rad"), decimals: 3 },
             { label: qsTr("位置标准差门限"), name: "SAF_POS_STD_M", units: qsTr(" m"), decimals: 2 },
-            { label: qsTr("强制地理围栏"), name: "SAF_GEOFENCE", units: "", decimals: 0, flag: true }
+            { label: qsTr("围栏强制要求"), name: "SAF_GEOFENCE", units: "", decimals: 0, flag: true }
         ]
-        for (let index = 0; index < rows.length; ++index) {
-            const value = root._firmwareValue(rows[index].name)
-            if (value === null) {
-                rows[index].valueText = root._unprovided
-                rows[index].valueColor = root._textWeak
-            } else if (rows[index].flag) {
-                rows[index].valueText = value >= 0.5 ? qsTr("已启用") : qsTr("未启用")
-                rows[index].valueColor = value >= 0.5 ? root._green : root._textSecondary
-            } else {
-                rows[index].valueText = value.toFixed(rows[index].decimals) + rows[index].units
-                rows[index].valueColor = root._text
-            }
+        const rows = []
+        for (const parameter of parameters) {
+            const value = root._firmwareValue(parameter.name)
+            if (value === null) continue
+            rows.push({
+                label: parameter.label,
+                valueText: parameter.flag ? (value >= 0.5 ? qsTr("强制") : qsTr("非强制"))
+                                          : value.toFixed(parameter.decimals) + parameter.units,
+                valueColor: parameter.flag && value >= 0.5 ? root._green : root._text
+            })
         }
         return rows
     }
@@ -139,17 +134,8 @@ Item {
         return raw === true || Number(raw) === 1
     }
 
-    function _batteryPercentValue() {
-        if (!root._battery)
-            return null
-        const raw = Number(root._battery.percentRemaining.rawValue)
-        if (!Number.isFinite(raw) || raw < 0 || raw > 100)
-            return null
-        return raw
-    }
-
     function _homeCoordinate() {
-        if (!root._vehicle)
+        if (!root._vehicle || root._communicationLost)
             return null
         const home = root._vehicle.homePosition
         if (!home || !home.isValid)
@@ -163,10 +149,7 @@ Item {
         return home
     }
 
-    function _homePositionText() {
-        const home = root._homeCoordinate()
-        if (!home)
-            return root._unprovided
+    function _homePositionText(home) {
         const latitude = Number(home.latitude)
         const longitude = Number(home.longitude)
         const latText = Math.abs(latitude).toFixed(6) + "°" + (latitude >= 0 ? "N" : "S")
@@ -176,6 +159,7 @@ Item {
 
     // ------------------------------------------------ 控制 / 执行机构回传
     function _solverStatusText(value) {
+        if (value === null) return ""
         switch (Number(value)) {
         case 0: return qsTr("未运行")
         case 1: return qsTr("已求解")
@@ -186,17 +170,17 @@ Item {
         case 6: return qsTr("数值失败")
         case 7: return qsTr("截止超时")
         case 8: return qsTr("输入无效")
-        default: return root._unprovided
+        default: return ""
         }
     }
 
     /// 自由度掩码：bit0 推力、bit1 滚转、bit2 俯仰、bit3 偏航。
     function _dofText(value) {
         if (value === null || value === undefined)
-            return root._unprovided
+            return ""
         const mask = Number(value)
         if (!Number.isFinite(mask) || mask < 0)
-            return root._unprovided
+            return ""
         const names = [qsTr("推力"), qsTr("滚转"), qsTr("俯仰"), qsTr("偏航")]
         const active = []
         for (let index = 0; index < names.length; ++index) {
@@ -206,56 +190,64 @@ Item {
         return active.length > 0 ? active.join("/") : qsTr("无")
     }
 
-    function _hexText(value) {
-        if (value === null || value === undefined)
-            return root._unprovided
-        const number = Number(value)
-        return Number.isFinite(number) ? "0x" + Math.round(number).toString(16).toUpperCase()
-                                      : root._unprovided
+    function _actuatorChannelsText(mask) {
+        if (mask === null) return ""
+        const channels = []
+        for (let channel = 0; channel < 32; ++channel) {
+            if (mask & (1 << channel)) channels.push(channel + 1)
+        }
+        return channels.length > 0 ? channels.join(" / ") : qsTr("无")
+    }
+
+    function _outputPolicyText(value) {
+        switch (value) {
+        case null: return ""
+        case 1: return qsTr("台架输出抑制")
+        case 2: return qsTr("闭环输出")
+        default: return qsTr("策略 %1").arg(value)
+        }
     }
 
     function _reasonText(value) {
-        if (value === null || value === undefined)
-            return root._unprovided
-        const number = Number(value)
-        if (!Number.isFinite(number))
-            return root._unprovided
-        return number === 0 ? qsTr("无") : "0x" + Math.round(number).toString(16).toUpperCase()
+        if (value === null) return ""
+        switch (Number(value)) {
+        case 0: return qsTr("无")
+        case 0x0701: return qsTr("执行机构分配不可行")
+        case 0x0702: return qsTr("分配矩阵秩不足")
+        case 0x0703: return qsTr("分配数值失败")
+        case 0x0704: return qsTr("执行机构受限")
+        case 0x0705: return qsTr("超出悬停模型范围")
+        default: return "0x" + Math.round(Number(value)).toString(16).toUpperCase()
+        }
     }
 
     /// 控制 / 执行机构卡片行：全部来自 FCU_CONTROL_STATUS 与 FCU_ACTUATOR_STATUS。
     readonly property var _controlRows: {
-        root._ageTick
-        const controlAvailable = root._familyStatus("controlAvailable") === qsTr("已接收")
-        const actuatorAvailable = root._familyStatus("actuatorAvailable") === qsTr("已接收")
-        const solver = root._factValue("solverStatus")
-        const degraded = root._factValue("degradedDofMask")
-        const degradedMask = Number(degraded)
-        const degradedActive = Number.isFinite(degradedMask) && degradedMask > 0
-        return [
-            { icon: "/InstrumentValueIcons/target.svg", label: qsTr("求解器状态"),
-              statusText: controlAvailable ? root._solverStatusText(solver) : root._unprovided,
-              statusColor: !controlAvailable ? root._textWeak
-                            : Number(solver) === 1 ? root._green : root._amber },
-            { icon: "/InstrumentValueIcons/gimbal-2.svg", label: qsTr("可控自由度"),
-              statusText: controlAvailable ? root._dofText(root._factValue("controllableDofMask")) : root._unprovided,
-              statusColor: controlAvailable ? root._accent : root._textWeak },
-            { icon: "/InstrumentValueIcons/exclamation-outline.svg", label: qsTr("降级自由度"),
-              statusText: controlAvailable ? root._dofText(degraded) : root._unprovided,
-              statusColor: !controlAvailable ? root._textWeak : degradedActive ? root._amber : root._green },
-            { icon: "/InstrumentValueIcons/cog.svg", label: qsTr("控制原因码"),
-              statusText: controlAvailable ? root._reasonText(root._factValue("controlReasonCode")) : root._unprovided,
-              statusColor: controlAvailable ? root._text : root._textWeak },
-            { icon: "/InstrumentValueIcons/radar.svg", label: qsTr("执行机构掩码"),
-              statusText: actuatorAvailable ? root._hexText(root._factValue("actuatorAvailableMask")) : root._unprovided,
-              statusColor: actuatorAvailable ? root._text : root._textWeak },
-            { icon: "/InstrumentValueIcons/layers.svg", label: qsTr("输出策略 / 反馈"),
-              statusText: actuatorAvailable
-                          ? root._hexText(root._factValue("actuatorOutputPolicyId")) + " / " +
-                            root._hexText(root._factValue("actuatorFeedbackCapability"))
-                          : root._unprovided,
-              statusColor: actuatorAvailable ? root._text : root._textWeak }
-        ]
+        const rows = []
+        if (root._familyStatus("controlAvailable") === qsTr("已接收")) {
+            const solver = root._factValue("solverStatus")
+            const degraded = root._factValue("degradedDofMask")
+            rows.push(
+                { icon: "/InstrumentValueIcons/target.svg", label: qsTr("求解器状态"),
+                  statusText: root._solverStatusText(solver),
+                  statusColor: Number(solver) === 1 ? root._green : root._amber },
+                { icon: "/InstrumentValueIcons/gimbal-2.svg", label: qsTr("可控自由度"),
+                  statusText: root._dofText(root._factValue("controllableDofMask")), statusColor: root._accent },
+                { icon: "/InstrumentValueIcons/exclamation-outline.svg", label: qsTr("降级自由度"),
+                  statusText: root._dofText(degraded), statusColor: degraded > 0 ? root._amber : root._green },
+                { icon: "/InstrumentValueIcons/cog.svg", label: qsTr("控制限制原因"),
+                  statusText: root._reasonText(root._factValue("controlReasonCode")), statusColor: root._text })
+        }
+        if (root._familyStatus("actuatorAvailable") === qsTr("已接收")) {
+            rows.push(
+                { icon: "/InstrumentValueIcons/radar.svg", label: qsTr("可用输出通道"),
+                  statusText: root._actuatorChannelsText(root._factValue("actuatorAvailableMask")), statusColor: root._text },
+                { icon: "/InstrumentValueIcons/layers.svg", label: qsTr("输出策略"),
+                  statusText: root._outputPolicyText(root._factValue("actuatorOutputPolicyId")), statusColor: root._text },
+                { icon: "/InstrumentValueIcons/swap.svg", label: qsTr("有效反馈通道"),
+                  statusText: root._actuatorChannelsText(root._factValue("actuatorFeedbackCapability")), statusColor: root._text })
+        }
+        return rows.filter(row => row.statusText !== "")
     }
 
     /// 预解锁检查统计（真实 FCU_PREARM_STATUS 结果）。
@@ -272,7 +264,6 @@ Item {
             return "/InstrumentValueIcons/time.svg"
         case qsTr("已上报"):
         case qsTr("已接收"):
-        case qsTr("仅电池遥测"):
             return "/InstrumentValueIcons/information-outline.svg"
         default:
             return "/InstrumentValueIcons/minus-outline.svg"
@@ -307,43 +298,20 @@ Item {
                     statusText: failsafeText, statusColor: failsafeColor,
                     statusIcon: root._stateIcon(failsafeText) })
 
-        // 2. 低电量保护：电池百分比真实存在只说明电池遥测可用，保护阈值/动作由固件提供，
-        //    因此状态写成「仅电池遥测」，不能读成低电量保护已配置或已启用。
-        let batteryText = root._notReported
-        let batteryColor = root._textWeak
-        if (!root._vehicle) {
-            batteryText = qsTr("未连接")
-        } else if (root._communicationLost) {
-            batteryText = qsTr("通信中断")
-            batteryColor = root._red
-        } else if (root._batteryPercentValue() === null) {
-            batteryText = root._notReported
-        } else {
-            batteryText = qsTr("仅电池遥测")
-            batteryColor = root._accent
+        if (root._vehicle && !root._communicationLost) {
+            const armed = root._vehicle.armed
+            const armedText = armed ? qsTr("已解锁") : qsTr("已上锁")
+            rows.push({ label: qsTr("解锁状态"), icon: armed ? "/InstrumentValueIcons/lock-open.svg" : "/InstrumentValueIcons/lock-closed.svg",
+                        statusText: armedText, statusColor: armed ? root._amber : root._text,
+                        statusIcon: "" })
         }
-        rows.push({ label: qsTr("低电量保护"), icon: "/InstrumentValueIcons/battery-half.svg",
-                    statusText: batteryText, statusColor: batteryColor,
-                    statusIcon: root._stateIcon(batteryText) })
 
-        // 3. 地理围栏：SAF_GEOFENCE 表示是否强制围栏；几何与半径仍由任务装订。
-        const fenceRequired = root._firmwareValue("SAF_GEOFENCE")
-        const fenceText = fenceRequired === null ? root._unprovided
-                          : fenceRequired >= 0.5 ? qsTr("强制启用") : qsTr("未启用")
-        rows.push({ label: qsTr("地理围栏"), icon: "/InstrumentValueIcons/location.svg",
-                    statusText: fenceText,
-                    statusColor: fenceRequired === null ? root._textWeak
-                                 : fenceRequired >= 0.5 ? root._green : root._textSecondary,
-                    statusIcon: root._stateIcon(fenceText) })
         // HOME_POSITION carries the firmware-reported return point.
         const home = root._homeCoordinate()
-        rows.push({
-            label: qsTr("返航点"),
-            icon: "/InstrumentValueIcons/home.svg",
-            statusText: home ? root._homePositionText() : root._notReported,
-            statusColor: home ? root._accent : root._textWeak,
-            statusIcon: root._stateIcon(home ? qsTr("已上报") : root._notReported)
-        })
+        rows.push({ label: qsTr("返航点"), icon: "/InstrumentValueIcons/home.svg",
+                    statusText: home ? root._homePositionText(home) : qsTr("等待返航点"),
+                    statusColor: home ? root._accent : root._textWeak,
+                    statusIcon: root._stateIcon(home ? qsTr("已上报") : root._notReported) })
         return rows
     }
 
@@ -494,6 +462,7 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     width: 18
                     height: 18
+                    visible: modelData.statusIcon !== ""
                     source: modelData.statusIcon
                     color: modelData.statusColor
                     sourceSize.height: 18
@@ -514,16 +483,24 @@ Item {
         title: qsTr("固件安全参数")
         subtitle: qsTr("SAF_* 参数组（只读）")
 
+        QGCLabel {
+            anchors.centerIn: parent
+            visible: root._safetyParameterRows.length === 0
+            text: root._communicationLost ? qsTr("连接飞控后读取安全参数") : qsTr("等待安全参数回读")
+            color: BigScreenTheme.textSecondary
+            typographyRole: "body"
+        }
+
         Repeater {
-            model: root._safetyParameterRows()
+            model: root._safetyParameterRows
 
             Item {
                 required property var modelData
                 required property int index
                 x: 0
-                y: 41 + index * (behaviorCard.height - 41 - 8) / 6
+                y: 41 + index * (behaviorCard.height - 41 - 8) / root._safetyParameterRows.length
                 width: behaviorCard.width
-                height: (behaviorCard.height - 41 - 8) / 6
+                height: (behaviorCard.height - 41 - 8) / root._safetyParameterRows.length
 
                 Rectangle {
                     anchors.fill: parent
@@ -564,6 +541,14 @@ Item {
         subtitle: qsTr("控制 %1 · 执行 %2")
                   .arg(root._familyStatus("controlAvailable"))
                   .arg(root._familyStatus("actuatorAvailable"))
+
+        QGCLabel {
+            anchors.centerIn: parent
+            visible: root._controlRows.length === 0
+            text: qsTr("等待有效的控制与执行机构遥测")
+            color: BigScreenTheme.textSecondary
+            typographyRole: "body"
+        }
 
         Repeater {
             model: root._controlRows

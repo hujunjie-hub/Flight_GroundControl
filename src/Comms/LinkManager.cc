@@ -460,11 +460,13 @@ void LinkManager::_addUDPAutoConnectLink()
 
     qCDebug(LinkManagerLog) << "New auto-connect UDP port added";
     UDPConfiguration* const udpConfig = new UDPConfiguration(_defaultUDPLinkName);
+    udpConfig->setDynamic(true);
+    udpConfig->setAutoConnect(true);
+    // UDPConfiguration::setAutoConnect() reinstates the configured autoConnectUDP
+    // listen port, so the simulator override has to be applied afterwards.
     if (useSilPort) {
         udpConfig->setLocalPort(static_cast<quint16>(silPort));
     }
-    udpConfig->setDynamic(true);
-    udpConfig->setAutoConnect(true);
     SharedLinkConfigurationPtr config = addConfiguration(udpConfig);
     createConnectedLink(config);
 }

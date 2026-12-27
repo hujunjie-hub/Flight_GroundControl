@@ -159,6 +159,9 @@ class ParameterEditorController : public FactPanelController
     Q_PROPERTY(bool                  canReadbackSelectedValue READ canReadbackSelectedValue                                NOTIFY tuningStateChanged)
     Q_PROPERTY(bool                  canRestorePreviousValue  READ canRestorePreviousValue                                 NOTIFY tuningStateChanged)
 
+    // Flight 参数中心 safe mode：文件差异批量上传与恢复默认值保持关闭，页面据此直接禁用入口。
+    Q_PROPERTY(bool                  flightParameterCenterSafeMode READ flightParameterCenterSafeMode NOTIFY tuningStateChanged)
+
     // These property are related to the diff associated with a load from file
     Q_PROPERTY(bool                 diffOtherVehicle        READ diffOtherVehicle                                       NOTIFY diffOtherVehicleChanged)
     Q_PROPERTY(bool                 diffMultipleComponents  READ diffMultipleComponents                                 NOTIFY diffMultipleComponentsChanged)
@@ -205,6 +208,7 @@ public:
     bool                canReadbackSelectedValue() const;
     bool                canRestorePreviousValue() const;
     bool                modelProfileBound() const;
+    bool                flightParameterCenterSafeMode() const { return _flightParameterCenterSafeMode(); }
 
     QObject*            currentCategory         (void) { return _currentCategory; }
     QObject*            currentGroup            (void) { return _currentGroup; }

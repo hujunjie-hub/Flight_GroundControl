@@ -34,9 +34,13 @@ public:
     bool supportsMissionSpeedSection() const override { return false; }
     double missionAltitudeSliderMaximum() const override { return 10.0; }
     bool flightConfigurationLayout() const override { return true; }
+    // The Flight GCS link has no MANUAL_CONTROL / RC override handler: stick input from the
+    // ground station must never be sent, and the virtual joystick must not be offered.
+    bool supportsManualControlInput() const override { return false; }
     QVariantList vehicleModelProfiles(const Vehicle *vehicle) const override;
     bool missionRelativeAltitudeOnly() const override { return true; }
     bool supportsMissionClear(const Vehicle *vehicle) const override;
+    bool supportsRemoteArmDisarm(const Vehicle *vehicle) const override;
     bool supportsGuidedAction(const Vehicle *vehicle, GuidedAction action) const override;
     bool setHomePosition(Vehicle *vehicle, const QGeoCoordinate &coordinate) const override;
     QGeoCoordinate resumeMissionTakeoffCoordinate(Vehicle *vehicle) const override;

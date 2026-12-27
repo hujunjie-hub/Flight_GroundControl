@@ -22,7 +22,6 @@ import QGroundControl.FlightBigScreen
 ///     区间方案可增删，RC_MODE_n 按固件档位中心点采样区间模式；
 ///   * 参数写入：RC_MODE_CH / RC_MODE_1..6 先在本页暂存，确认后经 ParameterManager 的
 ///     PARAM_SET 重试与 PARAM_VALUE 回读链路下发；仅参数就绪且未解锁时允许写入。
-/// 切换平滑/防抖时间、保持高度、切换前检查等固件未参数化的项显示「未提供」。
 Item {
     id: root
 
@@ -421,22 +420,18 @@ Item {
     readonly property real _modeChannelFraction: root._modeChannelValid
                                                  ? Math.max(0, Math.min(1, (root._modeChannelValue - 1000) / 1000))
                                                  : 0
-    readonly property string _modeChannelValueText: root._modeChannel <= 0 ? qsTr("未启用")
-                                                    : root._modeChannelValid
-                                                      ? root._modeChannelValue.toString() : qsTr("未上报")
-    readonly property string _modeChannelPercentText: root._modeChannel <= 0 ? qsTr("--")
-                                                      : root._modeChannelValid
-                                                        ? Math.round(root._modeChannelFraction * 100) + "%"
-                                                        : qsTr("未上报")
-
-    readonly property string _flightModeText: {
-        if (!root._connected)
-            return qsTr("未连接")
+    readonly property string _modeInputState: {
         if (root._linkLost)
-            return qsTr("通信中断")
-        const mode = root._vehicle.flightMode
-        return mode && mode.length > 0 ? mode : qsTr("未上报")
+            return qsTr("连接飞控后读取通道输入")
+        if (root._firmwareValue("RC_MODE_CH") === null)
+            return qsTr("等待控制通道参数回读")
+        if (root._modeChannel <= 0)
+            return qsTr("飞控模式通道未启用")
+        return qsTr("等待 CH%1 的实时输入").arg(root._modeChannel)
     }
+
+    readonly property string _flightModeText: !root._linkLost && root._vehicle
+                                               ? (root._vehicle.flightMode || "") : ""
     readonly property var _flightModeCode: {
         const stale = root._telemetry ? root._telemetry.familyStale : null
         return !root._linkLost && stale && stale.operation === false &&
@@ -471,21 +466,13 @@ Item {
 
     /// 当前模式对应的输入区间（固件阈值 + 已生效的 RC_MODE_n 映射）。
     readonly property string _flightModeRangeText: {
-        if (!root._connected)
-            return qsTr("未连接飞控")
-        if (root._modeChannel <= 0)
-            return qsTr("固件参数 RC_MODE_CH = 0（模式开关未启用）")
-        if (root._activeSegmentIndex < 0)
-            return qsTr("等待 RC_MODE_CH 通道输入")
+        if (root._activeSegmentIndex < 0) return ""
         const slot = root._activeSegmentIndex
         const start = root._modeBoundsUs[slot]
         const end = root._modeBoundsUs[slot + 1] - 1
-        const percentStart = Math.round((start - 1000) / 10)
-        const percentEnd = Math.round((end - 1000) / 10)
+        const range = qsTr("第 %1 档 · %2–%3 μs").arg(slot + 1).arg(start).arg(end)
         const mode = root._firmwareMode(slot)
-        const modeText = mode >= 0 ? root._modeLabel(mode) : root._unprovided
-        return qsTr("输入范围：%1 – %2 μs（%3% – %4%）· %5")
-                .arg(start).arg(end).arg(percentStart).arg(percentEnd).arg(modeText)
+        return mode >= 0 ? range + " · " + root._modeLabel(mode) : range
     }
 
     // ------------------------------------------------------- 区间方案（可增删）
@@ -660,8 +647,6 @@ Item {
         return rows
     }
 
-    readonly property string _writeNote: qsTr("固件未提供该配置项")
-    readonly property string _unprovided: qsTr("未提供")
     /// 与共享 BsButton 完全一致的禁用态底色。
     readonly property color _disabledFill: BigScreenTheme.controlDisabled
 
@@ -877,53 +862,6 @@ Item {
     }
 
     /// Canvas 大号数值 + 小号单位（如「1520 μs」）。
-    component MetricCanvas: Item {
-        id: metricCanvas
-
-        property string valueText: ""
-        property string unitText: ""
-        property color tone: BigScreenTheme.green
-        property real fontScale: 3.2
-
-        readonly property int pixelSize: Math.max(10, Math.round(ScreenTools.defaultFontPixelHeight * metricCanvas.fontScale))
-        readonly property int unitSize: Math.max(8, Math.round(metricCanvas.pixelSize * 0.55))
-
-        Canvas {
-            id: metricDraw
-            anchors.fill: parent
-
-            onPaint: {
-                const ctx = getContext("2d")
-                ctx.reset()
-                ctx.clearRect(0, 0, width, height)
-                ctx.textBaseline = "middle"
-                ctx.textAlign = "left"
-                ctx.fillStyle = metricCanvas.tone.toString()
-                ctx.font = "bold " + metricCanvas.pixelSize
-                           + "px \"" + ScreenTools.normalFontFamily + "\""
-                const valueWidth = ctx.measureText(metricCanvas.valueText).width
-                ctx.fillText(metricCanvas.valueText, 0, height / 2)
-                if (metricCanvas.unitText !== "") {
-                    ctx.font = metricCanvas.unitSize
-                               + "px \"" + ScreenTools.normalFontFamily + "\""
-                    ctx.fillText(metricCanvas.unitText, valueWidth + 6, height / 2 + metricCanvas.pixelSize * 0.16)
-                }
-            }
-
-            Connections {
-                target: metricCanvas
-                function onValueTextChanged() { metricDraw.requestPaint() }
-                function onUnitTextChanged() { metricDraw.requestPaint() }
-                function onToneChanged() { metricDraw.requestPaint() }
-                function onPixelSizeChanged() { metricDraw.requestPaint() }
-            }
-
-            Component.onCompleted: requestPaint()
-        }
-    }
-
-    // ------------------------------------------------------------- 通用组件
-    /// 标准卡片：渐变底 + 1px 青色描边 + 渐变标题条。
     component Card: Item {
         id: card
 
@@ -1067,73 +1005,6 @@ Item {
     }
 
     /// 只读下拉（开关类型）。
-    component ReadonlyDropdown: Rectangle {
-        id: readonlyDropdown
-
-        property string text: ""
-        property string iconSource: ""
-        property color tone: BigScreenTheme.accent
-        property bool tinted: true
-        property string hint: root._writeNote
-
-        implicitHeight: 33
-        radius: 6
-        color: readonlyDropdown.tinted
-               ? Qt.rgba(readonlyDropdown.tone.r, readonlyDropdown.tone.g, readonlyDropdown.tone.b, 0.12)
-               : BigScreenTheme.rowActive
-        border.width: 1
-        border.color: readonlyDropdown.tinted
-                      ? Qt.rgba(readonlyDropdown.tone.r, readonlyDropdown.tone.g, readonlyDropdown.tone.b, 0.55)
-                      : BigScreenTheme.borderSoft
-
-        RowLayout {
-            anchors.left: parent.left
-            anchors.leftMargin: 10
-            anchors.right: parent.right
-            anchors.rightMargin: 9
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: 7
-
-            QGCColoredImage {
-                Layout.preferredWidth: 15
-                Layout.preferredHeight: 15
-                visible: readonlyDropdown.iconSource !== ""
-                source: readonlyDropdown.iconSource
-                color: readonlyDropdown.tone
-                sourceSize.height: 15
-                fillMode: Image.PreserveAspectFit
-            }
-
-            QGCLabel {
-                Layout.fillWidth: true
-                text: readonlyDropdown.text
-                color: BigScreenTheme.text
-                typographyRole: "subtitle"
-                elide: Text.ElideRight
-            }
-
-            QGCColoredImage {
-                Layout.preferredWidth: 12
-                Layout.preferredHeight: 12
-                source: "/InstrumentValueIcons/cheveron-down.svg"
-                color: readonlyDropdown.tone
-                sourceSize.height: 12
-                fillMode: Image.PreserveAspectFit
-            }
-        }
-
-        MouseArea {
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-
-            ToolTip.visible: readonlyDropdown.hint !== "" && containsMouse
-            ToolTip.text: readonlyDropdown.hint
-            ToolTip.delay: 400
-        }
-    }
-
-    /// 可编辑下拉（控制通道 / 六档模式映射）：点击弹出选项菜单。
     component Dropdown: Rectangle {
         id: dropdown
 
@@ -1393,185 +1264,66 @@ Item {
         height: 194
         title: qsTr("通道实时输入")
 
-        Rectangle {
-            x: 367
-            y: 5
-            width: 84
-            height: 30
-            radius: 15
-            color: Qt.rgba(0.14, 0.63, 0.82, 0.85)
-            border.width: 1
-            border.color: BigScreenTheme.accent
-
-            QGCLabel {
-                anchors.centerIn: parent
-                text: root._modeChannelText
-                color: BigScreenTheme.textBright
-                typographyRole: "subtitle"
-                font.weight: ScreenTools.strongFontWeight
-            }
-        }
-
         QGCLabel {
-            x: 86
-            y: 67
-            text: qsTr("当前输入")
+            anchors.centerIn: parent
+            visible: !root._modeChannelValid
+            text: root._modeInputState
             color: BigScreenTheme.textSecondary
-            typographyRole: "subtitle"
+            typographyRole: "body"
         }
 
-        MetricCanvas {
-            x: 174
-            y: 52
-            width: 150
-            height: 50
-            valueText: root._modeChannelValueText
-            unitText: root._modeChannelValid ? qsTr("μs") : ""
-            tone: root._modeChannelValid ? BigScreenTheme.green : BigScreenTheme.textDisabled
-            fontScale: 2.2
-        }
+        ColumnLayout {
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.margins: 18
+            anchors.topMargin: 54
+            spacing: 12
+            visible: root._modeChannelValid
 
-        CanvasText {
-            x: 336
-            y: 55
-            width: 120
-            height: 42
-            text: root._modeChannelPercentText
-            tone: root._modeChannelValid ? BigScreenTheme.text : BigScreenTheme.textDisabled
-            fontScale: 2.05
-        }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 12
 
-        // 1000–2000 µs 渐变刻度条 + 滑点
-        Item {
-            x: 43
-            y: 108
-            width: 385
-            height: 20
-
-            Rectangle {
-                anchors.fill: parent
-                radius: height / 2
-                gradient: Gradient {
-                    orientation: Gradient.Horizontal
-                    GradientStop { position: 0.0; color: BigScreenTheme.accent }
-                    GradientStop { position: 0.45; color: "#33E6C6" }
-                    GradientStop { position: 1.0; color: BigScreenTheme.green }
+                BsChip {
+                    text: root._modeChannelText
+                    chipColor: BigScreenTheme.accent
                 }
-            }
-
-            Rectangle {
-                width: 16
-                height: 16
-                radius: 8
-                y: 2
-                x: 0
-                color: BigScreenTheme.textBright
-                border.width: 1
-                border.color: BigScreenTheme.accent
-            }
-
-            Rectangle {
-                width: 1
-                height: 10
-                y: 18
-                x: 7
-                color: Qt.rgba(0.78, 0.98, 1.0, 0.8)
-            }
-
-            Rectangle {
-                width: 16
-                height: 16
-                radius: 8
-                y: 2
-                x: parent.width - width
-                color: BigScreenTheme.textBright
-                border.width: 1
-                border.color: BigScreenTheme.green
-            }
-
-            Rectangle {
-                width: 1
-                height: 10
-                y: 18
-                x: parent.width - 9
-                color: Qt.rgba(0.78, 0.98, 1.0, 0.8)
-            }
-
-            Rectangle {
-                width: 10
-                height: 10
-                radius: 5
-                y: 5
-                x: parent.width / 2 - width / 2
-                color: BigScreenTheme.textBright
-            }
-
-            Rectangle {
-                width: 1
-                height: 10
-                y: 18
-                x: parent.width / 2 - 0.5
-                color: Qt.rgba(0.78, 0.98, 1.0, 0.8)
-            }
-
-            Item {
-                width: 16
-                height: 16
-                y: 2
-                x: Math.max(0, Math.min(parent.width - width,
-                                        root._modeChannelFraction * parent.width - width / 2))
-                visible: root._modeChannelValid
-
-                Rectangle {
-                    anchors.fill: parent
-                    radius: 8
-                    color: BigScreenTheme.textBright
-                    border.width: 2
-                    border.color: BigScreenTheme.accentBright
-                }
-            }
-
-            Rectangle {
-                visible: root._modeChannelValid
-                width: 2
-                height: 14
-                y: 22
-                x: Math.max(0, Math.min(parent.width - width,
-                                        root._modeChannelFraction * parent.width - width / 2))
-                color: BigScreenTheme.accentBright
-            }
-        }
-
-        // 刻度标签
-        Repeater {
-            model: [
-                { center: 61, top: "1000 μs", bottom: "(0%)" },
-                { center: 252, top: "1500 μs", bottom: "(50%)" },
-                { center: 422, top: "2000 μs", bottom: "(100%)" }
-            ]
-
-            Item {
-                required property var modelData
-
-                width: 110
-                height: 46
-                x: modelData.center - width / 2
-                y: 140
 
                 QGCLabel {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    text: modelData.top
+                    Layout.fillWidth: true
+                    text: qsTr("%1 μs").arg(root._modeChannelValue)
+                    typographyRole: "metric"
                     color: BigScreenTheme.text
-                    typographyRole: "subtitle"
                 }
 
                 QGCLabel {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    anchors.top: parent.top
-                    anchors.topMargin: 21
-                    text: modelData.bottom
+                    text: qsTr("%1%").arg(Math.round(root._modeChannelFraction * 100))
+                    typographyRole: "body-emphasis"
                     color: BigScreenTheme.textSecondary
-                    typographyRole: "subtitle"
+                }
+            }
+
+            BsBar {
+                Layout.fillWidth: true
+                value: root._modeChannelFraction
+                glow: false
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+
+                QGCLabel {
+                    Layout.fillWidth: true
+                    text: "1000 μs"
+                    typographyRole: "caption"
+                    color: BigScreenTheme.textSecondary
+                }
+
+                QGCLabel {
+                    text: "2000 μs"
+                    typographyRole: "caption"
+                    color: BigScreenTheme.textSecondary
                 }
             }
         }
@@ -1588,10 +1340,19 @@ Item {
         height: 168
         title: qsTr("当前飞行模式")
 
+        QGCLabel {
+            anchors.centerIn: parent
+            visible: !currentModePanel.visible
+            text: root._linkLost ? qsTr("连接飞控后读取飞行模式") : qsTr("等待飞控模式回报")
+            color: BigScreenTheme.textSecondary
+            typographyRole: "body"
+        }
+
         Rectangle {
             id: currentModePanel
             x: 4
             y: 48
+            visible: root._flightModeText !== ""
             width: 462
             height: 118
             radius: 8
@@ -1630,8 +1391,8 @@ Item {
                 anchors.right: parent.right
                 anchors.rightMargin: 22
                 y: 28
-                text: root._flightModeCode === null ? qsTr("模式码未上报")
-                                                    : qsTr("模式码 %1").arg(root._flightModeCode)
+                visible: root._flightModeCode !== null
+                text: qsTr("模式码 %1").arg(root._flightModeCode)
                 chipColor: root._flightModeCode === null ? BigScreenTheme.textWeak : BigScreenTheme.accent
                 iconSource: "/InstrumentValueIcons/information-outline.svg"
                 strong: true
@@ -1644,6 +1405,7 @@ Item {
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: 84
                 width: rangeLabel.implicitWidth + 30
+                visible: rangeLabel.text !== ""
                 height: 22
                 radius: 5
                 color: Qt.rgba(0.01, 0.09, 0.11, 0.72)
@@ -1670,14 +1432,25 @@ Item {
         height: 263
         title: qsTr("飞控六档映射")
 
+        QGCLabel {
+            anchors.centerIn: parent
+            visible: savedModes.count === 0
+            text: root._linkLost ? qsTr("连接飞控后读取六档映射") : qsTr("等待六档映射回读")
+            color: BigScreenTheme.textSecondary
+            typographyRole: "body"
+        }
+
         Repeater {
-            model: 6
+            id: savedModes
+            model: root._linkLost ? [] : [0, 1, 2, 3, 4, 5].map(slot => ({
+                slot: slot, mode: root._firmwareMode(slot)
+            })).filter(entry => entry.mode >= 0)
 
             Rectangle {
                 id: savedModeRow
                 required property int index
-                readonly property int mode: root._firmwareMode(index)
-                readonly property bool active: root._activeSegmentIndex === index
+                required property var modelData
+                readonly property bool active: root._activeSegmentIndex === modelData.slot
                 x: 8
                 y: 46 + index * 34
                 width: savedModeCard.width - 16
@@ -1689,7 +1462,7 @@ Item {
                     anchors.left: parent.left
                     anchors.leftMargin: 12
                     anchors.verticalCenter: parent.verticalCenter
-                    text: qsTr("第 %1 档").arg(savedModeRow.index + 1)
+                    text: qsTr("第 %1 档").arg(savedModeRow.modelData.slot + 1)
                     color: savedModeRow.active ? BigScreenTheme.accentBright : BigScreenTheme.textSecondary
                     typographyRole: "body"
                 }
@@ -1698,8 +1471,8 @@ Item {
                     anchors.right: parent.right
                     anchors.rightMargin: 12
                     anchors.verticalCenter: parent.verticalCenter
-                    text: savedModeRow.mode >= 0 ? root._modeLabel(savedModeRow.mode) : root._unprovided
-                    color: savedModeRow.mode >= 0 ? BigScreenTheme.text : BigScreenTheme.textWeak
+                    text: root._modeLabel(savedModeRow.modelData.mode)
+                    color: BigScreenTheme.text
                     typographyRole: "body-emphasis"
                 }
             }
@@ -1732,30 +1505,14 @@ Item {
             y: 56
             width: 138
             height: 35
-            text: root._stagedChannel > 0 ? qsTr("CH%1").arg(root._stagedChannel) : qsTr("未启用")
+            text: root._firmwareValue("RC_MODE_CH") === null ? qsTr("等待读取")
+                  : root._stagedChannel > 0 ? qsTr("CH%1").arg(root._stagedChannel) : qsTr("未启用")
             options: root._channelOptions
             currentValue: root._stagedChannel
             interactive: root._parameterFact("RC_MODE_CH") !== null
             hint: root._parametersReady ? qsTr("选择飞行模式开关通道（RC_MODE_CH）")
                                         : qsTr("等待飞控参数列表就绪")
             onPicked: function(value) { root._setStagedChannel(value) }
-        }
-
-        QGCLabel {
-            x: 296
-            y: 61
-            text: qsTr("开关类型")
-            color: BigScreenTheme.text
-            typographyRole: "subtitle"
-        }
-
-        ReadonlyDropdown {
-            x: 391
-            y: 56
-            width: 160
-            height: 35
-            text: qsTr("固件六档")
-            hint: qsTr("固件按 6 档 PWM 阈值映射 RC_MODE_1..6，档位区间固定")
         }
 
         QGCLabel {

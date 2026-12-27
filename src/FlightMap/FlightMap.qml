@@ -135,11 +135,14 @@ Map {
 
         onActiveChanged: {
             if (active) {
+                _map.mapPanStart()
                 // Capture both the screen point and its geo coordinate once at pinch start.
                 // alignCoordinateToPoint requires a fixed screen anchor; using the live
                 // centroid.position causes the map to pan as fingers drift.
                 pinchStartScreenPoint = pinchHandler.centroid.position
                 pinchStartGeoCoord    = _map.toCoordinate(pinchStartScreenPoint, false)
+            } else {
+                _map.mapPanStop()
             }
         }
         onScaleChanged: (delta) => {
@@ -163,10 +166,17 @@ Map {
         rotationScale:      1 / 120
 
         onWheel: (event) => {
+            const standaloneZoom = !pinchHandler.active && !multiTouchArea.dragActive
+            if (standaloneZoom) {
+                _map.mapPanStart()
+            }
             const zoomDelta = event.angleDelta.y * rotationScale
             const mouseGeoPos = _map.toCoordinate(Qt.point(event.x, event.y), false)
             _map.zoomLevel = Math.max(_map.zoomLevel + zoomDelta, 0)
             _map.alignCoordinateToPoint(mouseGeoPos, Qt.point(event.x, event.y))
+            if (standaloneZoom) {
+                _map.mapPanStop()
+            }
         }
     }
 
@@ -217,11 +227,25 @@ Map {
             if (dragActive) {
                 _map.pan(lastMouseX - touchPoints[0].x, lastMouseY - touchPoints[0].y)
                 dragActive = false
-                mapPanStop()
+                if (!pinchHandler.active) {
+                    mapPanStop()
+                }
             } else if (!pressAndHold) {
                 mapClicked(Qt.point(touchPoints[0].x, touchPoints[0].y))
             }
             pressAndHold = false
+        }
+
+        onCanceled: {
+            isPressed = false
+            pressAndHold = false
+            pressAndHoldTimer.stop()
+            if (dragActive) {
+                dragActive = false
+                if (!pinchHandler.active) {
+                    mapPanStop()
+                }
+            }
         }
 
         Timer {

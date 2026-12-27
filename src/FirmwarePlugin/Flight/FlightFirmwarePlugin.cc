@@ -152,6 +152,13 @@ bool supportsSilPlanCommands(const Vehicle *vehicle)
     return isSilVehicle(vehicle) && !vehicle->armed();
 }
 
+bool hasSignedMissionLink(const Vehicle *vehicle)
+{
+    const auto *signing = vehicle ? vehicle->signingController() : nullptr;
+    return signing && signing->signingStatus().state == SigningStatus::State::On &&
+           (vehicle->capabilityBits() & MAV_PROTOCOL_CAPABILITY_MISSION_INT);
+}
+
 QStringList flightModeNames()
 {
     return {
@@ -164,6 +171,7 @@ QStringList flightModeNames()
         FlightFirmwarePlugin::tr("Return"),
         FlightFirmwarePlugin::tr("Land"),
         FlightFirmwarePlugin::tr("Emergency Land"),
+        // The Host SIL sends this transient status while its takeoff request is pending.
         FlightFirmwarePlugin::tr("Takeoff"),
     };
 }
@@ -432,8 +440,13 @@ bool FlightFirmwarePlugin::isCapable(const Vehicle *vehicle, FirmwareCapabilitie
     static constexpr FirmwareCapabilities supported = static_cast<FirmwareCapabilities>(
         SetFlightModeCapability | GuidedModeCapability | PauseVehicleCapability |
         TakeoffVehicleCapability | GuidedTakeoffCapability);
-    return (capabilities & supported) == capabilities &&
-           (!(capabilities & SetFlightModeCapability) || isSilVehicle(vehicle));
+    if ((capabilities & supported) != capabilities) {
+        return false;
+    }
+    if (isSilVehicle(vehicle)) {
+        return true;
+    }
+    return !(capabilities & SetFlightModeCapability) && hasSignedMissionLink(vehicle);
 }
 
 QList<MAV_CMD> FlightFirmwarePlugin::supportedMissionCommands(QGCMAVLinkTypes::VehicleClass_t) const
@@ -461,7 +474,7 @@ QString FlightFirmwarePlugin::missionUploadError(const Vehicle *vehicle, const Q
         if (vehicle->armed()) {
             return tr("Disarm the vehicle before uploading a Flight plan.");
         }
-        if (items.isEmpty()) {
+        if (items.isEmpty() && requiresObstacleAvoidance) {
             return tr("Flight missions require 1 to 32 waypoints.");
         }
     }
@@ -539,11 +552,15 @@ bool FlightFirmwarePlugin::supportsCameraSection(const Vehicle *) const
     return false;
 }
 
-bool FlightFirmwarePlugin::supportsMissionClear(const Vehicle *) const
+bool FlightFirmwarePlugin::supportsMissionClear(const Vehicle *vehicle) const
 {
-    // MISSION_CLEAR_ALL has no mission_id or mission_epoch fields. The Flight FMS requires
-    // both to clear a committed mission, so advertising this standard action would be misleading.
-    return false;
+    // Firmware resolves the stored mission ID and epoch before asking the FMS to clear it.
+    return vehicle && !vehicle->armed() && (isSilVehicle(vehicle) || hasSignedMissionLink(vehicle));
+}
+
+bool FlightFirmwarePlugin::supportsRemoteArmDisarm(const Vehicle *vehicle) const
+{
+    return isSilVehicle(vehicle) || hasSignedMissionLink(vehicle);
 }
 
 bool FlightFirmwarePlugin::supportsGuidedAction(const Vehicle *, GuidedAction) const
@@ -655,7 +672,7 @@ void FlightFirmwarePlugin::guidedModeLand(Vehicle *vehicle) const
 void FlightFirmwarePlugin::guidedModeTakeoff(Vehicle *vehicle, double takeoffAltRel) const
 {
     const double altitude = qMax(takeoffAltRel, minimumTakeoffAltitudeMeters(vehicle));
-    if (vehicle) {
+    if (isCapable(vehicle, GuidedTakeoffCapability)) {
         vehicle->sendMavCommand(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_NAV_TAKEOFF, true,
                                 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
                                 static_cast<float>(altitude));
@@ -669,7 +686,7 @@ void FlightFirmwarePlugin::startTakeoff(Vehicle *vehicle) const
 
 void FlightFirmwarePlugin::startMission(Vehicle *vehicle) const
 {
-    if (vehicle) {
+    if (isCapable(vehicle, GuidedModeCapability)) {
         vehicle->sendMavCommand(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_MISSION_START, true);
     }
 }
@@ -678,7 +695,7 @@ void FlightFirmwarePlugin::continueMission(Vehicle *vehicle) const
 {
     // MAV_CMD_MISSION_START only starts a loaded plan; resuming a paused one goes through
     // MAV_CMD_DO_PAUSE_CONTINUE(1), which the Flight FMS accepts while the mission is paused.
-    if (vehicle) {
+    if (isCapable(vehicle, PauseVehicleCapability)) {
         vehicle->sendMavCommand(MAV_COMP_ID_AUTOPILOT1, MAV_CMD_DO_PAUSE_CONTINUE, true, 1.0f);
     }
 }

@@ -4,7 +4,7 @@
 
 qt_add_library(FlightBigScreenModule STATIC)
 
-set_source_files_properties(BigScreenTheme.qml FlightConsoleBridge.qml FlightMissionSummary.qml FlightLinkSummary.qml
+set_source_files_properties(BigScreenTheme.qml FlightConsoleBridge.qml FlightLinkSummary.qml
     PROPERTIES
         QT_QML_SINGLETON_TYPE TRUE
 )
@@ -17,7 +17,6 @@ qt_add_qml_module(FlightBigScreenModule
         BigScreenTheme.qml
         FlightConsoleBridge.qml
         FlightLinkSummary.qml
-        FlightMissionSummary.qml
         BsBar.qml
         BsButton.qml
         BsChip.qml
@@ -26,7 +25,6 @@ qt_add_qml_module(FlightBigScreenModule
         FlightBigScreen.qml
         pages/FirmwarePage.qml
         pages/ModesPage.qml
-        pages/OverviewPage.qml
         pages/ParametersPage.qml
         pages/RadioPage.qml
         pages/SafetyPage.qml
@@ -39,7 +37,6 @@ qt_add_resources(${CMAKE_PROJECT_NAME} flight_big_screen_images
     BASE "${CMAKE_SOURCE_DIR}/resources/qmlimages/BigScreen"
     FILES
         "${CMAKE_SOURCE_DIR}/resources/qmlimages/BigScreen/brand_logo.png"
-        "${CMAKE_SOURCE_DIR}/resources/qmlimages/BigScreen/hero_drone.png"
         "${CMAKE_SOURCE_DIR}/resources/qmlimages/BigScreen/sensor_hero_accel.png"
         "${CMAKE_SOURCE_DIR}/resources/qmlimages/BigScreen/sensor_hero_baro.png"
         "${CMAKE_SOURCE_DIR}/resources/qmlimages/BigScreen/sensor_hero_gyro.png"

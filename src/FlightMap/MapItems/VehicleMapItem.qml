@@ -11,7 +11,8 @@ MapQuickItem {
 
     property var    vehicle                                                         /// Vehicle object
     property var    map
-    property double heading:        vehicle ? vehicle.heading.value : Number.NaN    ///< Vehicle heading, NAN for none
+    property double heading:        vehicle && vehicle.vehicleLinkManager && !vehicle.vehicleLinkManager.communicationLost
+                                        ? vehicle.heading.rawValue : NaN             ///< Vehicle nose heading in degrees
     property real   size:           ScreenTools.defaultFontPixelHeight * 3          /// Default size for icon, most usage overrides this
 
     signal clicked()
@@ -99,11 +100,23 @@ MapQuickItem {
             width:              _root.size
             sourceSize.width:   _root.size
             fillMode:           Image.PreserveAspectFit
+            visible:            Number.isFinite(_root.heading)
             transform: Rotation {
                 origin.x:       vehicleIcon.width  / 2
                 origin.y:       vehicleIcon.height / 2
-                angle:          isNaN(heading) ? 0 : heading
+                angle:          vehicleIcon.visible ? _root.heading : 0
             }
+        }
+
+        Rectangle {
+            anchors.centerIn:   parent
+            width:              _root.size / 3
+            height:             width
+            radius:             width / 2
+            color:              "#EE3424"
+            border.color:       "white"
+            antialiasing:       true
+            visible:            !vehicleIcon.visible
         }
 
         QGCMapLabel {

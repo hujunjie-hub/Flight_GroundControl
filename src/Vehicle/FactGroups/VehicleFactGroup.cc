@@ -13,6 +13,7 @@ VehicleFactGroup::VehicleFactGroup(QObject *parent)
     _addFact(&_rollFact);
     _addFact(&_pitchFact);
     _addFact(&_headingFact);
+    _addFact(&_magneticHeadingFact);
     _addFact(&_rollRateFact);
     _addFact(&_pitchRateFact);
     _addFact(&_yawRateFact);
@@ -43,13 +44,17 @@ VehicleFactGroup::VehicleFactGroup(QObject *parent)
     _addFact(&_imuTempFact);
     _addFact(&_rcRSSIFact);
 
-    for (Fact *fact : {heading(), groundSpeed(), airSpeed(), climbRate(), altitudeRelative(), altitudeAMSL()}) {
+    for (Fact *fact : {heading(), magneticHeading(), groundSpeed(), airSpeed(), climbRate(), altitudeRelative(), altitudeAMSL()}) {
         fact->setRawValue(qQNaN());
     }
 
     _headingTimeout.setSingleShot(true);
     _headingTimeout.setInterval(3000);
     connect(&_headingTimeout, &QTimer::timeout, this, [this] { heading()->setRawValue(qQNaN()); });
+
+    _magneticHeadingTimeout.setSingleShot(true);
+    _magneticHeadingTimeout.setInterval(1500);
+    connect(&_magneticHeadingTimeout, &QTimer::timeout, this, [this] { magneticHeading()->setRawValue(qQNaN()); });
 
     _hobbsFact.setRawValue(QStringLiteral("––––:––:––"));
     // Match the legacy sentinel so QML `rcRSSI > 0 && rcRSSI <= 100` checks read "unavailable"
@@ -105,6 +110,9 @@ void VehicleFactGroup::handleMessage(Vehicle *vehicle, const mavlink_message_t &
     case MAVLINK_MSG_ID_RAW_IMU:
         _handleRawImuTemp(message);
         break;
+    case MAVLINK_MSG_ID_HIGHRES_IMU:
+        _handleHighresImu(vehicle, message);
+        break;
     case MAVLINK_MSG_ID_RANGEFINDER:
         _handleRangefinder(message);
         break;
@@ -150,6 +158,7 @@ void VehicleFactGroup::_handleAttitude(Vehicle *vehicle, const mavlink_message_t
     mavlink_attitude_t attitude{};
     mavlink_msg_attitude_decode(&message, &attitude);
 
+    _updateMagneticTilt(attitude.roll, attitude.pitch);
     _handleAttitudeWorker(vehicle, attitude.roll, attitude.pitch, attitude.yaw);
 
     _setTelemetryAvailable(true);
@@ -192,15 +201,22 @@ void VehicleFactGroup::_handleAttitudeQuaternion(Vehicle *vehicle, const mavlink
     QVector3D rates(attitudeQuaternion.rollspeed, attitudeQuaternion.pitchspeed, attitudeQuaternion.yawspeed);
     QQuaternion repr_offset(attitudeQuaternion.repr_offset_q[0], attitudeQuaternion.repr_offset_q[1], attitudeQuaternion.repr_offset_q[2], attitudeQuaternion.repr_offset_q[3]);
 
+    float attRoll, attPitch, attYaw;
+    float q[] = { quat.scalar(), quat.x(), quat.y(), quat.z() };
+    mavlink_quaternion_to_euler(q, &attRoll, &attPitch, &attYaw);
+    if (qAbs(quat.lengthSquared() - 1.0f) < 0.01f) {
+        _updateMagneticTilt(attRoll, attPitch);
+    } else {
+        _updateMagneticTilt(qQNaN(), qQNaN());
+    }
+
     // if repr_offset is valid, rotate attitude and rates
     if (repr_offset.length() >= 0.5f) {
         quat *= repr_offset;
         rates = repr_offset * rates;
+        const float displayQ[] = { quat.scalar(), quat.x(), quat.y(), quat.z() };
+        mavlink_quaternion_to_euler(displayQ, &attRoll, &attPitch, &attYaw);
     }
-
-    float attRoll, attPitch, attYaw;
-    float q[] = { quat.scalar(), quat.x(), quat.y(), quat.z() };
-    mavlink_quaternion_to_euler(q, &attRoll, &attPitch, &attYaw);
 
     _handleAttitudeWorker(vehicle, attRoll, attPitch, attYaw);
 
@@ -242,6 +258,57 @@ void VehicleFactGroup::_handleVfrHud(const mavlink_message_t &message)
                               std::isfinite(distance) ? distance / vfrHud.groundspeed : qQNaN());
 
     _setTelemetryAvailable(true);
+}
+
+void VehicleFactGroup::_updateMagneticTilt(double rollRadians, double pitchRadians)
+{
+    if (!std::isfinite(rollRadians) || !std::isfinite(pitchRadians)) {
+        _magneticTiltAge.invalidate();
+        _magneticHeadingTimeout.stop();
+        magneticHeading()->setRawValue(qQNaN());
+        return;
+    }
+    _magneticRoll = rollRadians;
+    _magneticPitch = pitchRadians;
+    _magneticTiltAge.start();
+}
+
+void VehicleFactGroup::_handleHighresImu(Vehicle *vehicle, const mavlink_message_t &message)
+{
+    if (!vehicle || message.sysid != vehicle->id() || message.compid != vehicle->compId()) {
+        return;
+    }
+
+    mavlink_highres_imu_t imu{};
+    mavlink_msg_highres_imu_decode(&message, &imu);
+    constexpr uint16_t magneticAxes = HIGHRES_IMU_UPDATED_XMAG | HIGHRES_IMU_UPDATED_YMAG | HIGHRES_IMU_UPDATED_ZMAG;
+    if (imu.id != 0 || (imu.fields_updated & magneticAxes) != magneticAxes) {
+        return;
+    }
+
+    constexpr int maximumTiltAgeMs = 500;
+    if (!_magneticTiltAge.isValid() || _magneticTiltAge.hasExpired(maximumTiltAgeMs)) {
+        return;
+    }
+
+    // Level the measured body-FRD field using the physical roll and pitch.
+    const double sinRoll = std::sin(_magneticRoll);
+    const double cosRoll = std::cos(_magneticRoll);
+    const double cosPitch = std::cos(_magneticPitch);
+    const double forward = cosPitch * imu.xmag + std::sin(_magneticPitch) * (sinRoll * imu.ymag + cosRoll * imu.zmag);
+    const double right = cosRoll * imu.ymag - sinRoll * imu.zmag;
+    constexpr double minimumHorizontalFieldGauss = 0.01;
+    const double horizontalField = std::hypot(forward, right);
+    if (!std::isfinite(horizontalField) || horizontalField < minimumHorizontalFieldGauss ||
+        cosPitch < std::cos(qDegreesToRadians(89.0))) {
+        _magneticHeadingTimeout.stop();
+        magneticHeading()->setRawValue(qQNaN());
+        return;
+    }
+
+    const double azimuth = qRadiansToDegrees(std::atan2(-right, forward));
+    magneticHeading()->setRawValue(azimuth < 0.0 ? azimuth + 360.0 : azimuth);
+    _magneticHeadingTimeout.start();
 }
 
 void VehicleFactGroup::_handleRawImuTemp(const mavlink_message_t &message)

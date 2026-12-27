@@ -2,12 +2,15 @@
 
 #include "FactGroup.h"
 
+#include <QtCore/QElapsedTimer>
+
 class VehicleFactGroup : public FactGroup
 {
     Q_OBJECT
     Q_PROPERTY(Fact *roll                   READ roll                   CONSTANT)
     Q_PROPERTY(Fact *pitch                  READ pitch                  CONSTANT)
     Q_PROPERTY(Fact *heading                READ heading                CONSTANT)
+    Q_PROPERTY(Fact *magneticHeading        READ magneticHeading        CONSTANT)
     Q_PROPERTY(Fact *rollRate               READ rollRate               CONSTANT)
     Q_PROPERTY(Fact *pitchRate              READ pitchRate              CONSTANT)
     Q_PROPERTY(Fact *yawRate                READ yawRate                CONSTANT)
@@ -43,6 +46,7 @@ public:
     Fact *roll() { return &_rollFact; }
     Fact *pitch() { return &_pitchFact; }
     Fact *heading() { return &_headingFact; }
+    Fact *magneticHeading() { return &_magneticHeadingFact; }
     Fact *rollRate() { return &_rollRateFact; }
     Fact *pitchRate() { return &_pitchRateFact; }
     Fact *yawRate() { return &_yawRateFact; }
@@ -90,6 +94,7 @@ protected:
     Fact _rollFact = Fact(0, QStringLiteral("roll"), FactMetaData::valueTypeDouble);
     Fact _pitchFact = Fact(0, QStringLiteral("pitch"), FactMetaData::valueTypeDouble);
     Fact _headingFact = Fact(0, QStringLiteral("heading"), FactMetaData::valueTypeDouble);
+    Fact _magneticHeadingFact = Fact(0, QStringLiteral("magneticHeading"), FactMetaData::valueTypeDouble);
     Fact _rollRateFact = Fact(0, QStringLiteral("rollRate"), FactMetaData::valueTypeDouble);
     Fact _pitchRateFact = Fact(0, QStringLiteral("pitchRate"), FactMetaData::valueTypeDouble);
     Fact _yawRateFact = Fact(0, QStringLiteral("yawRate"), FactMetaData::valueTypeDouble);
@@ -128,9 +133,15 @@ protected:
 
 private:
     void _handleAttitudeWorker(Vehicle *vehicle, double rollRadians, double pitchRadians, double yawRadians);
+    void _updateMagneticTilt(double rollRadians, double pitchRadians);
+    void _handleHighresImu(Vehicle *vehicle, const mavlink_message_t &message);
 
     bool _receivingAttitudeQuaternion = false;
     QTimer _headingTimeout;
+    QTimer _magneticHeadingTimeout;
+    QElapsedTimer _magneticTiltAge;
+    double _magneticRoll = 0.0;
+    double _magneticPitch = 0.0;
 
     // Low-pass filter state for rcRSSI. 255 is the sentinel "invalid/uninitialized" value.
     double _rcRSSIStore = 255.0;

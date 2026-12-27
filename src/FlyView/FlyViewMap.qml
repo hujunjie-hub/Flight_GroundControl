@@ -13,8 +13,7 @@ import QGroundControl.PlanView
 
 FlightMap {
     id:                         _root
-    allowGCSLocationCenter:     true
-    allowVehicleLocationCenter: !_keepVehicleCentered
+    allowGCSLocationCenter:     !_activeVehicleCoordinate.isValid && !_disableVehicleTracking
     planView:                   false
     zoomLevel:                  QGroundControl.flightMapZoom
     center:                     QGroundControl.flightMapPosition
@@ -38,7 +37,7 @@ FlightMap {
     property bool   _keepMapCenteredOnVehicle:  _flyViewSettings.keepMapCenteredOnVehicle.rawValue
 
     property bool   _disableVehicleTracking:    false
-    property bool   _keepVehicleCentered:       pipMode ? true : false
+    readonly property bool _followVehicle:      _keepMapCenteredOnVehicle || pipMode
     property bool   _saveZoomLevelSetting:      true
 
     function _adjustMapZoomForPipMode() {
@@ -59,8 +58,14 @@ FlightMap {
         if (visible) {
             // Synchronize center position with Plan View
             center = QGroundControl.flightMapPosition
+            updateMapToVehiclePosition()
+        } else {
+            recenterAnimation.stop()
         }
     }
+
+    onMapReadyChanged: updateMapToVehiclePosition()
+    on_FollowVehicleChanged: updateMapToVehiclePosition()
 
     onZoomLevelChanged: {
         if (_saveZoomLevelSetting) {
@@ -72,9 +77,14 @@ FlightMap {
     }
 
     // We track whether the user has panned or not to correctly handle automatic map positioning
-    onMapPanStart:  _disableVehicleTracking = true
+    onMapPanStart: {
+        panRecenterTimer.stop()
+        _disableVehicleTracking = true
+        recenterAnimation.stop()
+    }
     onMapPanStop:   panRecenterTimer.restart()
     onSpecifiedLocationApplied: {
+        recenterAnimation.stop()
         _disableVehicleTracking = true
         panRecenterTimer.restart()
     }
@@ -86,26 +96,11 @@ FlightMap {
                 point.y < rect.y + rect.height;
     }
 
-    property real _animatedLatitudeStart
-    property real _animatedLatitudeStop
-    property real _animatedLongitudeStart
-    property real _animatedLongitudeStop
-    property real animatedLatitude
-    property real animatedLongitude
-
-    onAnimatedLatitudeChanged: _root.center = QtPositioning.coordinate(animatedLatitude, animatedLongitude)
-    onAnimatedLongitudeChanged: _root.center = QtPositioning.coordinate(animatedLatitude, animatedLongitude)
-
-    NumberAnimation on animatedLatitude { id: animateLat; from: _animatedLatitudeStart; to: _animatedLatitudeStop; duration: 1000 }
-    NumberAnimation on animatedLongitude { id: animateLong; from: _animatedLongitudeStart; to: _animatedLongitudeStop; duration: 1000 }
-
-    function animatedMapRecenter(fromCoord, toCoord) {
-        _animatedLatitudeStart = fromCoord.latitude
-        _animatedLongitudeStart = fromCoord.longitude
-        _animatedLatitudeStop = toCoord.latitude
-        _animatedLongitudeStop = toCoord.longitude
-        animateLat.start()
-        animateLong.start()
+    CoordinateAnimation {
+        id: recenterAnimation
+        target: _root
+        property: "center"
+        duration: 1000
     }
 
     // returns the rectangle formed by the four center insets
@@ -164,37 +159,40 @@ FlightMap {
     }
 
     function updateMapToVehiclePosition() {
-        if (animateLat.running || animateLong.running) {
+        if (!visible || !mapReady || _disableVehicleTracking || !_activeVehicleCoordinate.isValid) {
+            recenterAnimation.stop()
             return
         }
-        // We let FlightMap handle first vehicle position
-        if (_keepMapCenteredOnVehicle && _activeVehicleCoordinate.isValid && !_disableVehicleTracking) {
-            _root.center = _activeVehicleCoordinate
-            return
-        }
-        if (!_keepMapCenteredOnVehicle && firstVehiclePositionReceived && _activeVehicleCoordinate.isValid && !_disableVehicleTracking) {
-            if (_keepVehicleCentered) {
-                _root.center = _activeVehicleCoordinate
-            } else {
-                if (firstVehiclePositionReceived && recenterNeeded()) {
-                    // Move the map such that the vehicle is centered within the inset area
-                    var vehiclePoint = _root.fromCoordinate(_activeVehicleCoordinate, false /* clipToViewport */)
-                    var centerInsetRect = _insetCenterRect()
-                    var centerInsetPoint = Qt.point(centerInsetRect.x + centerInsetRect.width / 2, centerInsetRect.y + centerInsetRect.height / 2)
-                    var centerOffset = Qt.point((_root.width / 2) - centerInsetPoint.x, (_root.height / 2) - centerInsetPoint.y)
-                    var vehicleOffsetPoint = Qt.point(vehiclePoint.x + centerOffset.x, vehiclePoint.y + centerOffset.y)
-                    var vehicleOffsetCoord = _root.toCoordinate(vehicleOffsetPoint, false /* clipToViewport */)
-                    animatedMapRecenter(_root.center, vehicleOffsetCoord)
-                }
+        const position = QtPositioning.coordinate(_activeVehicleCoordinate.latitude, _activeVehicleCoordinate.longitude)
+        if (!firstVehiclePositionReceived) {
+            firstVehiclePositionReceived = true
+            center = position
+            if (!pipMode && zoomLevel <= 2) {
+                zoomLevel = QGroundControl.flightMapInitialZoom
             }
+            return
+        }
+        if (_followVehicle) {
+            recenterAnimation.stop()
+            center = position
+            return
+        }
+        if (!toolInsets || recenterAnimation.running || !recenterNeeded()) {
+            return
+        }
+        const inset = _insetCenterRect()
+        const vehiclePoint = fromCoordinate(position, false)
+        const offsetPoint = Qt.point(vehiclePoint.x + (width - inset.width) / 2 - inset.x,
+                                     vehiclePoint.y + (height - inset.height) / 2 - inset.y)
+        const target = toCoordinate(offsetPoint, false)
+        if (target.isValid) {
+            recenterAnimation.from = center
+            recenterAnimation.to = target
+            recenterAnimation.start()
         }
     }
 
-    on_ActiveVehicleCoordinateChanged: {
-        if (_keepMapCenteredOnVehicle && _activeVehicleCoordinate.isValid && !_disableVehicleTracking) {
-            _root.center = _activeVehicleCoordinate
-        }
-    }
+    on_ActiveVehicleCoordinateChanged: updateMapToVehiclePosition()
 
     PipState {
         id:         _pipState
@@ -213,10 +211,10 @@ FlightMap {
     }
 
     Timer {
-        interval:       500
-        running:        true
-        repeat:         true
-        onTriggered:    updateMapToVehiclePosition()
+        interval: 500
+        running: _root.visible && !_followVehicle && !_disableVehicleTracking
+        repeat: true
+        onTriggered: updateMapToVehiclePosition()
     }
 
     QGCMapPalette { id: mapPal; lightColors: isSatelliteMap }
@@ -226,7 +224,9 @@ FlightMap {
         ignoreUnknownSignals:   true
         function onNewItemsFromVehicle() {
             var visualItems = _missionController.visualItems
-            if (visualItems && visualItems.count !== 1) {
+            if (visualItems && visualItems.count > 1 && _root.visible && !_followVehicle &&
+                    !_disableVehicleTracking && !(_activeVehicle && _activeVehicle.flying)) {
+                recenterAnimation.stop()
                 mapFitFunctions.fitMapViewportToMissionItems()
                 firstVehiclePositionReceived = true
             }
@@ -892,6 +892,7 @@ FlightMap {
             lightBorders:           _root.isSatelliteMap
 
             onManualCenterRequested: {
+                recenterAnimation.stop()
                 _root._disableVehicleTracking = true
                 panRecenterTimer.restart()
             }

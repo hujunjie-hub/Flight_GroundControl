@@ -2,6 +2,7 @@
 
 #include "FirmwarePlugin/FirmwarePlugin.h"
 #include "Vehicle.h"
+#include "VehicleSigningController.h"
 
 VehicleSupports::VehicleSupports(Vehicle *vehicle)
     : QObject(vehicle)
@@ -11,6 +12,9 @@ VehicleSupports::VehicleSupports(Vehicle *vehicle)
     connect(_vehicle, &Vehicle::gitHashChanged, this, &VehicleSupports::planActionsChanged);
     connect(_vehicle, &Vehicle::firmwareVersionChanged, this, &VehicleSupports::planActionsChanged);
     connect(_vehicle, &Vehicle::armedChanged, this, &VehicleSupports::planActionsChanged);
+    connect(_vehicle, &Vehicle::capabilityBitsChanged, this, &VehicleSupports::planActionsChanged);
+    connect(_vehicle->signingController(), &VehicleSigningController::signingStatusChanged,
+            this, &VehicleSupports::planActionsChanged);
 }
 
 bool VehicleSupports::throttleModeCenterZero() const
@@ -163,4 +167,14 @@ bool VehicleSupports::cameraSection() const
 bool VehicleSupports::missionClear() const
 {
     return _vehicle->firmwarePlugin()->supportsMissionClear(_vehicle);
+}
+
+bool VehicleSupports::remoteArmDisarm() const
+{
+    return _vehicle->firmwarePlugin()->supportsRemoteArmDisarm(_vehicle);
+}
+
+bool VehicleSupports::manualControlInput() const
+{
+    return _vehicle->firmwarePlugin()->supportsManualControlInput();
 }

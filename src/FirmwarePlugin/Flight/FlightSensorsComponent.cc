@@ -51,8 +51,9 @@ void FlightSensorsComponent::startCalibration(int kind)
     if (!canCalibrateVehicle(_vehicle) || _calibrationState == 1 || kind < 1 || kind > 5)
         return;
 
-    const bool needsAccel = kind == 3 || kind == 4;
-    if (needsAccel && !(_completedMask & (1 << 1)))
+    // Heading calibration uses magnetometer samples. Only level trim requires
+    // the accelerometer calibration in the ground station's workflow.
+    if (kind == 4 && !(_completedMask & (1 << 1)))
         return;
 
     _detail.clear();
@@ -91,8 +92,21 @@ void FlightSensorsComponent::_handleCalibrationMessage(const mavlink_message_t &
             _detail = tr("当前摆放方向与提示不符，请调整方向后重试。");
         else if (text == QStringLiteral("hold the face still for a moment"))
             _detail = tr("Hold the requested orientation still, then try again.");
-        else
+        else if (_calibrationKind == 3 && _calibrationState == 3) {
+            if (text == QStringLiteral("MAG CAL: incomplete three-axis coverage") ||
+                text == QStringLiteral("MAG CAL: rotate through all axes"))
+                _detail = tr("磁场采样未覆盖三个轴，请绕三个轴缓慢转动飞行器后重试。");
+            else if (text == QStringLiteral("MAG CAL: not enough samples"))
+                _detail = tr("飞控收到的磁力计样本不足，请重新校准。");
+            else if (text == QStringLiteral("MAG CAL: offset out of range"))
+                _detail = tr("磁场偏移超出范围，请远离磁性物体后重试。");
+            else if (text == QStringLiteral("calibration: sensor data timeout"))
+                _detail = tr("飞控等待磁力计样本超时，请检查磁力计数据后重试。");
+            else
+                return;
+        } else {
             return;
+        }
         emit calibrationStatusChanged();
         return;
     }

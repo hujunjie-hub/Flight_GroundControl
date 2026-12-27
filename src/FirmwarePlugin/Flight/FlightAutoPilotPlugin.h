@@ -2,11 +2,6 @@
 
 #include "AutoPilotPlugin.h"
 
-class FlightSensorsComponent;
-class FlightRadioComponent;
-class FlightVehicleComponent;
-class FlightPlaceholderComponent;
-
 /// \brief AutoPilotPlugin for the Flight (FMT QUAD_X4) firmware.
 class FlightAutoPilotPlugin : public AutoPilotPlugin
 {
@@ -24,10 +19,4 @@ public:
 
 private:
     QVariantList _components;
-    FlightSensorsComponent *_sensorsComponent = nullptr;
-    FlightRadioComponent *_radioComponent = nullptr;
-    FlightVehicleComponent *_flightComponent = nullptr;
-    FlightPlaceholderComponent *_flightModesComponent = nullptr;
-    FlightPlaceholderComponent *_safetyComponent = nullptr;
-    FlightPlaceholderComponent *_telemetryComponent = nullptr;
 };

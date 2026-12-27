@@ -122,6 +122,7 @@ public:
 
     /// @return true: the vehicle accepts "clear plan" (MISSION_CLEAR_ALL) while a plan is loaded
     virtual bool supportsMissionClear(const Vehicle* /*vehicle*/) const { return true; }
+    virtual bool supportsRemoteArmDisarm(const Vehicle* /*vehicle*/) const { return true; }
     virtual bool setHomePosition(Vehicle* /*vehicle*/, const QGeoCoordinate& /*coordinate*/) const { return false; }
 
     /// Parameter name remapping support:
@@ -292,6 +293,11 @@ public:
     /// is zero when centered. Typically not supported on vehicles that have bidirectional
     /// throttle.
     virtual bool supportsThrottleModeCenterZero() const { return true; }
+
+    /// Returns true if the firmware accepts ground-station stick input as MANUAL_CONTROL or
+    /// RC override. Firmware without an operator-input channel on its GCS link must return
+    /// false so that no stick data is sent and the virtual joystick stays hidden.
+    virtual bool supportsManualControlInput() const { return true; }
 
     /// Returns true if the vehicle and firmware supports the use of negative thrust
     /// Typically supported rover.

@@ -48,18 +48,25 @@ Item {
     readonly property bool _gpsAvailable: !!(control._gps && control._gps.telemetryAvailable)
     readonly property string _gpsFixText: {
         if (!control._gpsAvailable || !control._gps) return qsTr("未定位")
-        const lock = control._gps.lock.enumStringValue
-        switch (lock) {
-        case "No Lock":
-        case "No GPS":      return qsTr("无定位")
-        case "2D Lock":     return qsTr("2D 定位")
-        case "3D Lock":     return qsTr("3D 定位")
-        case "DGPS":        return qsTr("DGPS")
-        case "RTK Float":   return qsTr("RTK 浮动解")
-        case "RTK Fixed":   return qsTr("RTK 固定解")
-        case "Static":      return qsTr("静态")
-        default:            return lock ? lock : qsTr("未定位")
+        // GPSFact.json 的 lock 枚举：0 None，1 No Fix，2 2D Lock，3 3D Lock，4 3D DGPS Lock，
+        // 5 3D RTK GPS Lock (float)，6 3D RTK GPS Lock (fixed)，7 Static (fixed)。
+        // 按枚举值映射，避免字符串对不上时把英文枚举名直接显示给操作员。
+        const value = control._gps.lock ? Number(control._gps.lock.rawValue) : NaN
+        if (Number.isFinite(value)) {
+            switch (value) {
+            case 0:
+            case 1:             return qsTr("无定位")
+            case 2:             return qsTr("2D 定位")
+            case 3:             return qsTr("3D 定位")
+            case 4:             return qsTr("DGPS")
+            case 5:             return qsTr("RTK 浮动解")
+            case 6:             return qsTr("RTK 固定解")
+            case 7:             return qsTr("静态")
+            default:            break
+            }
         }
+        const lock = control._gps.lock ? control._gps.lock.enumStringValue : ""
+        return lock !== "" ? lock : qsTr("未定位")
     }
     readonly property string _gpsCountText: {
         if (!control._gpsAvailable || !control._gps) return qsTr("未上报")

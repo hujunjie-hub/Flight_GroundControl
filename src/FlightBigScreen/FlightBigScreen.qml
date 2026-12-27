@@ -28,28 +28,17 @@ Item {
 
     property int moduleIndex: 0
     property int pageIndex: 0
+    /// 固件刷写页（含重启飞控）从侧栏「快捷入口」打开；它不属于设计稿里的两个导航模块，
+    /// 打开期间导航高亮与模块表头都隐藏，选中任一导航模块即关闭。
+    property bool firmwareOpen: false
 
     readonly property var modules: [
         {
-            key: "overview",
-            title: qsTr("总览总控"),
-            icon: "/InstrumentValueIcons/dashboard.svg",
-            page: "pages/OverviewPage.qml",
-            pageTitle: qsTr("总览总控"),
-            tabs: []
-        },
-        {
-            key: "prepare",
-            title: qsTr("飞行准备"),
-            icon: "/InstrumentValueIcons/drone.svg",
-            page: "pages/SensorCalibrationPage.qml",
-            pageTitle: qsTr("传感器校准"),
+            key: "calibration",
+            title: qsTr("传感器校准"),
+            icon: "/InstrumentValueIcons/target.svg",
             tabs: [qsTr("传感器校准"), qsTr("遥控器配置"), qsTr("飞行模式设置"), qsTr("安全设置")],
-            // 四个子页共用同一条固定表头：标题与说明是模块级文案，切换页签时文字、
-            // 位置、结构都不变化；子页身份由右侧页签高亮与顶栏面包屑表达。
-            titleIcon: "/InstrumentValueIcons/layers.svg",
-            titleText: qsTr("飞行准备"),
-            titleDesc: qsTr("起飞前完成传感器校准、遥控器配置、飞行模式与安全策略设置，确保整机状态就绪。"),
+            titleDesc: qsTr("在起飞前完成校准与配置。"),
             tabPages: ["pages/SensorCalibrationPage.qml", "pages/RadioPage.qml",
                        "pages/ModesPage.qml", "pages/SafetyPage.qml"],
             tabIcons: ["/InstrumentValueIcons/target.svg", "/InstrumentValueIcons/radio.svg",
@@ -60,7 +49,6 @@ Item {
             title: qsTr("参数中心"),
             icon: "/InstrumentValueIcons/tuning.svg",
             page: "pages/ParametersPage.qml",
-            pageTitle: qsTr("参数中心"),
             tabs: []
         }
     ]
@@ -68,6 +56,9 @@ Item {
     readonly property var currentModule: modules[Math.max(0, Math.min(moduleIndex, modules.length - 1))]
     readonly property var currentTabs: currentModule.tabs
     readonly property string currentPageSource: {
+        // Flight 载具不实例化车辆设置视图，固件刷写页只能由这里加载。
+        if (bigScreen.firmwareOpen)
+            return "pages/FirmwarePage.qml"
         const moduleData = currentModule
         if (moduleData.tabPages && moduleData.tabPages.length > 0) {
             return moduleData.tabPages[Math.max(0, Math.min(pageIndex, moduleData.tabPages.length - 1))]
@@ -75,28 +66,26 @@ Item {
         return moduleData.page
     }
     readonly property string currentPageTitle: {
+        if (bigScreen.firmwareOpen)
+            return qsTr("固件刷写")
         const moduleData = currentModule
         if (moduleData.tabs && moduleData.tabs.length > 0) {
             return moduleData.tabs[Math.max(0, Math.min(pageIndex, moduleData.tabs.length - 1))]
         }
-        return moduleData.pageTitle
+        return moduleData.title
     }
 
-    /// 带固定模块表头的模块（飞行准备）：表头恒为 54 px，页面区因此始终至少为设计稿的
+    /// 校准模块的表头高 54 px，页面区因此始终至少为设计稿的
     /// 1440 × 827（更高的窗口继续向下延伸），页面内部绝对坐标不需要任何缩放。
-    readonly property bool hasSectionHeader: currentModule.titleText !== undefined &&
-                                             currentModule.titleText !== "" && currentTabs.length > 0
-    /// 表头文案取模块级配置，切换页签时不变化（子页名由页签高亮与顶栏面包屑表达）。
-    readonly property string currentModuleTitleText: currentModule.titleText ? currentModule.titleText : ""
-    readonly property string currentModuleDescText: currentModule.titleDesc ? currentModule.titleDesc : ""
-    readonly property bool isOverview: moduleIndex === 0
+    readonly property bool hasSectionHeader: !firmwareOpen && currentTabs.length > 0
+    readonly property bool hasPageBreadcrumb: hasSectionHeader && currentPageTitle !== currentModule.title
 
     // ------------------------------------------------------------ canvas fit
     /// The console fills the window without ever stretching it. The canvas is
     /// always drawn with one uniform scale:
     /// - a window taller than 16:9 keeps the width fill and hands the extra
     ///   height to the page area (up to `maxExtraHeight`), so text, circles and
-    ///   the drone artwork stay round;
+    ///   sensor illustrations retain their proportions;
     /// - a window wider than 16:9 (21:9) falls back to uniform fit with
     ///   background bars, because pages cannot get wider than 1440.
     readonly property real _scaleToWidth: width / BigScreenTheme.designWidth
@@ -126,6 +115,7 @@ Item {
 
     function selectModule(index) {
         if (index < 0 || index >= modules.length) return
+        bigScreen.firmwareOpen = false
         if (moduleIndex === index) return
         moduleIndex = index
         pageIndex = 0
@@ -137,36 +127,43 @@ Item {
     }
 
     readonly property string batteryText: batteryPercentValue >= 0
-                                          ? Math.round(batteryPercentValue) + "%" : qsTr("未上报")
+                                          ? Math.round(batteryPercentValue) + "%" : ""
 
     // ---- 顶栏状态条（与飞行视图顶部一致）：载具/准备状态、飞行模式、GPS、电量 ----
     readonly property string flightModeText: (connected && activeVehicle && activeVehicle.flightMode !== "")
-                                            ? activeVehicle.flightMode : qsTr("未提供")
+                                            ? activeVehicle.flightMode : ""
     readonly property string gpsFixText: {
-        if (!_gpsAvailable || !_gps) return qsTr("未定位")
-        const lock = _gps.lock ? _gps.lock.enumStringValue : ""
-        switch (lock) {
-        case "No Lock":
-        case "No GPS":      return qsTr("无定位")
-        case "2D Lock":     return qsTr("2D 定位")
-        case "3D Lock":     return qsTr("3D 定位")
-        case "DGPS":        return qsTr("DGPS")
-        case "RTK Float":   return qsTr("RTK 浮动解")
-        case "RTK Fixed":   return qsTr("RTK 固定解")
-        case "Static":      return qsTr("静态")
-        default:            return lock !== "" ? lock : qsTr("未定位")
+        if (!_gpsAvailable || !_gps) return qsTr("等待定位数据")
+        // GPSFact.json 的 lock 枚举：0 None，1 No Fix，2 2D Lock，3 3D Lock，4 3D DGPS Lock，
+        // 5 3D RTK GPS Lock (float)，6 3D RTK GPS Lock (fixed)，7 Static (fixed)。
+        // 按枚举值映射，避免字符串对不上时把英文枚举名直接显示给操作员。
+        const value = _gps.lock ? Number(_gps.lock.rawValue) : NaN
+        if (Number.isFinite(value)) {
+            switch (value) {
+            case 0:
+            case 1:             return qsTr("无定位")
+            case 2:             return qsTr("2D 定位")
+            case 3:             return qsTr("3D 定位")
+            case 4:             return qsTr("DGPS")
+            case 5:             return qsTr("RTK 浮动解")
+            case 6:             return qsTr("RTK 固定解")
+            case 7:             return qsTr("静态")
+            default:            break
+            }
         }
+        const lock = _gps.lock ? _gps.lock.enumStringValue : ""
+        return lock !== "" ? lock : qsTr("未定位")
     }
     readonly property string gpsDetailText: {
-        if (!_gpsAvailable || !_gps) return qsTr("卫星与 HDOP 未上报")
+        if (!_gpsAvailable || !_gps) return ""
         const count = Number(_gps.count.rawValue)
         const hdop = Number(_gps.hdop.rawValue)
-        const countText = (Number.isFinite(count) && count >= 0 && count <= 100)
-                          ? Math.round(count) + qsTr(" 颗卫星") : qsTr("卫星未上报")
-        // 固件未提供 DOP 时 GPS_RAW_INT 填 0xFFFF，不能当作真实 HDOP 展示。
-        const hdopText = (Number.isFinite(hdop) && hdop > 0 && hdop < 50)
-                         ? "HDOP " + hdop.toFixed(1) : qsTr("HDOP 未上报")
-        return countText + " · " + hdopText
+        const details = []
+        if (Number.isFinite(count) && count >= 0 && count <= 100)
+            details.push(qsTr("%1 颗卫星").arg(Math.round(count)))
+        if (Number.isFinite(hdop) && hdop > 0 && hdop < 50)
+            details.push("HDOP " + hdop.toFixed(1))
+        return details.join(" · ")
     }
     readonly property real batteryPercentValue: {
         if (!connected || !_battery) return -1
@@ -340,7 +337,7 @@ Item {
                 }
             }
 
-            // The brand lockup always returns to the overview; the side navigation stays on every module.
+            // Clicking the brand opens the default calibration page.
             MouseArea {
                 id: brandMouse
                 objectName: "flightBigScreen_brand"
@@ -351,7 +348,10 @@ Item {
                 width: brandRow.width + 14
                 cursorShape: Qt.PointingHandCursor
                 hoverEnabled: true
-                onClicked: bigScreen.selectModule(0)
+                onClicked: {
+                    bigScreen.selectModule(0)
+                    bigScreen.selectPage(0)
+                }
             }
 
             // ---- top status strip (same readouts as the Fly view top bar):
@@ -366,6 +366,7 @@ Item {
 
                 // 飞行模式
                 RowLayout {
+                    visible: bigScreen.flightModeText !== ""
                     Layout.alignment: Qt.AlignVCenter
                     spacing: 8
                     QGCColoredImage {
@@ -387,6 +388,7 @@ Item {
                 }
 
                 Rectangle {
+                    visible: bigScreen.flightModeText !== ""
                     Layout.alignment: Qt.AlignVCenter
                     Layout.preferredWidth: 1
                     Layout.preferredHeight: 26
@@ -415,6 +417,7 @@ Item {
                             font.weight: ScreenTools.emphasisFontWeight
                         }
                         QGCLabel {
+                            visible: text !== ""
                             text: bigScreen.gpsDetailText
                             color: BigScreenTheme.textWeak
                             typographyRole: "micro"
@@ -423,6 +426,7 @@ Item {
                 }
 
                 Rectangle {
+                    visible: bigScreen.batteryText !== ""
                     Layout.alignment: Qt.AlignVCenter
                     Layout.preferredWidth: 1
                     Layout.preferredHeight: 26
@@ -431,6 +435,7 @@ Item {
 
                 // 电量：电量图标内部填充宽度按真实百分比，文本同色
                 RowLayout {
+                    visible: bigScreen.batteryText !== ""
                     Layout.alignment: Qt.AlignVCenter
                     spacing: 8
                     Item {
@@ -487,11 +492,10 @@ Item {
                 anchors.top: parent.top
                 anchors.bottom: parent.bottom
                 spacing: 10
-                visible: !bigScreen.isOverview
 
                 QGCLabel {
                     Layout.alignment: Qt.AlignVCenter
-                    text: bigScreen.currentModule.title
+                    text: bigScreen.firmwareOpen ? qsTr("固件刷写") : bigScreen.currentModule.title
                     color: BigScreenTheme.textBright
                     typographyRole: "subtitle"
                     font.weight: ScreenTools.strongFontWeight
@@ -499,7 +503,7 @@ Item {
 
                 QGCLabel {
                     Layout.alignment: Qt.AlignVCenter
-                    visible: bigScreen.hasSectionHeader
+                    visible: bigScreen.hasPageBreadcrumb
                     text: "›"
                     color: BigScreenTheme.textWeak
                     typographyRole: "subtitle"
@@ -507,7 +511,7 @@ Item {
 
                 QGCLabel {
                     Layout.alignment: Qt.AlignVCenter
-                    visible: bigScreen.hasSectionHeader
+                    visible: bigScreen.hasPageBreadcrumb
                     text: bigScreen.currentPageTitle
                     color: BigScreenTheme.text
                     typographyRole: "subtitle"
@@ -594,7 +598,7 @@ Item {
                 color: BigScreenTheme.navLine
             }
 
-            // 上半部分：分组标题 + 三个模块入口；下半部分：快捷入口。
+            // 上半部分：模块入口；下半部分：快捷入口。
             ColumnLayout {
                 anchors.left: parent.left
                 anchors.right: parent.right
@@ -622,7 +626,7 @@ Item {
 
                         required property int index
                         required property var modelData
-                        readonly property bool active: bigScreen.moduleIndex === index
+                        readonly property bool active: bigScreen.moduleIndex === index && !bigScreen.firmwareOpen
 
                         objectName: "flightBigScreen_nav_" + modelData.key
                         Layout.fillWidth: true
@@ -703,12 +707,15 @@ Item {
                     typographyRole: "caption"
                 }
 
-                // 离开控制台的真实入口：航线规划切到地面站规划视图，飞行视图即退出大屏。
-                Repeater {
-                    model: [
+            // 离开控制台的真实入口：航线规划切到地面站规划视图，飞行视图即退出大屏。
+            // 固件刷写页（含重启飞控）留在大屏内：Flight 载具不加载车辆设置视图，
+            // 规范约定的「固件刷写页由车辆设置入口访问」对 Flight 只能经由这里到达。
+            Repeater {
+                model: [
                         { kind: "plan", icon: "/InstrumentValueIcons/map.svg", label: qsTr("航线规划") },
-                        { kind: "fly", icon: "/InstrumentValueIcons/airplane.svg", label: qsTr("飞行视图") }
-                    ]
+                        { kind: "fly", icon: "/InstrumentValueIcons/airplane.svg", label: qsTr("飞行视图") },
+                        { kind: "firmware", icon: "/InstrumentValueIcons/wrench.svg", label: qsTr("固件刷写") }
+                ]
 
                     Item {
                         id: navQuick
@@ -717,12 +724,16 @@ Item {
 
                         Layout.fillWidth: true
                         Layout.preferredHeight: 38
+                        readonly property bool active: navQuick.modelData.kind === "firmware" && bigScreen.firmwareOpen
 
                         Rectangle {
                             anchors.fill: parent
                             radius: 6
                             antialiasing: true
-                            color: navQuickMouse.containsMouse ? Qt.rgba(0.06, 0.40, 0.46, 0.55) : "transparent"
+                            color: navQuick.active ? BigScreenTheme.stateFill(BigScreenTheme.accent, 0.13)
+                                 : navQuickMouse.containsMouse ? Qt.rgba(0.06, 0.40, 0.46, 0.55) : "transparent"
+                            border.width: navQuick.active ? 1 : 0
+                            border.color: Qt.rgba(0.14, 0.85, 0.88, 0.32)
                             Behavior on color { ColorAnimation { duration: 140 } }
                         }
 
@@ -735,7 +746,8 @@ Item {
                                 Layout.preferredWidth: 16
                                 Layout.preferredHeight: 16
                                 source: navQuick.modelData.icon
-                                color: navQuickMouse.containsMouse ? BigScreenTheme.accentBright
+                                color: navQuick.active ? BigScreenTheme.textBright
+                                     : navQuickMouse.containsMouse ? BigScreenTheme.accentBright
                                                                    : BigScreenTheme.textSecondary
                                 sourceSize.height: 16
                                 fillMode: Image.PreserveAspectFit
@@ -744,7 +756,8 @@ Item {
 
                             QGCLabel {
                                 text: navQuick.modelData.label
-                                color: navQuickMouse.containsMouse ? BigScreenTheme.text
+                                color: navQuick.active ? BigScreenTheme.textBright
+                                     : navQuickMouse.containsMouse ? BigScreenTheme.text
                                                                    : BigScreenTheme.textSecondary
                                 typographyRole: "body"
                                 Behavior on color { ColorAnimation { duration: 140 } }
@@ -759,6 +772,8 @@ Item {
                             onClicked: {
                                 if (navQuick.modelData.kind === "plan")
                                     bigScreen._openPlanView()
+                                else if (navQuick.modelData.kind === "firmware")
+                                    bigScreen.firmwareOpen = true
                                 else
                                     bigScreen._exitToFlyView()
                             }
@@ -770,7 +785,7 @@ Item {
         }
 
         // -------------------------------------------------------- module header
-        // 飞行准备四个子页共用这一条 54 px 固定表头：左侧模块标题与说明，右侧四个页签。
+        // 校准模块四个子页共用 54 px 表头：左侧模块标题与说明，右侧四个页签。
         // 切换页签只改变页签高亮和页面内容，表头文字、位置、高度全部不动，页面区也
         // 始终至少是完整的设计尺寸 1440 × 827（不再纵向压缩页面内容）。
         Item {
@@ -812,7 +827,7 @@ Item {
                     Layout.alignment: Qt.AlignVCenter
                     Layout.preferredWidth: 26
                     Layout.preferredHeight: 26
-                    source: bigScreen.currentModule.titleIcon ? bigScreen.currentModule.titleIcon : ""
+                    source: bigScreen.currentModule.icon
                     color: BigScreenTheme.accent
                     sourceSize.height: 26
                     fillMode: Image.PreserveAspectFit
@@ -820,7 +835,7 @@ Item {
 
                 QGCLabel {
                     Layout.alignment: Qt.AlignVCenter
-                    text: bigScreen.currentModuleTitleText
+                    text: bigScreen.currentModule.title
                     color: BigScreenTheme.textBright
                     typographyRole: "title"
                     font.weight: ScreenTools.strongFontWeight
@@ -837,7 +852,7 @@ Item {
                     Layout.alignment: Qt.AlignVCenter
                     Layout.fillWidth: true
                     Layout.maximumWidth: 620
-                    text: bigScreen.currentModuleDescText
+                    text: bigScreen.currentModule.titleDesc ?? ""
                     color: BigScreenTheme.textSecondary
                     typographyRole: "body"
                     elide: Text.ElideRight
@@ -982,37 +997,19 @@ Item {
     /// `--bigscreen-capture <dir>` renders every module page at 1672x941 and exits.
     /// Used by the local visual-regression harness; has no effect in normal runs.
     property string _captureDirectory: ""
-    property var _captureList: []
+    // Capture the four variants of the sensor page before the other pages.
+    readonly property var _captureList: [
+        { name: "sensors_gyro", module: 0, page: 0, sensor: 0 },
+        { name: "sensors_accel", module: 0, page: 0, sensor: 1 },
+        { name: "sensors_mag", module: 0, page: 0, sensor: 2 },
+        { name: "sensors_baro", module: 0, page: 0, sensor: 3 },
+        { name: "radio", module: 0, page: 1, sensor: -1 },
+        { name: "modes", module: 0, page: 2, sensor: -1 },
+        { name: "safety", module: 0, page: 3, sensor: -1 },
+        { name: "parameters", module: 1, page: 0, sensor: -1 }
+    ]
     property int _captureCursor: 0
     property int _captureWaitTicks: 0
-
-    function _captureNames() {
-        return ["overview", "sensors_gyro", "sensors_accel", "sensors_mag", "sensors_baro",
-                "radio", "modes", "safety", "parameters"]
-    }
-
-    function _capturePages() {
-        // Sensor calibration is one page with four variants; capture all four.
-        const result = [
-            { module: 0, page: 0, sensor: -1 },
-            { module: 1, page: 0, sensor: 0 },
-            { module: 1, page: 0, sensor: 1 },
-            { module: 1, page: 0, sensor: 2 },
-            { module: 1, page: 0, sensor: 3 }
-        ]
-        for (let pageIdx = 1; pageIdx < 4; ++pageIdx) {
-            result.push({ module: 1, page: pageIdx, sensor: -1 })
-        }
-        for (let moduleIdx = 2; moduleIdx < modules.length; ++moduleIdx) {
-            const moduleData = modules[moduleIdx]
-            const pageCount = moduleData.tabPages && moduleData.tabPages.length > 0
-                              ? moduleData.tabPages.length : 1
-            for (let pageIdx = 0; pageIdx < pageCount; ++pageIdx) {
-                result.push({ module: moduleIdx, page: pageIdx, sensor: -1 })
-            }
-        }
-        return result
-    }
 
     function _startCaptureIfRequested() {
         const args = Qt.application.arguments
@@ -1026,7 +1023,6 @@ Item {
             }
             if (directory !== "") {
                 _captureDirectory = directory.replace(/\\/g, "/")
-                _captureList = _capturePages()
                 _captureCursor = 0
                 captureWaitTimer.start()
                 return
@@ -1043,14 +1039,8 @@ Item {
         _captureRetryTicks = 0
         moduleIndex = entry.module
         pageIndex = entry.page
-        if (entry.sensor !== undefined && entry.sensor >= 0) {
-            sensorCaptureIndex = entry.sensor
-        }
         captureDelayTimer.restart()
     }
-
-    /// Sensor variant requested by the capture harness (-1 = keep page default).
-    property int sensorCaptureIndex: -1
 
     /// Optional `--bigscreen-capture-viewport WxH`: render the whole console (including
     /// the letterbox background) at an explicit logical viewport size instead of the
@@ -1080,24 +1070,14 @@ Item {
     }
 
     function _captureCurrentPage() {
-        if (sensorCaptureIndex >= 0 && pageLoader.item &&
+        const sensor = _captureList[_captureCursor].sensor
+        if (sensor >= 0 && pageLoader.item &&
             pageLoader.item.sensorIndex !== undefined) {
-            pageLoader.item.sensorIndex = sensorCaptureIndex
+            pageLoader.item.sensorIndex = sensor
         }
         // Switching the sensor variant re-lays out its cards; grab only once the layouts
         // have polished, so the PNG shows the settled frame an operator actually sees.
         capturePolishTimer.restart()
-    }
-
-    /// Expected page object for the current capture slot. Guards against a slow page
-    /// load or a sensor-variant switch saving the previous page under the next name.
-    function _capturePageObjectName(index) {
-        const names = _captureNames()
-        if (index < 0 || index >= names.length)
-            return ""
-        const name = names[index]
-        return name.indexOf("sensors_") === 0 ? "bigScreen_sensorsPage"
-                                              : ("bigScreen_" + name + "Page")
     }
 
     property int _captureRetryTicks: 0
@@ -1106,14 +1086,9 @@ Item {
         const item = pageLoader.item
         if (!item)
             return false
-        const expected = _capturePageObjectName(_captureCursor)
-        if (expected !== "" && item.objectName !== expected)
-            return false
-        if (sensorCaptureIndex >= 0 && item.sensorIndex !== undefined
-                && item.sensorIndex !== sensorCaptureIndex) {
-            return false
-        }
-        return true
+        const entry = _captureList[_captureCursor]
+        const expected = entry.sensor >= 0 ? "bigScreen_sensorsPage" : ("bigScreen_" + entry.name + "Page")
+        return item.objectName === expected && (entry.sensor < 0 || item.sensorIndex === entry.sensor)
     }
 
     function _grabCurrentPage() {
@@ -1126,11 +1101,10 @@ Item {
             return
         }
         _captureRetryTicks = 0
-        const names = _captureNames()
+        const entry = _captureList[_captureCursor]
         const viewport = captureViewportSize
         const suffix = viewport.width > 0 ? ("_" + viewport.width + "x" + viewport.height) : ""
-        const path = _captureDirectory + "/" + (_captureCursor < names.length ? names[_captureCursor]
-                                                                            : ("page" + _captureCursor)) + suffix + ".png"
+        const path = _captureDirectory + "/" + entry.name + suffix + ".png"
         if (viewport.width > 0) {
             bigScreen.grabToImage(function(result) {
                 result.saveToFile("file:///" + path)

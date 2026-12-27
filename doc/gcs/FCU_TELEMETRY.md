@@ -35,6 +35,18 @@ The Configure sidebar also provides a dedicated **存储卡** page (`FlightStora
 
 The **云台** page (`FlightGimbal.qml`) reuses `Vehicle.gimbalController` and the MAVLink Gimbal Manager protocol; it is not part of FCU telemetry. It displays discovered devices and live attitude, requires explicit local primary-control ownership before enabling commands, and disables takeover when another controller owns the device. Communication loss clears cached ownership and invalidates both manager-status and attitude-status receive timestamps in GimbalController; a fresh manager-status message is required after recovery to confirm ownership, and a fresh attitude-status message is required before attitude commands can be enabled again. GIMBAL_MANAGER_STATUS uses a 6500 ms monotonic receive-age limit (including the 5 s low-rate fallback plus margin), while GIMBAL_DEVICE_ATTITUDE_STATUS uses 3500 ms. Either stale stream blocks attitude commands; stale attitude values are hidden even if vehicle heartbeats continue. MockLink implements Configure parameter values 0/−1/−2/−3 and rejects non-owner attitude commands.
 
+## Flight-map heading and magnetic compass
+
+The map's vehicle marker uses the `heading` Fact from the flight controller's
+MAVLink attitude stream. The right-hand telemetry compass uses the separate
+`magneticHeading` Fact. Flight sends calibrated body-frame magnetic measurements
+in the three magnetic fields of MAVLink `HIGHRES_IMU` (gauss). QGroundControl
+uses recent roll and pitch to compensate for tilt and displays the angle
+relative to magnetic north. Its arrow and degree label use the same value.
+The arrow is hidden and the label shows a dash when the link is lost or a
+valid magnetic heading is unavailable. The magnetic reading expires after
+1.5 seconds without an update.
+
 ## QML access
 
 The per-vehicle FactGroup is exposed as:
@@ -303,7 +315,7 @@ with the corresponding bit rather than interpreting a zero as a valid value.
 
 ## Big-screen console data mapping (2026-12-10)
 
-The current dashboard is `src/FlightBigScreen/` (six pages / three modules, 1672 x 941
+The current dashboard is `src/FlightBigScreen/` (five pages across two modules, 1672 x 941
 design canvas). Older pages `FlightTelemetry.qml`, `FlightSensors.qml`,
 `FlightRadio.qml`, `FlightStorage.qml`, `FlightGimbal.qml` and the old diagnostics
 specification are retired; they are kept in Git history only.
@@ -312,19 +324,15 @@ Every dynamic value on the console is bound to one of these sources:
 
 | Console area | Source |
 | --- | --- |
-| Flight and arm state, mode, failsafe, mission state | Vehicle state and mode from standard MAVLink; firmware mode code, failsafe and mission state from `FCU_OPERATION_STATUS` |
-| Attitude gauge, altitude, ground/climb speed, distance to home | standard `ATTITUDE`, `GLOBAL_POSITION_INT`, `VFR_HUD`, `HOME_POSITION` via Vehicle Facts |
-| Battery percent/voltage/current | `BATTERY_STATUS` / `SYS_STATUS` via Vehicle battery Facts |
+| Flight mode and battery percentage in the header | Standard MAVLink via Vehicle and battery Facts |
 | GPS fix/satellites/HDOP | `GPS_RAW_INT` / `GPS_STATUS` via Vehicle GPS Facts |
-| System health | FCU failsafe level, per-sensor health, navigation capability/sample age and GCS link state, plus battery percentage |
-| Alert list | `FCU_EVENT` (`recentEvents`, bounded 64, GCS receive order) |
-| Link chips | Fresh `FCU_LINK_STATUS.linkStatuses` for the matching RC or GCS kind. Bits 8/9/10 gate RSSI, link quality and loss |
-| Calibration cards | `FlightSensorsComponent` session state and `FCU_SENSOR_METRICS`, with independent `sensorMetricsAvailable` / `familyStale.sensorMetrics` and signed barometer drift |
+| Receiver link | Fresh RC entries in `FCU_LINK_STATUS.linkStatuses`. Bits 8/9/10 gate RSSI, link quality and loss |
+| Calibration cards | `FlightSensorsComponent` session state, downloaded `CAL_*` Facts and fresh `FCU_SENSOR_METRICS`. Each derived reading requires its validity bit |
+| Sensor sampling diagnostics | Fresh `FCU_SENSOR_HEALTH`: instance 1 for IMU (gyro and accelerometer), 2 for magnetometer and 3 for barometer. Counters represent isolation events and rejected samples since boot |
 | RC monitor / channel binding | `RC_CHANNELS` via `FlightRadioComponent.rcMonitor`; binding/reverse/mode channel from `firmwareParameters` (`RC_MODE_CH`, `RC_AUX_6..16`, `RC_REV_1..4`) |
 | Mode mapping | `firmwareParameters.RC_MODE_1..6` with firmware PWM thresholds and the fresh FCU operation mode code |
 | Safety and pre-arm | `SAF_*` Facts, recently reported `prearmChecks`, and separately freshness-gated control and actuator status |
 | Parameter center | `ParameterEditorController` over the firmware parameter protocol (49 exposed tuning entries) |
-| Mission route/progress | FlyView `MissionController` plan + `FCU_OPERATION_STATUS.mission_state` |
 
 `FlightTelemetryFactGroup.firmwareParameters` is a read-only `QVariantMap` mirror of the
 firmware parameter Facts registered for the active vehicle (prefixes `RC_`, `CAL_`,
@@ -343,3 +351,25 @@ firmware `FCU_*` frames; its standard MAVLink traffic is synthesized from the sa
 firmware runtime snapshots by `ground_station.c` (including a latched SIL launch
 home), so a screenshot of the live console demonstrates firmware-driven values for
 the FCU families and simulated standard telemetry, not H723 hardware evidence.
+
+## Flight actions and plan synchronization
+
+The Flight plugin enables remote arm/disarm and guided actions for an identified
+Host SIL or a native Flight link with confirmed MAVLink signing and mission
+capabilities. Native Flight publishes the FMS landed state via `EXTENDED_SYS_STATE`
+and the committed mission progress via `MISSION_CURRENT` and `MISSION_ITEM_REACHED`.
+The Fly view uses the reported loaded, running and paused states to select mission
+actions. The Host SIL takeoff phase is displayed as `Takeoff`.
+
+In Fly View, map following is enabled by default. Dragging or zooming suspends
+automatic centering for 10 seconds after the gesture. Mission downloads leave
+the viewport in place while the map follows the active vehicle or it is flying.
+Flight uses fused global position while fresh and falls back to a valid 3D GNSS
+fix after a two-second interruption. The map holds its last center if neither
+position stream stays current.
+
+On a disarmed vehicle, the explicit clear action removes the onboard plan. Native
+signed Flight exposes the mission, fence and rally-point types independently, and
+uploading a plan with an empty layer leaves that layer on the vehicle. An uploaded
+fence adds limits to the board configuration. Rally points are available for plan
+transfer, while automatic return continues to use the vehicle's Home.

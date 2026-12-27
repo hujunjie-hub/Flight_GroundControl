@@ -97,6 +97,7 @@ QGC_LOGGING_CATEGORY(VehicleLog, "Vehicle.Vehicle")
 #define REQUEST_OPERATOR_CONTROL_ALLOW_TAKEOVER_TIMEOUT_MSECS 10000
 
 const QString guided_mode_not_supported_by_vehicle = QObject::tr("Guided mode not supported by Vehicle.");
+static constexpr int kFlightPositionTimeoutMs = 2000;
 
 // Standard connected vehicle
 Vehicle::Vehicle(LinkInterface*             link,
@@ -228,6 +229,15 @@ void Vehicle::stopTrackingFirmwareVehicleTypeChanges(void)
 void Vehicle::_commonInit(LinkInterface* link)
 {
     _firmwarePlugin = FirmwarePluginManager::instance()->firmwarePluginForAutopilot(_firmwareType, _vehicleType);
+
+    _flightPositionTimeout.setSingleShot(true);
+    _flightPositionTimeout.setInterval(kFlightPositionTimeoutMs);
+    connect(&_flightPositionTimeout, &QTimer::timeout, this, [this]() {
+        if (_firmwarePlugin->flightConfigurationLayout() && _coordinate.isValid()) {
+            _coordinate = QGeoCoordinate();
+            emit coordinateChanged(_coordinate);
+        }
+    });
 
     connect(_firmwarePlugin, &FirmwarePlugin::toolIndicatorsChanged, this, &Vehicle::toolIndicatorsChanged);
 
@@ -907,7 +917,11 @@ void Vehicle::_handleGpsRawInt(mavlink_message_t& message)
 
     _gpsRawIntMessageAvailable = true;
 
-    if (gpsRawInt.fix_type < GPS_FIX_TYPE_3D_FIX && !_globalPositionIntMessageAvailable) {
+    const bool flight = _firmwarePlugin->flightConfigurationLayout();
+    const bool hasFusedPosition = flight ? _flightGlobalPositionAge.isValid() &&
+                                             !_flightGlobalPositionAge.hasExpired(kFlightPositionTimeoutMs)
+                                         : _globalPositionIntMessageAvailable;
+    if (gpsRawInt.fix_type < GPS_FIX_TYPE_3D_FIX && !hasFusedPosition) {
         if (_coordinate.isValid()) {
             _coordinate = QGeoCoordinate();
             emit coordinateChanged(_coordinate);
@@ -919,8 +933,14 @@ void Vehicle::_handleGpsRawInt(mavlink_message_t& message)
     }
 
     if (gpsRawInt.fix_type >= GPS_FIX_TYPE_3D_FIX) {
-        if (!_globalPositionIntMessageAvailable) {
+        if (!hasFusedPosition) {
             QGeoCoordinate newPosition(gpsRawInt.lat  / (double)1E7, gpsRawInt.lon / (double)1E7, gpsRawInt.alt  / 1000.0);
+            if (flight && !newPosition.isValid()) {
+                return;
+            }
+            if (flight) {
+                _flightPositionTimeout.start();
+            }
             if (newPosition != _coordinate) {
                 _coordinate = newPosition;
                 emit coordinateChanged(_coordinate);
@@ -951,12 +971,20 @@ void Vehicle::_handleGlobalPositionInt(mavlink_message_t& message)
 
     // ArduPilot sends bogus GLOBAL_POSITION_INT messages with lat/lat 0/0 even when it has no gps signal
     // Apparently, this is in order to transport relative altitude information.
-    if (globalPositionInt.lat == 0 && globalPositionInt.lon == 0) {
+    const bool flight = _firmwarePlugin->flightConfigurationLayout();
+    if (!flight && globalPositionInt.lat == 0 && globalPositionInt.lon == 0) {
         return;
     }
 
-    _globalPositionIntMessageAvailable = true;
     QGeoCoordinate newPosition(globalPositionInt.lat  / (double)1E7, globalPositionInt.lon / (double)1E7, globalPositionInt.alt  / 1000.0);
+    if (!newPosition.isValid()) {
+        return;
+    }
+    _globalPositionIntMessageAvailable = true;
+    if (flight) {
+        _flightGlobalPositionAge.start();
+        _flightPositionTimeout.start();
+    }
     if (newPosition != _coordinate) {
         _coordinate = newPosition;
         emit coordinateChanged(_coordinate);
@@ -1515,6 +1543,9 @@ QGeoCoordinate Vehicle::homePosition()
 
 void Vehicle::setArmed(bool armed, bool showError)
 {
+    if (!_vehicleSupports || !_vehicleSupports->remoteArmDisarm()) {
+        return;
+    }
     // We specifically use COMMAND_LONG:MAV_CMD_COMPONENT_ARM_DISARM since it is supported by more flight stacks.
     sendMavCommand(_defaultComponentId,
                    MAV_CMD_COMPONENT_ARM_DISARM,
@@ -3061,6 +3092,12 @@ void Vehicle::sendJoystickDataThreadSafe(float roll, float pitch, float yaw, flo
         return;
     }
 
+    if (!_firmwarePlugin->supportsManualControlInput()) {
+        // The firmware has no operator-input channel: stick data would be dropped or, worse,
+        // misread. Nothing is sent for such firmware.
+        return;
+    }
+
     mavlink_message_t message;
 
     float axesScaling = 1.0 * 1000.0;
@@ -3118,6 +3155,10 @@ void Vehicle::sendJoystickAuxRcOverrideThreadSafe(const std::array<uint16_t, kAu
     }
 
     if (sharedLink->linkConfiguration()->isHighLatency()) {
+        return;
+    }
+
+    if (!_firmwarePlugin->supportsManualControlInput()) {
         return;
     }
 

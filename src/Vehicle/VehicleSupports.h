@@ -22,13 +22,13 @@ public:
     Q_PROPERTY(bool motorInterference               READ motorInterference              CONSTANT)
     Q_PROPERTY(bool smartRTL                        READ smartRTL                       CONSTANT)
     Q_PROPERTY(bool terrainFrame                    READ terrainFrame                   NOTIFY terrainFrameChanged)
-    Q_PROPERTY(bool guidedMode                      READ guidedMode                     CONSTANT)
-    Q_PROPERTY(bool pauseVehicle                    READ pauseVehicle                   CONSTANT)
+    Q_PROPERTY(bool guidedMode                      READ guidedMode                     NOTIFY planActionsChanged)
+    Q_PROPERTY(bool pauseVehicle                    READ pauseVehicle                   NOTIFY planActionsChanged)
     Q_PROPERTY(bool orbitMode                       READ orbitMode                      CONSTANT)
     Q_PROPERTY(bool roiMode                         READ roiMode                        CONSTANT)
-    Q_PROPERTY(bool takeoffMissionCommand           READ takeoffMissionCommand          CONSTANT)
-    Q_PROPERTY(bool guidedTakeoffWithAltitude       READ guidedTakeoffWithAltitude      CONSTANT)
-    Q_PROPERTY(bool guidedTakeoffWithoutAltitude    READ guidedTakeoffWithoutAltitude   CONSTANT)
+    Q_PROPERTY(bool takeoffMissionCommand           READ takeoffMissionCommand          NOTIFY planActionsChanged)
+    Q_PROPERTY(bool guidedTakeoffWithAltitude       READ guidedTakeoffWithAltitude      NOTIFY planActionsChanged)
+    Q_PROPERTY(bool guidedTakeoffWithoutAltitude    READ guidedTakeoffWithoutAltitude   NOTIFY planActionsChanged)
     Q_PROPERTY(bool changeHeading                   READ changeHeading                  CONSTANT)
     Q_PROPERTY(bool gotoLocation                    READ gotoLocation                   CONSTANT)
     Q_PROPERTY(bool changeAltitude                  READ changeAltitude                 CONSTANT)
@@ -45,6 +45,8 @@ public:
     Q_PROPERTY(double missionAltitudeSliderMaximum READ missionAltitudeSliderMaximum CONSTANT)
     Q_PROPERTY(bool missionRelativeAltitudeOnly     READ missionRelativeAltitudeOnly    CONSTANT)
     Q_PROPERTY(bool missionClear                    READ missionClear                   NOTIFY planActionsChanged)
+    Q_PROPERTY(bool remoteArmDisarm                 READ remoteArmDisarm                NOTIFY planActionsChanged)
+    Q_PROPERTY(bool manualControlInput              READ manualControlInput             CONSTANT)
 
     bool throttleModeCenterZero() const;
     bool negativeThrust() const;
@@ -76,6 +78,8 @@ public:
     double missionAltitudeSliderMaximum() const;
     bool missionRelativeAltitudeOnly() const;
     bool missionClear() const;
+    bool remoteArmDisarm() const;
+    bool manualControlInput() const;
 
 signals:
     void terrainFrameChanged();

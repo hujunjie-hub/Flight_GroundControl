@@ -30,11 +30,9 @@ ApplicationWindow {
     rightPadding:  0
 
     Component.onCompleted: {
-        // Publish the objects the Flight big-screen console needs (the console is
-        // loaded from a separate component context, where the `mainWindow` id is not
-        // visible).
+        // The Flight console is loaded in a separate context and uses the bridge
+        // to switch between the flight and plan views.
         FlightConsoleBridge.appWindow = mainWindow
-        FlightConsoleBridge.missionController = flyView.planController.missionController
 
         // Start the sequence of first run prompt(s)
         firstRunPromptManager.nextPrompt()

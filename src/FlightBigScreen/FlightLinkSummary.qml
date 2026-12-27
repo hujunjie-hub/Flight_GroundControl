@@ -5,7 +5,7 @@ import QtQuick
 import QGroundControl
 import QGroundControl.FlightBigScreen
 
-/// Read-only FCU link summary for the console.
+/// Read-only FCU receiver link summary for the console.
 ///
 /// The Flight firmware marks RSSI / link-quality / packet-loss fields valid only
 /// when the matching `validity_mask` bit is set (VALIDITY_RSSI_VALID = bit 8,
@@ -26,41 +26,14 @@ QtObject {
         onTriggered: summary._ageTick++
     }
 
-    readonly property var _statuses: {
+    readonly property var rcStatus: {
         summary._ageTick
-        return summary._connected && summary._telemetry ? summary._telemetry.linkStatuses : []
-    }
-
-    function _statusForKind(kind) {
-        for (const status of summary._statuses) {
-            if (status.linkKind === kind && status.receiveAgeMs >= 0 && status.receiveAgeMs <= 5500)
+        if (!summary._connected || !summary._telemetry)
+            return null
+        for (const status of summary._telemetry.linkStatuses) {
+            if (status.linkKind === 1 && status.receiveAgeMs >= 0 && status.receiveAgeMs <= 5500)
                 return status
         }
         return null
     }
-
-    readonly property var primaryStatus: summary._statusForKind(2)
-    readonly property var rcStatus: summary._statusForKind(1)
-
-    // --------------------------------------------------- validity gating
-    readonly property bool qualityValid: {
-        if (!primaryStatus || primaryStatus.validityMask === undefined) return false
-        return (Number(primaryStatus.validityMask) & (1 << 9)) !== 0
-    }
-    readonly property bool rssiValid: {
-        if (!primaryStatus || primaryStatus.validityMask === undefined) return false
-        return (Number(primaryStatus.validityMask) & (1 << 8)) !== 0
-    }
-
-    // ---------------------------------------------------------- values
-    readonly property int qualityPermille: qualityValid ? Number(primaryStatus.linkQualityPermille) : -1
-    readonly property int rssiDbm: rssiValid ? Number(primaryStatus.rssiDbm) : 0
-
-    readonly property string qualityText: (qualityPermille >= 0 && qualityPermille <= 1000)
-        ? Math.round(qualityPermille / 10) + "%" : qsTr("未提供")
-    readonly property string rssiText: rssiValid ? (rssiDbm + " dBm") : qsTr("未提供")
-
-    /// 0..1 level for bar graphics; negative when not provided.
-    readonly property real qualityLevel: (qualityPermille >= 0 && qualityPermille <= 1000)
-        ? qualityPermille / 1000 : -1
 }

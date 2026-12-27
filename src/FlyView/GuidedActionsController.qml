@@ -127,16 +127,23 @@ Item {
     property bool   _initialConnectComplete:    _activeVehicle ? _activeVehicle.initialConnectComplete : false
 
     property bool showEmergenyStop:         _guidedActionsEnabled && !_hideEmergenyStop && _vehicleArmed && _vehicleFlying && _activeVehicle && _activeVehicle.supports.emergencyStop
-    property bool showArm:                  _guidedActionsEnabled && !_vehicleArmed && _canArm
+    property bool showArm:                  _guidedActionsEnabled && !_vehicleArmed && _canArm && _activeVehicle.supports.remoteArmDisarm
     property bool showForceArm:             _guidedActionsEnabled && !_vehicleArmed && _activeVehicle && _activeVehicle.supports.forceArm
-    property bool showDisarm:               _guidedActionsEnabled && _vehicleArmed && !_vehicleFlying
+    property bool showDisarm:               _guidedActionsEnabled && _vehicleArmed && !_vehicleFlying &&
+                                            _activeVehicle && _activeVehicle.supports.remoteArmDisarm
 
     property bool showRTL:                  _guidedActionsEnabled && _activeVehicle && _vehicleArmed && _activeVehicle.supports.guidedMode && _vehicleFlying && !_vehicleInRTLMode
-    property bool showTakeoff:              _guidedActionsEnabled && _activeVehicle && (_activeVehicle.supports.guidedTakeoffWithAltitude || _activeVehicle.supports.guidedTakeoffWithoutAltitude) && !_vehicleFlying && _canTakeoff
+    property bool showTakeoff:              _guidedActionsEnabled && _activeVehicle && (_activeVehicle.supports.guidedTakeoffWithAltitude || _activeVehicle.supports.guidedTakeoffWithoutAltitude) && !_vehicleFlying && _canTakeoff && (!_flightVehicle || _vehicleArmed)
     property bool showLand:                 _guidedActionsEnabled && _activeVehicle && _activeVehicle.supports.guidedMode && _vehicleArmed && !_activeVehicle.fixedWing && !_vehicleInLandMode
-    property bool showStartMission:         _guidedActionsEnabled && _missionAvailable && !_missionActive && !_vehicleFlying && _canStartMission
-    property bool showContinueMission:      _guidedActionsEnabled && _missionAvailable && !_missionActive && _vehicleArmed && _vehicleFlying && (_currentMissionIndex < _visualItemsCount - 1)
-    property bool showPause:                _guidedActionsEnabled && _activeVehicle && _vehicleArmed && _activeVehicle.supports.pauseVehicle && _vehicleFlying && !_vehiclePaused && !_fixedWingOnApproach
+    property bool showStartMission:         _guidedActionsEnabled && _missionAvailable && !_missionActive && _canStartMission &&
+                                            (_flightVehicle ? _activeVehicle.supports.guidedMode && _flightMissionState === 1 &&
+                                             (_vehicleArmed || (_activeVehicle.supports.takeoffMissionCommand &&
+                                                               !!missionController.takeoffMissionItem)) : !_vehicleFlying)
+    property bool showContinueMission:      _guidedActionsEnabled && _missionAvailable && _vehicleArmed && _vehicleFlying &&
+                                            (_flightVehicle ? _activeVehicle.supports.pauseVehicle && _flightMissionState === 3 :
+                                             !_missionActive && _currentMissionIndex < _visualItemsCount - 1)
+    property bool showPause:                _guidedActionsEnabled && _activeVehicle && _vehicleArmed && _activeVehicle.supports.pauseVehicle && _vehicleFlying && !_fixedWingOnApproach &&
+                                            (_flightVehicle ? _flightMissionState === 2 : !_vehiclePaused)
     property bool showChangeAlt:            _guidedActionsEnabled && _activeVehicle && _vehicleFlying && _activeVehicle.supports.changeAltitude && _vehicleArmed && !_missionActive
     property bool showChangeLoiterRadius:   _guidedActionsEnabled && _activeVehicle && _vehicleFlying && _activeVehicle.supports.changeLoiterRadius && _vehicleArmed && !_missionActive && _vehicleInFwdFlight && fwdFlightGotoMapCircle.visible
     property bool showChangeSpeed:          _guidedActionsEnabled && _activeVehicle && _vehicleFlying && _activeVehicle.supports.changeSpeed && _vehicleArmed && !_missionActive && _speedLimitsAvailable
@@ -155,11 +162,14 @@ Item {
     property bool showResumeMission:    _activeVehicle && !_vehicleArmed && _vehicleWasFlying && _missionAvailable &&
                                         !_flightMissionCompleted && _resumeMissionIndex > 0 && (_resumeMissionIndex < _visualItemsCount - 2)
 
-    readonly property bool _flightMissionCompleted: {
+    readonly property bool _flightVehicle: _activeVehicle && _activeVehicle.supports.flightConfigurationLayout
+    readonly property int _flightMissionState: {
         const telemetry = _activeVehicle ? _activeVehicle.flightTelemetry : null
-        return !!telemetry && telemetry.factExists("missionState") &&
-               telemetry.getFact("missionState").rawValue === 5 // Flight MISSION_STATE_COMPLETED
+        // Flight FMS: 1 loaded, 2 running, 3 paused, 5 completed.
+        return telemetry && telemetry.familyStale.operation === false && telemetry.factExists("missionState") ?
+                    telemetry.getFact("missionState").rawValue : -1
     }
+    readonly property bool _flightMissionCompleted: _flightMissionState === 5
 
     property bool guidedUIVisible:          confirmDialog.visible
 
@@ -447,7 +457,7 @@ Item {
         case actionStartMission:
             showImmediate = false
             confirmDialog.title = startMissionTitle
-            confirmDialog.message = startMissionMessage
+            confirmDialog.message = _flightVehicle && _vehicleArmed ? qsTr("Start the uploaded mission") : startMissionMessage
             confirmDialog.hideTrigger = Qt.binding(function() { return !showStartMission })
             break;
         case actionMVStartMission:

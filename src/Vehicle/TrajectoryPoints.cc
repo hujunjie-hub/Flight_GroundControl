@@ -10,6 +10,10 @@ TrajectoryPoints::TrajectoryPoints(Vehicle* vehicle, QObject* parent)
 
 void TrajectoryPoints::_vehicleCoordinateChanged(QGeoCoordinate coordinate)
 {
+    if (!coordinate.isValid()) {
+        return;
+    }
+
     // The goal of this algorithm is to limit the number of trajectory points whic represent the vehicle path.
     // Fewer points means higher performance of map display.
 

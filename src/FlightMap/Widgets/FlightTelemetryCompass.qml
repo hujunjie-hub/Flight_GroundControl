@@ -196,6 +196,10 @@ Item {
         dialScale:                Math.min(1, size / (panel._fontHeight * 8))
         northColor:               panel._accent
         headingLabelOffset:       0.69
+        lockNoseUp:               false
+        heading:                  panel._live ? panel._vehicle.magneticHeading.rawValue : NaN
+        Accessible.role:          Accessible.StaticText
+        Accessible.name:          qsTr("Magnetic heading %1").arg(compass._headingText)
         color:                    panel._dial
         border.color:             panel._line
         border.width:             1

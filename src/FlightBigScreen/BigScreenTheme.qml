@@ -17,7 +17,6 @@ Item {
     readonly property color pageDeep: "#041219"
     readonly property color pageBase: "#061820"
     readonly property color pageGlow: "#04323C"
-    readonly property color topBar: "#041A21"
     readonly property color topBarLine: "#014A57"
     readonly property color navBase: "#071C25"
     readonly property color navLine: "#01434F"
@@ -44,7 +43,6 @@ Item {
     readonly property color red: "#F25C5C"
     readonly property color purple: "#B47CFF"
     readonly property color blue: "#52A9FF"
-    readonly property color orange: "#FF9B3D"
 
     readonly property color text: "#E3F6FA"
     readonly property color textSecondary: "#A9CDD6"
@@ -66,26 +64,17 @@ Item {
     readonly property real panelHeaderHeight: 40
     readonly property real panelHeaderIcon: 18
 
-    // Shared page frame. Every page is hosted in the same 1440 px wide area to the
-    // right of the side navigation and uses the same outer margin and gutter, so the
-    // card edges line up across pages.
-    readonly property real pageWidth: designWidth - navWidth
+    // Shared page margins and gutter align card edges across pages.
     readonly property real pageMargin: 16
     readonly property real gutter: 14
-    /// Fixed header above a preparation sub-page (module title + page tabs).
+    /// Fixed header above the calibration module's pages.
     readonly property real moduleHeaderHeight: 54
-    /// Design height of the page area: overview and parameters sit directly below the
-    /// top bar, the preparation sub-pages below the module header. A taller-than-16:9 window
-    /// hands pages extra height on top of these; pages compare their own height with them.
-    readonly property real pageHeight: designHeight - topBarHeight
-    readonly property real preparePageHeight: pageHeight - moduleHeaderHeight
     /// The canvas keeps the 941 px design height and grows only by the window's
     /// real extra height (bounded below), so a 16:10 / 5:3 window is filled by
     /// letting the page area get taller instead of stretching the whole canvas.
     readonly property real maxExtraHeight: designHeight * 0.25
 
-    // Card border used by the overview / preparation cards (one step brighter than
-    // the default panel border so that cards read as separate surfaces).
+    // A brighter border for nested cards.
     readonly property color cardBorder: "#16464F"
 
     // Shared control surfaces and action gradients. Pages used to carry their own

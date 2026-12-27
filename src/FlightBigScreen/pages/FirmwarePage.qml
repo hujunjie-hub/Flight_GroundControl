@@ -17,8 +17,8 @@ import QGroundControl.FlightBigScreen
 /// - 无页面统一标题行；最外层大卡 x=27 y=34 w=1618 h=746，底部 780 以下留给波浪装饰；
 /// - 大卡标题带：64x71 六边形芯片图标 + 「固件刷写」+ 竖分隔线 + 副标题，底部分隔线 y=128；
 /// - 三张信息卡 y=147：刷写工具 x=53 w=462、固件文件 x=535 w=700、刷写信息 x=1255 w=365 h=248；
-/// - 刷写进度卡 x=53 y=317 w=1181 h=338：5 步步骤条、进度条、百分比、已用时间/已写入；
-/// - 底部三按钮 y=693 h=74 水平居中：开始刷写 x=364 w=342、暂停 x=738 w=260、取消 x=1025 w=284。
+/// - 刷写进度卡 x=53 y=317 w=1181 h=338：5 步步骤条、进度条、百分比、刷写器回报的耗时与目标；
+/// - 底部操作区提供开始刷写和取消。
 /// 页面内容原点 (0,60)，尺寸 1672 x 881。
 /// 刷写工具、固件文件元数据、刷写阶段与进度全部来自真实 FlightFirmwareInstaller
 /// （STM32CubeProgrammer CLI 输出解析）；固件版本与连接状态来自真实 Vehicle 链路。
@@ -47,7 +47,6 @@ Item {
     // STM32CubeProgrammer requires the vehicle MAVLink link to be disconnected while flashing.
     readonly property bool _canFlash: root._targetReady && root._imageValid && !root._busy &&
                                       !root._linkConnected && root._programmerConfigured
-    readonly property bool _canPause: false
     readonly property bool _canCancel: root._busy
 
     /// ST-LINK 探测：STM32CubeProgrammer 需要 `sn=<24 位十六进制>` 才能连接目标。
@@ -120,7 +119,7 @@ Item {
     // --------------------------------------------------------------- formatting
     function _formatBytes(bytes) {
         const value = Number(bytes)
-        if (!isFinite(value) || value < 0) return qsTr("未提供")
+        if (!isFinite(value) || value < 0) return ""
         if (value >= 1024 * 1024) return (value / (1024 * 1024)).toFixed(1) + " MB"
         if (value >= 1024) return (value / 1024).toFixed(1) + " KB"
         return Math.round(value) + " B"
@@ -135,7 +134,7 @@ Item {
 
     function _currentFirmwareText() {
         const vehicle = root._vehicle
-        if (!vehicle) return qsTr("未连接")
+        if (!vehicle || !root._linkConnected) return ""
         const major = Number(vehicle.firmwareMajorVersion)
         const minor = Number(vehicle.firmwareMinorVersion)
         const patch = Number(vehicle.firmwarePatchVersion)
@@ -152,18 +151,12 @@ Item {
         if (root._telemetry && root._telemetry.factExists("buildSchemaMajor")) {
             const schemaMajor = root._telemetry.getFact("buildSchemaMajor")
             const schemaMinor = root._telemetry.getFact("buildSchemaMinor")
-            if (schemaMajor && schemaMinor && schemaMajor.rawValue !== null &&
-                    schemaMinor.rawValue !== null) {
+            if (schemaMajor && schemaMinor && Number(schemaMajor.rawValue) > 0 &&
+                    Number.isFinite(Number(schemaMinor.rawValue))) {
                 return qsTr("协议 %1.%2").arg(Number(schemaMajor.rawValue)).arg(Number(schemaMinor.rawValue))
             }
         }
-        return qsTr("未上报")
-    }
-
-    function _targetFirmwareText() {
-        if (!root._imageSelected) return qsTr("未选择固件")
-        return FlightFirmwareInstaller.imageVersion !== "" ? FlightFirmwareInstaller.imageVersion
-                                                           : qsTr("未提供")
+        return ""
     }
 
     function _connectionText() {
@@ -229,13 +222,7 @@ Item {
 
     function _elapsedText() {
         const match = /Time elapsed during download operation:\s*([0-9:.]+)/i.exec(FlightFirmwareInstaller.output)
-        return match ? match[1] : qsTr("未提供")
-    }
-
-    function _writtenDataText() {
-        if (FlightFirmwareInstaller.imageSizeBytes <= 0) return qsTr("未提供")
-        const written = Math.round(FlightFirmwareInstaller.imageSizeBytes * root._progress / 100)
-        return root._formatBytes(written) + " / " + root._formatBytes(FlightFirmwareInstaller.imageSizeBytes)
+        return match ? match[1] : ""
     }
 
     function _flashBlockedReason() {
@@ -248,12 +235,15 @@ Item {
     }
 
     function _imageInfoText() {
-        if (!root._imageSelected) return qsTr("未选择固件")
-        const size = FlightFirmwareInstaller.imageSizeBytes > 0
-                     ? root._formatBytes(FlightFirmwareInstaller.imageSizeBytes) : qsTr("大小未提供")
-        const date = FlightFirmwareInstaller.imageDate !== ""
-                     ? FlightFirmwareInstaller.imageDate.substring(0, 10) : qsTr("日期未提供")
-        return size + " · " + date
+        if (!root._imageSelected) return qsTr("选择本地 .bin 固件")
+        const details = []
+        if (FlightFirmwareInstaller.imageVersion !== "")
+            details.push(FlightFirmwareInstaller.imageVersion)
+        if (FlightFirmwareInstaller.imageSizeBytes > 0)
+            details.push(root._formatBytes(FlightFirmwareInstaller.imageSizeBytes))
+        if (FlightFirmwareInstaller.imageDate !== "")
+            details.push(FlightFirmwareInstaller.imageDate.substring(0, 10))
+        return details.join(" · ")
     }
 
     /// 5 步步骤条的圆心（页面坐标，取自效果图：圆点直径 44，圆心 y=421）。
@@ -687,43 +677,13 @@ Item {
             onClicked: imageDialog.open()
         }
     }
-    Rectangle {
-        x: 1068
-        y: 215
-        width: 148
-        height: 54
-        radius: 6
-        color: BigScreenTheme.controlDisabled
-        border.width: 1
-        border.color: BigScreenTheme.borderSoft
-        Row {
-            anchors.centerIn: parent
-            spacing: 7
-            QGCColoredImage {
-                width: 18
-                height: 18
-                anchors.verticalCenter: parent.verticalCenter
-                source: "/InstrumentValueIcons/inbox-download.svg"
-                color: BigScreenTheme.textDisabled
-                sourceSize.height: 18
-                fillMode: Image.PreserveAspectFit
-            }
-            QGCLabel {
-                anchors.verticalCenter: parent.verticalCenter
-                text: qsTr("下载固件")
-                color: BigScreenTheme.textDisabled
-                typographyRole: "body"
-                font.weight: ScreenTools.strongFontWeight
-            }
-        }
-    }
     QGCLabel {
         x: 561
         y: 278
         width: 660
         height: 14
         verticalAlignment: Text.AlignVCenter
-        text: root._imageSelected ? root._imageInfoText() : qsTr("下载固件需固件服务器后端（当前构建未提供），请本地选择 .bin 文件。")
+        text: root._imageInfoText()
         color: root._imageSelected ? BigScreenTheme.textWeak : BigScreenTheme.amber
         typographyRole: "micro"
         elide: Text.ElideRight
@@ -756,17 +716,19 @@ Item {
         y: 220
         width: 258
         valueWidth: 130
-        labelText: qsTr("当前固件版本：")
-        valueText: root._currentFirmwareText()
+        readonly property string currentVersion: root._currentFirmwareText()
+        visible: currentVersion !== ""
+        labelText: qsTr("当前固件版本")
+        valueText: currentVersion
     }
     InfoRow {
         x: 1288
         y: 276
         width: 258
         valueWidth: 130
-        labelText: qsTr("目标固件版本：")
-        valueText: root._targetFirmwareText()
-        valueColor: root._imageSelected ? BigScreenTheme.text : BigScreenTheme.textDisabled
+        visible: root._imageValid
+        labelText: qsTr("固件镜像大小")
+        valueText: root._formatBytes(FlightFirmwareInstaller.imageSizeBytes)
     }
     Item {
         x: 1288
@@ -897,7 +859,7 @@ Item {
         }
     }
 
-    // 进度容器：进度条 + 62% + 已用时间 / 已写入 / 刷写目标
+    // 进度容器：写入进度与刷写器实际回报。
     // 效果图：x 77..1211、y 568..691（页面 77..1211、508..631）。
     Rectangle {
         x: 77
@@ -932,103 +894,30 @@ Item {
             font.weight: ScreenTools.strongFontWeight
         }
 
-        QGCColoredImage {
-            x: 36
-            y: 81
-            width: 24
-            height: 24
-            source: "/InstrumentValueIcons/timer.svg"
-            color: BigScreenTheme.textSecondary
-            sourceSize.height: 24
-            fillMode: Image.PreserveAspectFit
-        }
-        QGCLabel {
-            x: 78
-            y: 73
-            height: 40
-            verticalAlignment: Text.AlignVCenter
-            text: qsTr("已用时间：")
-            color: BigScreenTheme.textSecondary
-            typographyRole: "body"
-        }
-        QGCLabel {
-            x: 187
-            y: 73
-            height: 40
-            verticalAlignment: Text.AlignVCenter
-            text: root._elapsedText()
-            color: BigScreenTheme.text
-            typographyRole: "body"
-            font.family: ScreenTools.fixedFontFamily
-        }
-        Rectangle {
-            x: 347
-            y: 83
-            width: 1
-            height: 22
-            color: BigScreenTheme.divider
-        }
-        QGCColoredImage {
-            x: 410
-            y: 81
-            width: 24
-            height: 24
-            source: "/InstrumentValueIcons/hard-drive.svg"
-            color: BigScreenTheme.textSecondary
-            sourceSize.height: 24
-            fillMode: Image.PreserveAspectFit
-        }
-        QGCLabel {
-            x: 452
-            y: 73
-            height: 40
-            verticalAlignment: Text.AlignVCenter
-            text: qsTr("已写入：")
-            color: BigScreenTheme.textSecondary
-            typographyRole: "body"
-        }
-        QGCLabel {
-            x: 541
-            y: 73
-            height: 40
-            verticalAlignment: Text.AlignVCenter
-            text: root._writtenDataText()
-            color: BigScreenTheme.text
-            typographyRole: "body"
-            font.family: ScreenTools.fixedFontFamily
-        }
+        RowLayout {
+            x: 31
+            y: 75
+            width: 1078
+            height: 32
+            spacing: 22
 
-        QGCColoredImage {
-            x: 896
-            y: 81
-            width: 24
-            height: 24
-            source: "/InstrumentValueIcons/target.svg"
-            color: BigScreenTheme.textSecondary
-            sourceSize.height: 24
-            fillMode: Image.PreserveAspectFit
-        }
-        QGCLabel {
-            x: 928
-            y: 73
-            height: 40
-            verticalAlignment: Text.AlignVCenter
-            text: qsTr("刷写目标：")
-            color: BigScreenTheme.textSecondary
-            typographyRole: "body"
-        }
-        QGCLabel {
-            x: 998
-            y: 73
-            width: 112
-            height: 40
-            verticalAlignment: Text.AlignVCenter
-            horizontalAlignment: Text.AlignRight
-            text: root._lastProbeTarget !== "" ? root._lastProbeTarget : qsTr("未提供")
-            color: BigScreenTheme.text
-            typographyRole: "body"
-            font.family: ScreenTools.fixedFontFamily
-            elide: Text.ElideRight
+            QGCLabel {
+                readonly property string elapsed: root._elapsedText()
+                visible: elapsed !== ""
+                text: qsTr("耗时 %1").arg(elapsed)
+                color: BigScreenTheme.textSecondary
+                typographyRole: "body"
+            }
+
+            QGCLabel {
+                visible: root._targetReady && root._lastProbeTarget !== ""
+                text: qsTr("刷写目标 %1").arg(root._lastProbeTarget)
+                color: BigScreenTheme.text
+                typographyRole: "body"
+                elide: Text.ElideRight
+            }
+
+            Item { Layout.fillWidth: true }
         }
     }
 
@@ -1055,7 +944,7 @@ Item {
         horizontalAlignment: Text.AlignHCenter
         text: root._flashBlockedReason() !== ""
               ? root._flashBlockedReason()
-              : qsTr("CubeProgrammer 不支持暂停单次刷写；取消会终止进程，目标可能半写入，需重新探测后再刷写。")
+              : qsTr("取消会终止刷写进程。若目标已部分写入，请重新探测后再刷写。")
         color: root._flashBlockedReason() !== "" ? BigScreenTheme.amber : BigScreenTheme.textWeak
         typographyRole: "micro"
         elide: Text.ElideRight
@@ -1064,7 +953,7 @@ Item {
     // --------------------------------------------------------------- 操作按钮
     // 效果图：y 753..827（页面 693..767），三个按钮整体水平居中。
     Rectangle {
-        x: 364
+        x: 522
         y: 693
         width: 342
         height: 74
@@ -1112,17 +1001,7 @@ Item {
         }
     }
     GhostButton {
-        x: 738
-        y: 693
-        width: 260
-        height: 74
-        iconSource: "/InstrumentValueIcons/pause-solid.svg"
-        label: qsTr("暂停")
-        enabledState: root._canPause
-        onClicked: {}
-    }
-    GhostButton {
-        x: 1025
+        x: 894
         y: 693
         width: 284
         height: 74

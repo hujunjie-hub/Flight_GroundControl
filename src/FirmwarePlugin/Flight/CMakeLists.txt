@@ -32,7 +32,6 @@ qt_add_resources(${CMAKE_PROJECT_NAME} flight_parameter_metadata
 qt_add_resources(${CMAKE_PROJECT_NAME} flight_configure_pages
     PREFIX "/qml/QGroundControl/FirmwarePlugin/Flight"
     FILES
-        FlightPlaceholder.qml
         FlightSummary.qml
 )
 

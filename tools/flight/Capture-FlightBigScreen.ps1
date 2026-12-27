@@ -3,7 +3,7 @@
 # ============================================================================
 #
 # 一条命令拉通：固件 Host SIL（自带 FCU_* 遥测）→ UDP → 地面站大屏，
-# 并按 1672x941 设计画布自动截取全部 9 张页面 PNG，用于数据打通复核。
+# 并按 1672x941 设计画布自动截取全部 8 张页面 PNG，用于数据打通复核。
 #
 # 用法（本仓库根目录）：
 #   pwsh tools/flight/Capture-FlightBigScreen.ps1
@@ -92,7 +92,7 @@ $qgc = Start-Process -FilePath $qgcExe -ArgumentList $qgcArgs `
     -RedirectStandardOutput (Join-Path $OutDir 'qgc.out.log') `
     -RedirectStandardError (Join-Path $OutDir 'qgc.err.log')
 
-$expectedCount = 9
+$expectedCount = 8
 $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
 while (-not $qgc.HasExited -and (Get-Date) -lt $deadline) {
     Start-Sleep -Milliseconds 500

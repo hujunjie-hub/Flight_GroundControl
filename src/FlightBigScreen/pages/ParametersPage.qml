@@ -294,8 +294,9 @@ Item {
     }
 
     function _rangeText(fact) {
-        if (!fact) return qsTr("未提供")
-        if (fact.minIsDefaultForType && fact.maxIsDefaultForType) return qsTr("未提供")
+        if (!fact || (fact.minIsDefaultForType && fact.maxIsDefaultForType)) return "—"
+        if (fact.minIsDefaultForType) return "≤ " + root._compactNumber(fact.max)
+        if (fact.maxIsDefaultForType) return "≥ " + root._compactNumber(fact.min)
         return root._compactNumber(fact.min) + " \u2013 " + root._compactNumber(fact.max)
     }
 
@@ -403,15 +404,27 @@ Item {
         }
     }
 
+    /// Flight 参数中心 safe mode：文件差异只做预览，批量上传与恢复默认值保持关闭。
+    readonly property bool _safeMode: controller.flightParameterCenterSafeMode
+
     function _applyLoadedConfiguration(file) {
-        if (controller.buildDiffFromFile(file)) {
-            const count = controller.diffSendableCount
+        if (!controller.buildDiffFromFile(file))
+            return
+        const count = controller.diffSendableCount
+        if (root._safeMode) {
+            // 先说明结果，不再弹出确认后又被控制器拒绝的「死路」对话框。
             QGroundControl.showMessageDialog(root, qsTr("加载参数配置"),
-                qsTr("已解析 %1 项可下发的参数差异，是否立即写入飞控？").arg(count),
-                Dialog.Yes | Dialog.Cancel, function() {
-                    controller.sendDiff()
-                })
+                count > 0
+                    ? qsTr("已解析 %1 项与飞控当前值不同的参数（仅预览）。Flight 参数中心不提供批量写入：请在参数列表中逐项修改并确认。").arg(count)
+                    : qsTr("文件中的参数与飞控当前值一致，没有需要预览的差异。"))
+            controller.clearDiff()
+            return
         }
+        QGroundControl.showMessageDialog(root, qsTr("加载参数配置"),
+            qsTr("已解析 %1 项可下发的参数差异，是否立即写入飞控？").arg(count),
+            Dialog.Yes | Dialog.Cancel, function() {
+                controller.sendDiff()
+            })
     }
 
     // ------------------------------------------------------- file operations
@@ -531,6 +544,7 @@ Item {
         property string label: ""
         property string iconSource: ""
         property bool enabledState: true
+        property string hint: ""
         signal clicked()
 
         radius: 6
@@ -565,10 +579,18 @@ Item {
         }
 
         MouseArea {
+            id: actionMouse
             anchors.fill: parent
-            enabled: actionButton.enabledState
-            cursorShape: Qt.PointingHandCursor
-            onClicked: actionButton.clicked()
+            hoverEnabled: true
+            enabled: actionButton.enabledState || actionButton.hint !== ""
+            cursorShape: actionButton.enabledState ? Qt.PointingHandCursor : Qt.ArrowCursor
+            ToolTip.visible: actionButton.hint !== "" && actionMouse.containsMouse
+            ToolTip.text: actionButton.hint
+            ToolTip.delay: 400
+            onClicked: {
+                if (actionButton.enabledState)
+                    actionButton.clicked()
+            }
         }
     }
 
@@ -695,7 +717,7 @@ Item {
             { icon: "/InstrumentValueIcons/bookmark-outline.svg", label: qsTr("核心参数"),
               value: root._parameterStats.total, warn: false },
             { icon: "/InstrumentValueIcons/edit-pencil.svg", label: qsTr("已修改"),
-              value: root._connected ? root._parameterStats.modified : qsTr("未提供"), warn: true },
+              value: root._connected ? root._parameterStats.modified : "—", warn: true },
             { icon: "/InstrumentValueIcons/arrow-simple-up.svg", label: qsTr("待写入"),
               value: root._pendingCount, warn: false },
             { icon: "/InstrumentValueIcons/checkmark.svg", label: qsTr("已写入"),
@@ -1051,8 +1073,7 @@ Item {
                 x: 162
                 width: 124
                 anchors.verticalCenter: parent.verticalCenter
-                text: parameterRow.fact.shortDescription !== "" ? parameterRow.fact.shortDescription
-                                                                 : qsTr("未提供")
+                text: parameterRow.fact.shortDescription
                 color: BigScreenTheme.text
                 typographyRole: "body"
                 elide: Text.ElideRight
@@ -1146,8 +1167,7 @@ Item {
                 width: 68
                 horizontalAlignment: Text.AlignRight
                 anchors.verticalCenter: parent.verticalCenter
-                text: parameterRow.fact.defaultValueAvailable ? parameterRow.fact.defaultValueString
-                                                              : qsTr("未提供")
+                text: parameterRow.fact.defaultValueAvailable ? parameterRow.fact.defaultValueString : "—"
                 color: BigScreenTheme.text
                 typographyRole: "body"
                 font.family: ScreenTools.fixedFontFamily
@@ -1206,7 +1226,7 @@ Item {
         width: 820
         visible: parameterTable.count === 0
         horizontalAlignment: Text.AlignHCenter
-        text: !root._connected ? qsTr("未连接飞行器：参数未上报")
+        text: !root._connected ? qsTr("连接飞控后读取参数")
               : !root._parametersReady ? qsTr("飞控参数列表尚未完整就绪")
               : qsTr("当前筛选条件下没有参数")
         color: BigScreenTheme.textWeak
@@ -1458,10 +1478,11 @@ Item {
         x: 1114
         y: 399
         width: 300
-        text: root._selectedFact
-              ? (root._selectedFact.name + "（" + (root._selectedFact.shortDescription !== ""
-                                                   ? root._selectedFact.shortDescription : qsTr("未提供")) + "）")
-              : qsTr("未选择参数")
+        text: {
+            const fact = root._selectedFact
+            if (!fact) return qsTr("选择参数查看详情")
+            return fact.shortDescription ? fact.name + "（" + fact.shortDescription + "）" : fact.name
+        }
         color: BigScreenTheme.text
         typographyRole: "subtitle"
         font.weight: ScreenTools.emphasisFontWeight
@@ -1471,10 +1492,18 @@ Item {
         x: 1114
         y: 427
         width: 300
-        text: root._selectedFact
-              ? (root._selectedFact.longDescription !== "" ? root._selectedFact.longDescription
-                                                           : qsTr("说明：飞控参数元数据未提供详细说明。"))
-              : qsTr("说明：请选择参数查看说明。")
+        visible: text !== ""
+        text: {
+            const fact = root._selectedFact
+            if (!fact) return ""
+            if (fact.longDescription && fact.longDescription !== fact.shortDescription)
+                return fact.longDescription
+            const range = root._rangeText(fact)
+            const details = []
+            if (fact.units) details.push(qsTr("单位 %1").arg(fact.units))
+            if (range !== "—") details.push(qsTr("范围 %1").arg(range))
+            return details.join(" · ")
+        }
         color: BigScreenTheme.textSecondary
         typographyRole: "body"
         wrapMode: Text.WordWrap
@@ -1641,7 +1670,10 @@ Item {
         height: 40
         iconSource: "/InstrumentValueIcons/refresh.svg"
         label: qsTr("修复默认")
-        enabledState: root._parametersReady && !root._writeWaiting
+        // Flight 参数中心禁止批量恢复默认值（ParameterEditorController::resetAllToDefaults 同样拒绝）。
+        enabledState: root._parametersReady && !root._writeWaiting && !root._safeMode
+        hint: root._safeMode ? qsTr("Flight 参数中心禁止批量恢复默认值，请在参数详情中逐项恢复")
+                             : (root._parametersReady ? "" : qsTr("飞控参数尚未同步完成"))
         onClicked: {
             QGroundControl.showMessageDialog(root, qsTr("恢复固件默认值"),
                 qsTr("将全部参数恢复为飞控固件默认值，是否继续？"),

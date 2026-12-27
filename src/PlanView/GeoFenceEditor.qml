@@ -303,6 +303,7 @@ Rectangle {
                     anchors.left:   parent.left
                     anchors.right:  parent.right
                     text:           qsTr("Breach Return Point")
+                    visible:        myGeoFenceController.breachReturnSupported || myGeoFenceController.breachReturnPoint.isValid
                 }
 
                 QGCButton {

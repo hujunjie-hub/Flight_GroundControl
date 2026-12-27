@@ -5,6 +5,7 @@
 #include "MultiVehicleManager.h"
 #include "Vehicle.h"
 #include "VehicleLinkManager.h"
+#include "VehicleSupports.h"
 #include "SettingsManager.h"
 #include "AppSettings.h"
 #include "JsonParsing.h"
@@ -292,7 +293,8 @@ void PlanMasterController::_sendMissionComplete(bool error)
         return;
     }
     _sendSequence = SyncSequence::GeoFence;
-    if (_geoFenceController.supported()) {
+    if (_geoFenceController.supported() &&
+            (!_managerVehicle->supports()->flightConfigurationLayout() || _geoFenceController.containsItems())) {
         qCDebug(PlanMasterControllerLog) << "PlanMasterController::sendToVehicle start GeoFence sendToVehicle";
         _geoFenceController.sendToVehicle();
     } else {
@@ -311,7 +313,8 @@ void PlanMasterController::_sendGeoFenceComplete(bool error)
         return;
     }
     _sendSequence = SyncSequence::RallyPoints;
-    if (_rallyPointController.supported()) {
+    if (_rallyPointController.supported() &&
+            (!_managerVehicle->supports()->flightConfigurationLayout() || _rallyPointController.containsItems())) {
         qCDebug(PlanMasterControllerLog) << "PlanMasterController::sendToVehicle start rally sendToVehicle";
         _rallyPointController.sendToVehicle();
     } else {
@@ -365,6 +368,10 @@ void PlanMasterController::sendToVehicle(void)
             QGC::showAppMessage(tr("The connected vehicle does not support uploading geofences."));
             return;
         }
+        if (_geoFenceController.breachReturnPoint().isValid() && !_geoFenceController.breachReturnSupported()) {
+            QGC::showAppMessage(tr("Remove the fence breach return point before uploading to Flight. Flight uses the onboard Home for return."));
+            return;
+        }
         if (_rallyPointController.containsItems() && !_rallyPointController.supported()) {
             QGC::showAppMessage(tr("The connected vehicle does not support uploading rally points."));
             return;
@@ -372,7 +379,12 @@ void PlanMasterController::sendToVehicle(void)
         qCDebug(PlanMasterControllerLog) << "PlanMasterController::sendToVehicle start mission sendToVehicle";
         _sendSequence = SyncSequence::Mission;
         emit syncInProgressChanged();
-        _missionController.sendToVehicle();
+        // Flight removes onboard plans through the explicit clear action.
+        if (_managerVehicle->supports()->flightConfigurationLayout() && !_missionController.containsItems()) {
+            _sendMissionComplete(false);
+        } else {
+            _missionController.sendToVehicle();
+        }
     }
 }
 

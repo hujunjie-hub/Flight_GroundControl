@@ -1,5 +1,6 @@
 #include "GeoFenceController.h"
 #include "Vehicle.h"
+#include "VehicleSupports.h"
 #include "ParameterManager.h"
 #include "GeoJsonHelper.h"
 #include "JsonParsing.h"
@@ -352,6 +353,11 @@ void GeoFenceController::_managerRemoveAllComplete(bool error)
 bool GeoFenceController::containsItems(void) const
 {
     return _polygons.count() > 0 || _circles.count() > 0;
+}
+
+bool GeoFenceController::breachReturnSupported() const
+{
+    return _managerVehicle && !_managerVehicle->supports()->flightConfigurationLayout();
 }
 
 bool GeoFenceController::showPlanFromManagerVehicle(void)

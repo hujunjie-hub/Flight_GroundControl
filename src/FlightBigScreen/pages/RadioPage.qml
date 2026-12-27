@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Dialogs
 import QtQuick.Layouts
 
 import QGroundControl
@@ -20,9 +21,10 @@ import QGroundControl.FlightBigScreen
 ///   * VehicleFactGroup rcRSSI —— 接收机 RSSI（255 = 未上报）；
 ///   * FlightTelemetry.rcRollNorm / rcPitchNorm / rcYawNorm / rcThrottleNorm 仅作摇杆盘备用来源；
 ///   * FlightTelemetry.firmwareParameters —— 固件参数快照：RC_MODE_CH / RC_MODE_n /
-///     RC_AUX_n / RC_REV_n 的只读真实值（功能绑定、反向、模式通道）；
-/// 固件未暴露的 RC_MIN_n / RC_MAX_n / RC_TRIM_n / RC_CAL_OK 显示「未提供」，寄存器读数、
-/// 响应曲线等无后端数据的位置一律标注未提供，不再渲染固定示意值。
+///     RC_AUX_n / RC_REV_n 的真实值（功能绑定、反向、模式通道）；
+///   * RC_REV_1..4（通道反向）与 RC_AUX_6..16（辅助开关功能）由本页经参数 Fact 写入飞控
+///     （PARAM_SET，固件仅在上锁前接受，写入后立即生效并持久化）；
+/// 行程、链路质量等读数仅在飞控提供有效数据时展示。
 Item {
     id: root
 
@@ -42,10 +44,6 @@ Item {
             return null
         const value = Number(parameters[name])
         return Number.isFinite(value) ? value : null
-    }
-    function _firmwareText(name) {
-        const value = root._firmwareValue(name)
-        return value === null ? root._unprovided : Math.round(value).toString()
     }
     /// RC_MODE_CH：0 停用，5..16 选择辅助通道作为飞行模式开关。
     readonly property int _modeChannel: {
@@ -69,7 +67,7 @@ Item {
             return qsTr("飞行模式开关")
         const aux = root._firmwareValue("RC_AUX_" + channel)
         if (aux === null)
-            return root._unprovided
+            return ""
         return aux === 0 ? qsTr("未分配") : qsTr("辅助：%1").arg(root._modeFunctionLabel(aux))
     }
     function _channelSwitchType(channel) {
@@ -78,7 +76,9 @@ Item {
         if (channel === root._modeChannel)
             return "mode"
         const aux = root._firmwareValue("RC_AUX_" + channel)
-        return aux === null || aux === 0 ? "unassigned" : "two"
+        if (aux === null)
+            return channel === 5 ? "unassigned" : "pending"
+        return aux === 0 ? "unassigned" : "two"
     }
 
     /// 在 autopilotPlugin.vehicleComponents 中查找暴露 rcMonitor 的 FlightRadioComponent。
@@ -109,14 +109,256 @@ Item {
                                      ? root._vehicle.vehicleLinkManager.communicationLost : true
     readonly property bool _armed: root._vehicle ? root._vehicle.armed : false
     readonly property bool _flying: root._vehicle ? root._vehicle.flying : false
-    readonly property bool _canCalibrate: root._connected && !root._armed && !root._flying
-                                          && !root._linkLost
+    /// 与 FlightRadioComponent 的 C++ 守卫（canCalibrateVehicle）保持一致：未解锁、未飞行、
+    /// 链路正常。按钮的可用条件必须与 C++ 一致，否则会出现点了没有反应的「死按钮」。
+    readonly property bool _controlUnlocked: root._connected && !root._armed && !root._flying
+                                              && !root._linkLost
+    /// 固件校准至少需要 4 路有效遥控输入（startCalibration / copyTrims 的 C++ 守卫）。
+    readonly property bool _rcUsable: root._rcReceiving && root._channelCount >= 4
+    readonly property bool _canStartCalibration: root._controlUnlocked && root._rcUsable &&
+                                                  root._calState !== 1
+    readonly property string _lockedReason: {
+        if (!root._connected)
+            return qsTr("未连接飞控")
+        if (root._linkLost)
+            return qsTr("链路中断")
+        if (root._armed)
+            return qsTr("飞控已解锁，需先上锁")
+        if (root._flying)
+            return qsTr("飞行中禁止校准操作")
+        if (!root._rcUsable)
+            return qsTr("遥控输入不足 4 路（当前 %1 路）").arg(root._rcReceiving ? root._channelCount : 0)
+        return ""
+    }
 
     readonly property int _calState: root._radioComponent ? root._radioComponent.calibrationState : 0
     readonly property int _calProgress: root._radioComponent ? root._radioComponent.calibrationProgress : 0
+    /// 固件经 STATUSTEXT 回传的校准/绑定提示（操作指引、失败原因）。
+    readonly property string _calDetail: root._radioComponent ? root._radioComponent.calibrationDetail : ""
 
-    /// 遥控器协议由固件固定为 CRSF/ELRS（USART3，elrs.c 只解析 CRSF 帧）。
-    readonly property string _protocolText: "CRSF"
+    // ------------------------------------------------------ RC 配置参数写入
+    /// RC_REV_n / RC_AUX_n 走飞行器参数 Fact（PARAM_SET）。固件只在上锁前接受这两类参数，
+    /// 写入后立即生效（RC_REV 每帧读取，RC_AUX 由模式映射实时读取）并持久化。
+    FactPanelController {
+        id: parameterController
+    }
+    readonly property var _parameterManager: root._vehicle ? root._vehicle.parameterManager : null
+    readonly property bool _parametersReady: root._parameterManager !== null &&
+                                             root._parameterManager.parametersReady &&
+                                             !root._parameterManager.missingParameters &&
+                                             !root._parameterManager.parameterDownloadSkipped
+    readonly property bool _canWriteRcSetup: root._connected && !root._linkLost && root._parametersReady &&
+                                             !root._armed && !root._writeActive && root._calState !== 1
+    readonly property string _writeBlockedReason: {
+        if (!root._connected)
+            return qsTr("未连接飞控")
+        if (root._linkLost)
+            return qsTr("链路中断")
+        if (!root._parametersReady)
+            return qsTr("飞控参数尚未同步完成")
+        if (root._armed)
+            return qsTr("飞控已解锁：反向与辅助功能只能在上锁前修改")
+        if (root._calState === 1)
+            return qsTr("遥控器校准进行中")
+        return ""
+    }
+
+    property bool _writeActive: false
+    property string _writeName: ""
+    property real _writeExpected: 0
+    property var _writeFact: null
+    property string _writeStatus: ""
+
+    function _parameterFact(name) {
+        if (!root._parametersReady || !root._vehicle || !parameterController.vehicle ||
+                parameterController.vehicle.id !== root._vehicle.id)
+            return null
+        if (!parameterController.parameterExists(-1, name))
+            return null
+        return parameterController.getParameterFact(-1, name, false)
+    }
+
+    /// RC_AUX_n 取值 → 名称（0 无，1 角速度，2 姿态，3 定高，4 定点，与固件 task_rc.c 一致）。
+    readonly property var _auxOptions: [
+        { value: 0, label: qsTr("未分配"), icon: "/InstrumentValueIcons/time.svg" },
+        { value: 1, label: qsTr("角速度"), icon: "/InstrumentValueIcons/gimbal-2.svg" },
+        { value: 2, label: qsTr("姿态"), icon: "/InstrumentValueIcons/target.svg" },
+        { value: 3, label: qsTr("定高"), icon: "/InstrumentValueIcons/arrow-thin-up.svg" },
+        { value: 4, label: qsTr("定点"), icon: "/InstrumentValueIcons/target.svg" }
+    ]
+    function _rcSetupValueText(name, value) {
+        if (name.indexOf("RC_AUX_") === 0)
+            return value === 0 ? qsTr("未分配") : root._modeFunctionLabel(value)
+        return value === 1 ? qsTr("反向") : qsTr("正常")
+    }
+
+    function _finishRcWrite(success) {
+        writeTimeout.stop()
+        if (!root._writeActive)
+            return
+        root._writeActive = false
+        root._writeStatus = success
+                ? qsTr("已写入飞控：%1 = %2").arg(root._writeName).arg(root._rcSetupValueText(root._writeName, root._writeExpected))
+                : qsTr("写入失败：%1，请检查飞控状态后重试").arg(root._writeName)
+        root._writeFact = null
+    }
+
+    function _writeRcParameter(name, value) {
+        if (!root._canWriteRcSetup)
+            return
+        const fact = root._parameterFact(name)
+        if (!fact) {
+            root._writeStatus = qsTr("飞控未上报参数 %1，无法写入").arg(name)
+            return
+        }
+        root._writeName = name
+        root._writeExpected = value
+        root._writeFact = fact
+        root._writeActive = true
+        root._writeStatus = qsTr("正在写入 %1…").arg(name)
+        writeTimeout.restart()
+        fact.rawValue = value
+    }
+
+    /// 写入前逐项确认，并回显旧值 → 新值；只有飞控回传新值才报告成功。
+    function _confirmRcWrite(name, value) {
+        if (!root._canWriteRcSetup)
+            return
+        const fact = root._parameterFact(name)
+        const current = fact ? Math.round(Number(fact.rawValue)) : null
+        if (current !== null && current === value)
+            return
+        const previous = current === null ? qsTr("未上报") : root._rcSetupValueText(name, current)
+        QGroundControl.showMessageDialog(root, qsTr("写入遥控器配置"),
+            qsTr("将向飞控写入参数 %1：%2 → %3\n飞控未解锁时立即生效并保存。").arg(name).arg(previous)
+                .arg(root._rcSetupValueText(name, value)),
+            Dialog.Yes | Dialog.Cancel, function() { root._writeRcParameter(name, value) })
+    }
+
+    Timer {
+        id: writeTimeout
+        interval: 5000
+        repeat: false
+        onTriggered: root._finishRcWrite(false)
+    }
+
+    Connections {
+        target: root._writeFact
+        function onVehicleUpdated(rawValue) {
+            if (root._writeActive && Number.isFinite(Number(rawValue)) &&
+                    Math.abs(Number(rawValue) - root._writeExpected) < 0.0001)
+                root._finishRcWrite(true)
+        }
+    }
+
+    Connections {
+        target: QGroundControl.multiVehicleManager
+        function onActiveVehicleChanged() {
+            writeTimeout.stop()
+            root._writeActive = false
+            root._writeFact = null
+            root._writeStatus = ""
+        }
+    }
+
+    // ------------------------------------------------------------- 下拉菜单
+    property var _menuOptions: []
+    property var _menuCurrent: null
+    property var _menuCallback: null
+    property real _menuX: 0
+    property real _menuY: 0
+    property real _menuAnchorWidth: 180
+
+    function _openMenu(anchor, options, current, callback) {
+        if (!anchor || !options || options.length === 0)
+            return
+        const origin = anchor.mapToItem(root, 0, anchor.height + 4)
+        root._menuOptions = options
+        root._menuCurrent = current
+        root._menuCallback = callback
+        root._menuAnchorWidth = anchor.width
+        root._menuX = origin.x
+        root._menuY = origin.y
+        optionPopup.open()
+    }
+
+    Popup {
+        id: optionPopup
+        objectName: "bigScreen_radioOptionPopup"
+        width: Math.max(160, root._menuAnchorWidth)
+        height: root._menuOptions.length * 32 + 8
+        x: Math.max(4, Math.min(root.width - width - 4, root._menuX))
+        y: Math.max(4, Math.min(root.height - height - 4, root._menuY))
+        padding: 4
+        modal: false
+        dim: false
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+
+        background: Rectangle {
+            radius: 8
+            color: "#041C24"
+            border.width: 1
+            border.color: BigScreenTheme.borderAccent
+        }
+
+        Column {
+            anchors.fill: parent
+
+            Repeater {
+                model: root._menuOptions
+
+                Rectangle {
+                    id: optionRow
+                    required property var modelData
+                    objectName: "bigScreen_radioOption_" + optionRow.modelData.value
+                    width: parent.width
+                    height: 32
+                    radius: 5
+                    color: root._menuCurrent === optionRow.modelData.value
+                           ? Qt.rgba(0.14, 0.88, 0.90, 0.18)
+                           : (optionMouse.containsMouse ? Qt.rgba(0.14, 0.88, 0.90, 0.10) : "transparent")
+
+                    Row {
+                        anchors.left: parent.left
+                        anchors.leftMargin: 9
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 8
+
+                        QGCColoredImage {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 15
+                            height: 15
+                            visible: optionRow.modelData.icon !== undefined && optionRow.modelData.icon !== ""
+                            source: optionRow.modelData.icon !== undefined ? optionRow.modelData.icon : ""
+                            color: BigScreenTheme.accent
+                            sourceSize.height: 15
+                            fillMode: Image.PreserveAspectFit
+                        }
+
+                        QGCLabel {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: optionRow.modelData.label
+                            color: BigScreenTheme.text
+                            typographyRole: "body"
+                        }
+                    }
+
+                    MouseArea {
+                        id: optionMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            const callback = root._menuCallback
+                            optionPopup.close()
+                            if (callback)
+                                callback(optionRow.modelData.value)
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     // 页面实测 RC_CHANNELS 帧率（不读取、不假设固件配置值）。
     property var _channelFrameTimes: []
@@ -205,7 +447,7 @@ Item {
             return root._channelFraction(channel)
         const norm = (root._validStickAxes & (1 << axisBit)) !== 0 ? root._telemetryValue(factName) : null
         if (norm === null)
-            return 0.5
+            return -1
         return centered ? (norm + 1) / 2 : norm
     }
 
@@ -213,21 +455,24 @@ Item {
     readonly property real _pitchFraction: root._stickFraction(1, "rcPitchNorm", 1, true)
     readonly property real _throttleFraction: root._stickFraction(2, "rcThrottleNorm", 3, false)
     readonly property real _yawFraction: root._stickFraction(3, "rcYawNorm", 2, true)
-    readonly property bool _stickDataAvailable: root._channelValue(0) >= 0 || root._channelValue(1) >= 0
-                                               || root._channelValue(2) >= 0 || root._channelValue(3) >= 0
-                                               || root._validStickAxes !== 0
 
     // ------------------------------------------------------------ 通道绑定表
     // 功能/类型来自固件参数（RC_MODE_CH / RC_AUX_n / RC_REV_n）；CH1-4 的功能由
     // 固件固定，其余辅助通道按固件参数快照显示，未配置时显示「未分配」。
+    // RC_AUX 从 CH6 起（CH5 没有辅助功能参数）；模式开关通道的辅助功能被固件忽略。
+    function _hasAuxParameter(channel) {
+        return channel >= 6 && channel <= 16 && channel !== root._modeChannel
+    }
     readonly property var _channelRows: {
         const rows = []
         for (let channel = 1; channel <= 16; ++channel) {
+            const reverse = root._firmwareValue("RC_REV_" + channel)
             rows.push({
                 channel: channel,
                 func: root._channelFunctionText(channel),
                 type: root._channelSwitchType(channel),
-                reverse: root._firmwareValue("RC_REV_" + channel) === 1
+                reverse: reverse === 1,
+                reverseProvided: reverse !== null
             })
         }
         return rows
@@ -239,6 +484,7 @@ Item {
         case "two":   return qsTr("两档开关")
         case "mode":  return qsTr("模式开关")
         case "unassigned": return qsTr("未分配")
+        case "pending": return qsTr("等待参数回读")
         default:      return qsTr("连续(回中)")
         }
     }
@@ -258,7 +504,7 @@ Item {
         const channelIndex = row.channel - 1
         const value = root._channelValue(channelIndex)
         if (value < 0)
-            return qsTr("未上报")
+            return "—"
         if (row.type === "center") {
             if (row.channel === 3) {
                 const throttle = root._channelUnsignedPercent(channelIndex)
@@ -286,7 +532,7 @@ Item {
         return percent >= 0 ? BigScreenTheme.green : BigScreenTheme.amber
     }
 
-    /// 通道「反向」为固件参数 RC_REV_n 的真实取值（只读展示）。
+    /// 通道「反向」为固件参数 RC_REV_n 的真实取值；CH1-4 可在本页改写。
     function _rowReverseChecked(row) {
         return row.reverse === true
     }
@@ -314,7 +560,6 @@ Item {
                                                ? (root._rcFrameRateHz >= 10 ? root._rcFrameRateHz.toFixed(0)
                                                                             : root._rcFrameRateHz.toFixed(1)) + " Hz"
                                                : qsTr("未上报")
-    readonly property string _signalText: root._rcRssiText
     readonly property bool _signalValid: root._rcRssiText !== root._unprovided
     readonly property string _qualityText: root._qualityLevel >= 0
                                            ? Math.round(root._qualityLevel * 100) + "%" : root._unprovided
@@ -322,21 +567,31 @@ Item {
                                         : root._qualityLevel >= 0.6 ? BigScreenTheme.green
                                         : root._qualityLevel >= 0.3 ? BigScreenTheme.amber
                                                                     : BigScreenTheme.red
-    readonly property string _channelCountText: root._rcReceiving ? root._channelCount.toString() : qsTr("未上报")
 
     // -------------------------------------------------- 底部通道校准/调试状态
     property int _selectedChannel: 2
+    /// 左侧通道列表一屏 6 行，列表窗口随选中通道滚动，使 CH1–16 都能选中配置。
+    readonly property int _listRows: 6
+    property int _listOffset: 0
+
+    function _selectChannel(index) {
+        const count = root._channelRows.length
+        const selected = Math.max(0, Math.min(count - 1, index))
+        root._selectedChannel = selected
+        if (selected < root._listOffset)
+            root._listOffset = selected
+        else if (selected >= root._listOffset + root._listRows)
+            root._listOffset = selected - root._listRows + 1
+    }
 
     readonly property var _selectedRow: {
         const index = Math.max(0, Math.min(root._selectedChannel, root._channelRows.length - 1))
         return root._channelRows[index]
     }
+    /// 固件未上报 RC_AUX_n 时为 null。
+    readonly property var _selectedAux: root._firmwareValue("RC_AUX_" + root._selectedRow.channel)
     readonly property int _selectedValue: root._channelValue(root._selectedChannel)
-    readonly property string _selectedValueText: root._selectedValue >= 0 ? root._selectedValue.toString()
-                                                                         : qsTr("未上报")
     readonly property int _selectedPercent: root._channelUnsignedPercent(root._selectedChannel)
-    readonly property string _selectedPercentText: root._selectedPercent >= 0
-                                                   ? qsTr("%1%").arg(root._selectedPercent) : qsTr("未上报")
     readonly property bool _calRunning: root._calState === 1
     readonly property string _calStateText: {
         if (!root._connected)
@@ -347,10 +602,11 @@ Item {
             return qsTr("校准已完成")
         if (root._calState === 3)
             return qsTr("校准已中断")
-        return root._canCalibrate ? qsTr("待校准") : qsTr("操作已锁定")
+        return root._canStartCalibration ? qsTr("待校准")
+               : (root._lockedReason !== "" ? root._lockedReason : qsTr("操作已锁定"))
     }
 
-    readonly property string _fingerprintNote: qsTr("只读 · 固件参数快照（RC_*）")
+    readonly property string _fingerprintNote: qsTr("固件参数快照（RC_*）· 反向与辅助功能可写入")
 
     // ------------------------------------------------------------- 通用组件
     /// 标准卡片：渐变底 + 1px 青色描边 + 渐变标题条。
@@ -447,13 +703,17 @@ Item {
         ToolTip.delay: 400
     }
 
-    /// 只读下拉（通道映射模板 / 通道类型等无固化写入接口的配置项）。
+    /// 下拉（通道类型等）。interactive 为 false 时只读展示；为 true 时点击发出 clicked()，
+    /// 由页面弹出选项菜单，确认后再写入飞控（选中值始终绑定固件参数）。
     component ReadonlyDropdown: Rectangle {
         id: readonlyDropdown
 
         property string text: ""
         property string hint: ""
         property color tone: BigScreenTheme.accent
+        property bool interactive: false
+
+        signal clicked()
 
         implicitHeight: 32
         radius: 7
@@ -490,82 +750,31 @@ Item {
         MouseArea {
             anchors.fill: parent
             hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
+            cursorShape: readonlyDropdown.interactive ? Qt.PointingHandCursor : Qt.ArrowCursor
 
             ToolTip.visible: readonlyDropdown.hint !== "" && containsMouse
             ToolTip.text: readonlyDropdown.hint
             ToolTip.delay: 400
+            onClicked: {
+                if (readonlyDropdown.interactive)
+                    readonlyDropdown.clicked()
+            }
         }
     }
 
-    /// 数值输入框（带上下调节箭头）。无固件写入接口时保持只读并给出提示。
-    component ValueInput: Rectangle {
-        id: valueInput
-
-        property string text: ""
-        property string hint: qsTr("固件协议未提供写入")
-
-        implicitHeight: 30
-        radius: 6
-        color: BigScreenTheme.rowActive
-        border.width: 1
-        border.color: BigScreenTheme.borderSoft
-
-        QGCLabel {
-            anchors.left: parent.left
-            anchors.leftMargin: 10
-            anchors.verticalCenter: parent.verticalCenter
-            text: valueInput.text
-            color: BigScreenTheme.textDisabled
-            typographyRole: "subtitle"
-        }
-
-        Column {
-            anchors.right: parent.right
-            anchors.rightMargin: 6
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: 1
-
-            QGCColoredImage {
-                width: 11
-                height: 10
-                source: "/InstrumentValueIcons/cheveron-up.svg"
-                color: BigScreenTheme.textWeak
-                sourceSize.height: 10
-                fillMode: Image.PreserveAspectFit
-            }
-
-            QGCColoredImage {
-                width: 11
-                height: 10
-                source: "/InstrumentValueIcons/cheveron-down.svg"
-                color: BigScreenTheme.textWeak
-                sourceSize.height: 10
-                fillMode: Image.PreserveAspectFit
-            }
-        }
-
-        MouseArea {
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-
-            ToolTip.visible: valueInput.hint !== "" && containsMouse
-            ToolTip.text: valueInput.hint
-            ToolTip.delay: 400
-        }
-    }
-
-    /// 只读开关：复用共享 BsToggle 尺寸，禁用态保持完整可见的胶囊轮廓。
+    /// 开关：复用共享 BsToggle 尺寸，禁用态保持完整可见的胶囊轮廓。
+    /// checked 始终绑定固件参数值，所以点击只发出 clicked()，由页面确认后再写入飞控，
+    /// 不在本地翻转状态（否则会打断绑定并显示尚未生效的值）。
     component BsSwitch: BsToggle {
         id: switchItem
 
         property bool operable: false
         property string hint: qsTr("固件协议未提供写入")
+        signal clicked()
 
         trackWidth: 40
         trackHeight: 24
-        enabled: false
+        enabled: switchItem.operable
         opacity: 1.0
 
         Rectangle {
@@ -579,11 +788,15 @@ Item {
         MouseArea {
             anchors.fill: parent
             hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
+            cursorShape: switchItem.operable ? Qt.PointingHandCursor : Qt.ArrowCursor
 
             ToolTip.visible: switchItem.hint !== "" && containsMouse
             ToolTip.text: switchItem.hint
             ToolTip.delay: 400
+            onClicked: {
+                if (switchItem.operable)
+                    switchItem.clicked()
+            }
         }
     }
 
@@ -602,10 +815,6 @@ Item {
         Canvas {
             id: metricDraw
             anchors.fill: parent
-
-            function repaint() {
-                requestPaint()
-            }
 
             onPaint: {
                 const ctx = getContext("2d")
@@ -892,21 +1101,28 @@ Item {
 
             BsChip {
                 readonly property bool receivingInput: root._rcReceiving || root._validStickAxes !== 0
-                text: receivingInput ? qsTr("遥控输入在线") : qsTr("遥控未上报")
+                text: root._linkLost ? qsTr("未连接飞控")
+                      : receivingInput ? qsTr("遥控输入在线") : qsTr("等待遥控输入")
                 chipColor: receivingInput ? BigScreenTheme.green : BigScreenTheme.textWeak
             }
 
             Repeater {
-                model: [
-                    { title: qsTr("协议"), value: root._protocolText, tone: BigScreenTheme.text },
-                    { title: qsTr("通道数"), value: root._channelCountText, tone: BigScreenTheme.text },
-                    { title: qsTr("接收帧率"), value: root._refreshRateText, tone: BigScreenTheme.text },
-                    { title: qsTr("信号强度"), value: root._signalText,
-                      tone: root._signalValid ? BigScreenTheme.text : BigScreenTheme.textWeak },
-                    { title: qsTr("链路质量"), value: root._qualityText, tone: root._qualityTone },
-                    { title: qsTr("丢包率"), value: root._rcLossText,
-                      tone: root._rcLossText === root._unprovided ? BigScreenTheme.textWeak : BigScreenTheme.text }
-                ]
+                id: linkMetrics
+                model: {
+                    if (root._linkLost) return []
+                    const metrics = []
+                    if (root._rcReceiving)
+                        metrics.push({ title: qsTr("通道数"), value: root._channelCount.toString(), tone: BigScreenTheme.text })
+                    if (root._rcReceiving && root._rcFrameRateHz > 0)
+                        metrics.push({ title: qsTr("通道更新率"), value: root._refreshRateText, tone: BigScreenTheme.text })
+                    if (root._signalValid)
+                        metrics.push({ title: qsTr("信号强度"), value: root._rcRssiText, tone: BigScreenTheme.text })
+                    if (root._qualityLevel >= 0)
+                        metrics.push({ title: qsTr("链路质量"), value: root._qualityText, tone: root._qualityTone })
+                    if (root._rcLossText !== root._unprovided)
+                        metrics.push({ title: qsTr("丢包率"), value: root._rcLossText, tone: BigScreenTheme.text })
+                    return metrics
+                }
 
                 RowLayout {
                     id: linkMetric
@@ -940,6 +1156,10 @@ Item {
                         }
                     }
                 }
+            }
+            Item {
+                visible: linkMetrics.count === 0
+                Layout.fillWidth: true
             }
         }
     }
@@ -1000,7 +1220,7 @@ Item {
             y: 87
             horizontalFraction: root._yawFraction
             verticalFraction: root._throttleFraction
-            dataAvailable: root._stickDataAvailable
+            dataAvailable: root._yawFraction >= 0 && root._throttleFraction >= 0
         }
 
         JoystickPad {
@@ -1008,7 +1228,7 @@ Item {
             y: 87
             horizontalFraction: root._rollFraction
             verticalFraction: root._pitchFraction
-            dataAvailable: root._stickDataAvailable
+            dataAvailable: root._rollFraction >= 0 && root._pitchFraction >= 0
         }
 
         Rectangle {
@@ -1070,26 +1290,13 @@ Item {
                 QGCLabel {
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
-                    text: {
-                        if (valueRow.modelData.channel === 2) {
-                            const throttle = root._channelUnsignedPercent(2)
-                            return throttle < 0 ? qsTr("未上报") : throttle + "%"
-                        }
-                        const percent = root._channelSignedPercent(valueRow.modelData.channel)
-                        if (percent === null)
-                            return qsTr("未上报")
-                        return (percent > 0 ? "+" : "") + percent + "%"
-                    }
-                    color: {
-                        if (valueRow.modelData.channel === 2) {
-                            const throttle = root._channelUnsignedPercent(2)
-                            return throttle < 0 ? BigScreenTheme.textDisabled : BigScreenTheme.green
-                        }
-                        const percent = root._channelSignedPercent(valueRow.modelData.channel)
-                        if (percent === null)
-                            return BigScreenTheme.textDisabled
-                        return percent >= 0 ? BigScreenTheme.green : BigScreenTheme.amber
-                    }
+                    readonly property real fraction: [root._rollFraction, root._pitchFraction,
+                                                      root._throttleFraction, root._yawFraction][valueRow.index]
+                    readonly property int percent: valueRow.index === 2 ? Math.round(fraction * 100)
+                                                                        : Math.round(fraction * 200 - 100)
+                    text: fraction < 0 ? "—" : (valueRow.index !== 2 && percent > 0 ? "+" : "") + percent + "%"
+                    color: fraction < 0 ? BigScreenTheme.textDisabled
+                                        : percent >= 0 ? BigScreenTheme.green : BigScreenTheme.amber
                     typographyRole: "subtitle"
                     font.weight: ScreenTools.strongFontWeight
                 }
@@ -1257,11 +1464,25 @@ Item {
                     horizontalAlignment: Text.AlignHCenter
                 }
 
+                // 反向 = 固件参数 RC_REV_n（仅 CH1–4）；点击确认后写入，状态回读固件值。
                 BsSwitch {
+                    id: rowReverseSwitch
+
                     x: 706
                     anchors.verticalCenter: parent.verticalCenter
+
+                    readonly property string parameterName: "RC_REV_" + channelRow.modelData.channel
+                    readonly property bool provided: channelRow.modelData.reverseProvided === true
                     checked: root._rowReverseChecked(channelRow.modelData)
-                    operable: false
+                    operable: rowReverseSwitch.provided && root._canWriteRcSetup
+                    hint: {
+                        if (!rowReverseSwitch.provided)
+                            return qsTr("固件只支持 CH1–4 反向")
+                        return root._canWriteRcSetup
+                                ? qsTr("写入固件参数 %1（上锁前有效，立即生效）").arg(rowReverseSwitch.parameterName)
+                                : root._writeBlockedReason
+                    }
+                    onClicked: root._confirmRcWrite(rowReverseSwitch.parameterName, rowReverseSwitch.checked ? 0 : 1)
                 }
             }
             ScrollBar.vertical: ScrollBar {
@@ -1297,26 +1518,28 @@ Item {
         }
 
         Repeater {
-            model: Math.min(6, root._channelRows.length)
+            model: Math.min(root._listRows, root._channelRows.length)
 
             Rectangle {
                 id: listRow
                 required property int index
+                /// 列表窗口内第 index 行对应的通道下标（随 _listOffset 滚动）。
+                readonly property int rowIndex: listRow.index + root._listOffset
 
                 x: 16
                 y: 82 + index * 38.4
                 width: 168
                 height: 26
                 radius: 5
-                color: root._selectedChannel === index ? "transparent" : BigScreenTheme.rowActive
+                color: root._selectedChannel === listRow.rowIndex ? "transparent" : BigScreenTheme.rowActive
                 border.width: 1
-                border.color: root._selectedChannel === index ? BigScreenTheme.accent
+                border.color: root._selectedChannel === listRow.rowIndex ? BigScreenTheme.accent
                                                              : Qt.rgba(0.09, 0.35, 0.41, 0.8)
 
                 Rectangle {
                     anchors.fill: parent
                     radius: parent.radius
-                    visible: root._selectedChannel === index
+                    visible: root._selectedChannel === listRow.rowIndex
                     gradient: Gradient {
                         orientation: Gradient.Horizontal
                         GradientStop { position: 0.0; color: BigScreenTheme.navActiveTop }
@@ -1327,8 +1550,8 @@ Item {
                 QGCLabel {
                     x: 19
                     anchors.verticalCenter: parent.verticalCenter
-                    text: "CH" + root._channelRows[listRow.index].channel
-                    color: root._selectedChannel === listRow.index ? BigScreenTheme.textBright : BigScreenTheme.text
+                    text: "CH" + root._channelRows[listRow.rowIndex].channel
+                    color: root._selectedChannel === listRow.rowIndex ? BigScreenTheme.textBright : BigScreenTheme.text
                     typographyRole: "subtitle"
                 }
 
@@ -1337,10 +1560,10 @@ Item {
                     width: 78
                     anchors.verticalCenter: parent.verticalCenter
                     text: {
-                        const func = root._channelRows[listRow.index].func
+                        const func = root._channelRows[listRow.rowIndex].func
                         return func.split(" ")[0]
                     }
-                    color: root._selectedChannel === listRow.index ? BigScreenTheme.textBright : BigScreenTheme.textSecondary
+                    color: root._selectedChannel === listRow.rowIndex ? BigScreenTheme.textBright : BigScreenTheme.textSecondary
                     typographyRole: "subtitle"
                     elide: Text.ElideRight
                 }
@@ -1348,7 +1571,7 @@ Item {
                 MouseArea {
                     anchors.fill: parent
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: root._selectedChannel = listRow.index
+                    onClicked: root._selectChannel(listRow.rowIndex)
                 }
             }
         }
@@ -1361,7 +1584,7 @@ Item {
             iconSource: "/InstrumentValueIcons/cheveron-up.svg"
             operable: root._selectedChannel > 0
             hint: qsTr("选中上一通道")
-            onClicked: root._selectedChannel = Math.max(0, root._selectedChannel - 1)
+            onClicked: root._selectChannel(root._selectedChannel - 1)
         }
 
         ActionButton {
@@ -1370,10 +1593,9 @@ Item {
             width: 68
             height: 32
             iconSource: "/InstrumentValueIcons/cheveron-down.svg"
-            operable: root._selectedChannel < Math.min(6, root._channelRows.length) - 1
+            operable: root._selectedChannel < root._channelRows.length - 1
             hint: qsTr("选中下一通道")
-            onClicked: root._selectedChannel = Math.min(Math.min(6, root._channelRows.length) - 1,
-                                                       root._selectedChannel + 1)
+            onClicked: root._selectChannel(root._selectedChannel + 1)
         }
 
         // ------------------------------------------------------ 中部校准内容
@@ -1389,7 +1611,7 @@ Item {
         QGCLabel {
             x: 325
             y: 51
-            text: "CH" + root._selectedRow.channel + "  " + root._selectedRow.func
+            text: "CH" + root._selectedRow.channel + (root._selectedRow.func ? "  " + root._selectedRow.func : "")
             color: BigScreenTheme.accent
             typographyRole: "title"
             font.weight: ScreenTools.strongFontWeight
@@ -1403,19 +1625,48 @@ Item {
             typographyRole: "subtitle"
         }
 
+        /// 通道类型：CH1–4 由固件固定为连续(回中)；模式开关通道在「飞行模式设置」页配置；
+        /// 其余 CH6–16 在这里选择辅助开关功能并写入 RC_AUX_n（固件参数）。
         ReadonlyDropdown {
+            id: typeDropdown
+
             x: 341
             y: 87
             width: 220
             height: 30
-            text: root._typeText(root._selectedRow.type) + qsTr(" · 0%–100%")
-            hint: qsTr("固件协议未提供通道类型写入接口")
+
+            readonly property int channel: root._selectedRow.channel
+            readonly property bool auxConfigurable: root._hasAuxParameter(typeDropdown.channel) &&
+                                                     root._selectedAux !== null
+            text: typeDropdown.channel <= 4 ? qsTr("连续(回中)") + qsTr(" · 0%–100%")
+                                            : root._typeText(root._selectedRow.type)
+            interactive: typeDropdown.auxConfigurable && root._canWriteRcSetup
+            hint: {
+                if (typeDropdown.channel <= 4)
+                    return qsTr("CH1–4 的通道类型由固件固定")
+                if (typeDropdown.channel === root._modeChannel)
+                    return qsTr("该通道已用作飞行模式开关，辅助功能不生效")
+                if (!root._hasAuxParameter(typeDropdown.channel))
+                    return qsTr("固件没有该通道的辅助功能参数（RC_AUX 从 CH6 起）")
+                if (root._selectedAux === null)
+                    return qsTr("飞控未上报 RC_AUX_%1").arg(typeDropdown.channel)
+                return root._canWriteRcSetup
+                        ? qsTr("选择辅助开关功能，写入固件参数 RC_AUX_%1（上锁前有效）").arg(typeDropdown.channel)
+                        : root._writeBlockedReason
+            }
+            onClicked: {
+                const channel = typeDropdown.channel
+                const auxOptions = root._auxOptions
+                root._openMenu(typeDropdown, auxOptions, root._selectedAux,
+                               function(value) { root._confirmRcWrite("RC_AUX_" + channel, value) })
+            }
         }
 
         // 实时输入
         Rectangle {
             x: 222
             y: 133
+            visible: root._selectedValue >= 0
             width: 182
             height: 56
             radius: 7
@@ -1436,138 +1687,108 @@ Item {
                 y: 19
                 width: 158
                 height: 34
-                valueText: root._selectedValueText
+                valueText: root._selectedValue.toString()
                 unitText: root._selectedValue >= 0 ? qsTr("μs") : ""
                 tone: root._selectedValue >= 0 ? BigScreenTheme.green : BigScreenTheme.textDisabled
                 fontScale: 2.1
             }
         }
 
-        QGCLabel {
+        RowLayout {
             x: 445
-            y: 118
-            text: root._selectedChannel < 4 ? qsTr("寄存器读数（RC_MIN / RC_MAX / RC_TRIM）")
-                                           : qsTr("寄存器读数（仅前 4 通道）")
+            y: 124
+            width: 450
+            visible: travelMetrics.count > 0
+            spacing: 12
+
+            QGCLabel {
+                text: qsTr("校准行程")
+                color: BigScreenTheme.textSecondary
+                typographyRole: "caption"
+            }
+
+            Repeater {
+                id: travelMetrics
+                model: {
+                    if (root._selectedChannel >= 4 || root._linkLost) return []
+                    const channel = root._selectedRow.channel
+                    return [
+                        { label: qsTr("最小"), value: root._firmwareValue("RC_MIN_" + channel) },
+                        { label: qsTr("中位"), value: root._firmwareValue("RC_TRIM_" + channel) },
+                        { label: qsTr("最大"), value: root._firmwareValue("RC_MAX_" + channel) }
+                    ].filter(metric => metric.value !== null)
+                }
+
+                ColumnLayout {
+                    required property var modelData
+                    Layout.fillWidth: true
+                    spacing: 4
+
+                    QGCLabel {
+                        text: modelData.label
+                        color: BigScreenTheme.textSecondary
+                        typographyRole: "caption"
+                    }
+
+                    QGCLabel {
+                        text: qsTr("%1 μs").arg(Math.round(modelData.value))
+                        color: BigScreenTheme.text
+                        typographyRole: "body-emphasis"
+                    }
+                }
+            }
+        }
+
+        QGCLabel {
+            x: 255
+            y: 220
+            visible: root._selectedPercent < 0
+            text: root._linkLost ? qsTr("连接飞控后查看实时通道")
+                                 : qsTr("等待 CH%1 输入").arg(root._selectedRow.channel)
+            color: BigScreenTheme.textSecondary
+            typographyRole: "body"
+        }
+
+        BsBar {
+            x: 255
+            y: 218
+            width: 593
+            height: 18
+            visible: root._selectedPercent >= 0
+            value: root._selectedPercent / 100
+            fillColor: BigScreenTheme.green
+            glow: false
+        }
+
+        QGCLabel {
+            x: 255
+            y: 250
+            visible: root._selectedPercent >= 0
+            text: "0%"
             color: BigScreenTheme.textWeak
             typographyRole: "caption"
         }
 
         QGCLabel {
-            x: 445
-            y: 140
-            text: qsTr("最小值")
-            color: BigScreenTheme.textSecondary
-            typographyRole: "body-emphasis"
-        }
-
-        ValueInput {
-            x: 500
-            y: 133
-            width: 90
-            height: 30
-            text: root._selectedChannel < 4
-                  ? root._firmwareText("RC_MIN_" + (root._selectedChannel + 1)) : root._unprovided
-        }
-
-        QGCLabel {
-            x: 600
-            y: 140
-            text: qsTr("中位值")
-            color: BigScreenTheme.textSecondary
-            typographyRole: "body-emphasis"
-        }
-
-        ValueInput {
-            x: 660
-            y: 133
-            width: 90
-            height: 30
-            text: root._selectedChannel < 4
-                  ? root._firmwareText("RC_TRIM_" + (root._selectedChannel + 1)) : root._unprovided
-        }
-
-        QGCLabel {
-            x: 765
-            y: 140
-            text: qsTr("最大值")
-            color: BigScreenTheme.textSecondary
-            typographyRole: "body-emphasis"
-        }
-
-        ValueInput {
-            x: 835
-            y: 133
-            width: 90
-            height: 30
-            text: root._selectedChannel < 4
-                  ? root._firmwareText("RC_MAX_" + (root._selectedChannel + 1)) : root._unprovided
-        }
-
-        // 0% ~ 100% 刻度条
-        Rectangle {
-            x: 255
-            y: 218
-            width: 593
-            height: 24
-            radius: 12
-            color: BigScreenTheme.track
-            border.width: 1
-            border.color: Qt.rgba(0.09, 0.35, 0.41, 0.6)
-
-            readonly property real valueFraction: Math.max(0, Math.min(1,
-                                                                        (root._selectedPercent < 0 ? 0 : root._selectedPercent) / 100))
-
-            Rectangle {
-                anchors.left: parent.left
-                anchors.top: parent.top
-                anchors.bottom: parent.bottom
-                width: parent.valueFraction * parent.width
-                radius: parent.radius
-                gradient: Gradient {
-                    orientation: Gradient.Horizontal
-                    GradientStop { position: 0.0; color: Qt.rgba(0.25, 0.88, 0.56, 0.75) }
-                    GradientStop { position: 1.0; color: BigScreenTheme.green }
-                }
-            }
-
-            Rectangle {
-                width: 12
-                height: 12
-                radius: 6
-                y: (parent.height - height) / 2
-                x: Math.max(0, Math.min(parent.width - width,
-                                        parent.valueFraction * parent.width - width / 2))
-                color: BigScreenTheme.textBright
-            }
-        }
-
-        QGCLabel {
-            x: 256
+            x: 503
             y: 250
-            text: "0%"
-            color: BigScreenTheme.textWeak
-            typographyRole: "body-emphasis"
-        }
-
-        QGCLabel {
-            visible: root._selectedPercent > 8
             width: 90
-            x: 255 + Math.round((root._selectedPercent < 0 ? 0 : root._selectedPercent) / 100 * 593) - 45
-            y: 250
-            text: root._selectedPercentText
+            visible: root._selectedPercent >= 0
+            horizontalAlignment: Text.AlignHCenter
+            text: qsTr("%1%").arg(root._selectedPercent)
             color: BigScreenTheme.accentBright
             typographyRole: "body-emphasis"
-            font.weight: ScreenTools.emphasisFontWeight
-            horizontalAlignment: Text.AlignHCenter
         }
 
         QGCLabel {
-            x: 797
+            x: 798
             y: 250
             width: 50
+            visible: root._selectedPercent >= 0
+            horizontalAlignment: Text.AlignRight
             text: "100%"
             color: BigScreenTheme.textWeak
-            typographyRole: "body-emphasis"
+            typographyRole: "caption"
         }
 
         // ------------------------------------------------------ 右侧通道调试
@@ -1582,7 +1803,8 @@ Item {
         QGCLabel {
             x: 954
             y: 51
-            text: qsTr("通道配置回读")
+            visible: reverseSwitch.visible
+            text: qsTr("通道方向")
             color: BigScreenTheme.textHeader
             typographyRole: "title"
             font.weight: ScreenTools.strongFontWeight
@@ -1591,34 +1813,35 @@ Item {
         QGCLabel {
             x: 957
             y: 99
+            visible: reverseSwitch.visible
             text: qsTr("反向")
             color: BigScreenTheme.text
             typographyRole: "subtitle"
         }
 
+        /// 通道反向 = 固件参数 RC_REV_n（仅 CH1–4）。点击后确认再写入，开关状态始终回读固件值。
         BsSwitch {
+            id: reverseSwitch
+
             x: 1056
             y: 97
-            // RC_REV_n 是固件参数的真实取值，这里只展示不写入。
-            checked: root._firmwareValue("RC_REV_" + (root._selectedChannel + 1)) === 1
-            operable: false
-        }
 
-        QGCLabel {
-            x: 957
-            y: 153
-            text: qsTr("中点微调")
-            color: BigScreenTheme.text
-            typographyRole: "subtitle"
-        }
-
-        ValueInput {
-            x: 1054
-            y: 148
-            width: 100
-            height: 30
-            text: root._selectedChannel < 4
-                  ? root._firmwareText("RC_TRIM_" + (root._selectedChannel + 1)) : root._unprovided
+            readonly property string parameterName: "RC_REV_" + root._selectedRow.channel
+            readonly property var firmwareValue: root._selectedChannel < 4
+                                                 ? root._firmwareValue(reverseSwitch.parameterName) : null
+            visible: !root._linkLost && reverseSwitch.firmwareValue !== null
+            checked: reverseSwitch.firmwareValue === 1
+            operable: reverseSwitch.firmwareValue !== null && root._canWriteRcSetup
+            hint: {
+                if (reverseSwitch.firmwareValue === null)
+                    return root._selectedChannel < 4
+                            ? qsTr("飞控未上报 %1").arg(reverseSwitch.parameterName)
+                            : qsTr("固件只支持 CH1–4 反向")
+                return root._canWriteRcSetup
+                        ? qsTr("写入固件参数 %1（上锁前有效，立即生效）").arg(reverseSwitch.parameterName)
+                        : root._writeBlockedReason
+            }
+            onClicked: root._confirmRcWrite(reverseSwitch.parameterName, reverseSwitch.checked ? 0 : 1)
         }
 
         // ---------------------------------------------------------- 主操作按钮
@@ -1631,15 +1854,18 @@ Item {
             iconSource: "/InstrumentValueIcons/checkmark.svg"
             tone: BigScreenTheme.green
             primary: true
-            operable: root._canCalibrate
-            hint: root._canCalibrate ? qsTr("保存固件校准结果（FlightRadioComponent.saveCalibration）")
-                                    : qsTr("飞控已解锁 / 飞行中 / 链路中断：校准操作已锁定")
+            operable: root._calRunning ? root._controlUnlocked : root._canStartCalibration
+            hint: root._calRunning
+                   ? (root._controlUnlocked ? qsTr("保存固件校准结果（MAV_CMD_USER_2 action=3）")
+                                            : root._lockedReason)
+                   : (root._canStartCalibration ? qsTr("开始遥控器行程校准（MAV_CMD_PREFLIGHT_CALIBRATION param4=1）")
+                                                : root._lockedReason)
             onClicked: {
-                if (!root._radioComponent || !root._canCalibrate)
+                if (!root._radioComponent || !(root._calRunning ? root._controlUnlocked : root._canStartCalibration))
                     return
-                if (root._calState === 1)
+                if (root._calRunning)
                     root._radioComponent.saveCalibration()
-                else if (root._calState !== 1)
+                else
                     root._radioComponent.startCalibration()
             }
         }
@@ -1651,11 +1877,12 @@ Item {
             height: 42
             label: qsTr("取消校准")
             iconSource: "/InstrumentValueIcons/close.svg"
-            operable: root._calRunning
-            hint: root._calRunning ? qsTr("中止当前遥控器校准（MAV_CMD_USER_2 action=2）")
-                                    : qsTr("当前没有正在进行的校准")
+            operable: root._calRunning && root._controlUnlocked
+            hint: root._calRunning ? (root._controlUnlocked
+                                      ? qsTr("中止当前遥控器校准（MAV_CMD_USER_2 action=2）") : root._lockedReason)
+                                   : qsTr("当前没有正在进行的校准")
             onClicked: {
-                if (root._radioComponent && root._calRunning)
+                if (root._radioComponent && root._calRunning && root._controlUnlocked)
                     root._radioComponent.cancelCalibration()
             }
         }
@@ -1667,10 +1894,11 @@ Item {
             width: 108
             height: 30
             label: qsTr("复制微调")
-            operable: root._canCalibrate && !root._calRunning && root._calState === 2
-            hint: qsTr("把本次行程校准结果复制为 RC 微调（MAV_CMD_USER_2 action=4）")
+            operable: root._controlUnlocked && root._calState === 2 && root._rcUsable
+            hint: root._calState === 2 ? qsTr("把本次行程校准结果复制为 RC 微调（MAV_CMD_USER_2 action=4）")
+                                       : qsTr("需要先完成一次遥控器校准")
             onClicked: {
-                if (root._radioComponent)
+                if (root._radioComponent && root._controlUnlocked && root._calState === 2 && root._rcUsable)
                     root._radioComponent.copyTrims()
             }
         }
@@ -1681,10 +1909,12 @@ Item {
             width: 108
             height: 30
             label: qsTr("CRSF 绑定")
-            operable: root._connected && !root._calRunning
-            hint: qsTr("请求 ELRS 接收机进入绑定（MAV_CMD_USER_2 action=5）")
+            // 与 FlightRadioComponent::bindCrsf 一致：未解锁、链路正常且没有校准在进行。
+            operable: root._controlUnlocked && !root._calRunning
+            hint: root._controlUnlocked && !root._calRunning
+                  ? qsTr("请求 ELRS 接收机进入绑定（MAV_CMD_USER_2 action=5）") : root._lockedReason
             onClicked: {
-                if (root._radioComponent)
+                if (root._radioComponent && root._controlUnlocked && !root._calRunning)
                     root._radioComponent.bindCrsf()
             }
         }
@@ -1698,6 +1928,31 @@ Item {
                                         : root._calState === 3 ? BigScreenTheme.amber
                                                                : BigScreenTheme.textWeak
             typographyRole: "body-emphasis"
+        }
+
+        /// 固件经 STATUSTEXT 回传的校准 / 绑定提示：操作指引与失败原因（FlightRadioComponent::calibrationDetail）。
+        QGCLabel {
+            x: 430
+            y: 203
+            width: 540
+            visible: root._calDetail !== ""
+            text: root._calDetail
+            color: BigScreenTheme.accentBright
+            typographyRole: "body"
+            elide: Text.ElideRight
+        }
+
+        /// RC_REV_n / RC_AUX_n 写入结果（以飞控回传值为准）。
+        QGCLabel {
+            x: 894
+            y: 350
+            width: 336
+            visible: root._writeStatus !== ""
+            text: root._writeStatus
+            color: root._writeStatus.indexOf(qsTr("已写入")) === 0 ? BigScreenTheme.green
+                   : root._writeStatus.indexOf(qsTr("失败")) >= 0 ? BigScreenTheme.amber : BigScreenTheme.textSecondary
+            typographyRole: "body-emphasis"
+            elide: Text.ElideRight
         }
     }
 }
